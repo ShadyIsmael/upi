@@ -110,11 +110,74 @@ def cache_root(root, provider):
 # --------------------------------------------------------------------------
 
 def normalize_api_path(value):
-    """Same normalization as upi.py:normalize_api_path."""
-    value = re.sub(r"\$\{[^}]*\}", "{var}", value.lower())
+    """Normalize an HTTP path template to a comparable key.
+
+    Matches upi.py:normalize_api_path for the common cases and additionally
+    collapses empty ``{}`` placeholders (emitted by template-literal path
+    resolution) as well as ``{name}`` / ``{name:constraint}`` / ``${expr}``.
+    Query strings and fragments are dropped and duplicate slashes collapsed.
+    The result always starts with ``/``.
+    """
+    value = str(value or "").lower()
+    value = re.sub(r"\$\{[^}]*\}", "{var}", value)
     value = re.sub(r"\{[^}]*\}", "{var}", value)
-    value = value.split("?", 1)[0].strip("/")
+    value = value.split("#", 1)[0].split("?", 1)[0].strip("/")
     return "/" + "/".join(part for part in value.split("/") if part)
+
+
+HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+
+
+def _path_segments(normalized_path):
+    return [part for part in str(normalized_path or "").split("/") if part]
+
+
+def _has_literal_segment(segments):
+    """True when at least one segment is not a placeholder."""
+    return any(seg != "{var}" for seg in segments)
+
+
+def _endpoint_matches(endpoint_index, method, normalized_path):
+    """Resolve a client path to declared endpoints for one HTTP method.
+
+    Three evidence kinds, strongest first:
+      * ``exact`` — identical method and normalized path;
+      * (suffix) the request path is a suffix of a declared route, i.e. the
+        client omitted a server-side prefix (a base URL such as ``/api`` or a
+        version segment). Accepted only when the client path has at least two
+        segments, begins with a literal segment (a placeholder-rooted path has
+        lost its base and cannot be placed), keeps a literal segment, and
+        resolves to exactly one declared endpoint file, so an ambiguous
+        ``/{var}/deactivate`` style path is not bridged.
+
+    Returns a list of ``(entry, kind)`` in deterministic order.
+    """
+    exact = endpoint_index.get((method, normalized_path))
+    if exact:
+        return [(entry, "exact") for entry in exact]
+    request = _path_segments(normalized_path)
+    if len(request) < 2 or not _has_literal_segment(request):
+        return []
+    if request[0] == "{var}":
+        return []
+    matches = []
+    for (candidate_method, candidate_path) in sorted(endpoint_index):
+        if candidate_method != method:
+            continue
+        candidate = _path_segments(candidate_path)
+        if len(candidate) <= len(request):
+            continue
+        if candidate[-len(request):] != request:
+            continue
+        prefix = candidate[:-len(request)]
+        if not prefix or not _has_literal_segment(prefix):
+            continue
+        matches.append((candidate_path, endpoint_index[(candidate_method, candidate_path)]))
+    files = {entry.get("file") for _, entries in matches for entry in entries}
+    if len(files) != 1:
+        return []  # ambiguous when several modules declare the same tail
+    return [(entry, "request-is-suffix")
+            for _, entries in matches for entry in entries]
 
 
 def resolve_import(importer, name, paths, cfg):
@@ -338,9 +401,13 @@ _BUILTIN_LAYER_RULES = (
     (r"\.(tsx|jsx|vue|svelte|razor)$", "frontend"),
     (r"(^|/)(components|pages|views|routes|hooks|layouts|screens|widgets|ui)/", "frontend"),
     # Typed API client layer: frontend/JS-TS modules under an api/ or client/
-    # folder, plus conventional client/endpoints modules. C# is never a client.
+    # folder, conventional client/endpoints modules, and a root-level api
+    # module (e.g. "src/api.ts"). C# is never a client.
     (r"(^|/)(api|clients?)/.*\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$", "api-client"),
     (r"(^|/)(client|endpoints)\.[cm]?[jt]sx?$", "api-client"),
+    (r"(^|/)api\.[cm]?[jt]sx?$", "api-client"),
+    # Client-side state containers (stores / state / contexts) are UI layer.
+    (r"(^|/)(stores?|state|contexts?)/.*\.[cm]?[jt]sx?$", "frontend"),
     # Feature folders are UI unless they sit under an api/ segment (api-client
     # above wins there, matching the historical precedence).
     (r"(^|/)features(/|$)", "frontend"),
@@ -521,29 +588,40 @@ def _normalize_heuristic_edge(edge):
 
 
 def _build_endpoint_index(files, records):
-    """(method, normalized_path) -> [{file, action, line}] from indexed file
-    endpoints plus semantic record endpoint declarations."""
+    """(method, normalized_path) -> [{file, action, line, source, provider?}].
+
+    ``source`` distinguishes declarations parsed from the file index
+    (attribute routes) from semantic record endpoints. A TypeScript provider
+    records *client call sites* under ``endpoints``, never server
+    declarations, so those entries are tagged and are not treated as declared
+    routes by the bridge synthesis.
+    """
     index = {}
 
-    def add(method, path, rel_file, action=None, line=None):
-        method = str(method or "").upper()
+    def add(method, path, rel_file, action=None, line=None, source="index",
+            provider=None):
+        method = str(method or "").strip().upper()
         norm = normalize_api_path(str(path or ""))
         if not method or not norm or norm == "/":
             return
-        entry = {"file": rel_file, "action": action, "line": line}
+        entry = {"file": rel_file, "action": action, "line": line, "source": source}
+        if provider:
+            entry["provider"] = provider
         bucket = index.setdefault((method, norm), [])
         if entry not in bucket:
             bucket.append(entry)
 
     for f in files:
         for ep in f.get("endpoints") or []:
-            add(ep.get("method"), ep.get("normalized_path") or ep.get("path"),
+            add(ep.get("method"), ep.get("path") or ep.get("normalized_path"),
                 f["path"], ep.get("action"), ep.get("line"))
     for record in records:
         rel = str(record.get("file") or "").replace("\\", "/")
+        provider = record.get("_provider") or record.get("provider")
         for ep in record.get("endpoints") or []:
             add(ep.get("method"), ep.get("path"), rel,
-                ep.get("action") or ep.get("symbol"), ep.get("line"))
+                ep.get("action") or ep.get("symbol"), ep.get("line"),
+                source="semantic", provider=provider)
     return index
 
 
@@ -597,7 +675,32 @@ def _synthesize_cross_layer(files, layers, endpoint_index, base_store, cfg, symb
                    if e.get("relation") in {"CALLS_API_ENDPOINT", "CALLS_API_ROUTE",
                                             "FETCHES_ENDPOINT", "API_CLIENT_TO_ENDPOINT"}}
 
-    # --- Import-based component -> hook / hook -> api-client edges ---------
+    # Symbols used to name the caller of a request (UI component / hook /
+    # data-access function). Purely additive evidence; never invents a name.
+    symbols_by_file = {}
+    for sym in symbols or []:
+        name = sym.get("name")
+        start = sym.get("start_line")
+        if not name or start is None:
+            continue
+        symbols_by_file.setdefault(sym.get("file"), []).append(
+            (int(start), int(sym.get("end_line") or start), str(name)))
+
+    def enclosing_symbol(path, line):
+        try:
+            line = int(line)
+        except (TypeError, ValueError):
+            return None
+        best = None
+        for start, end, name in symbols_by_file.get(path, ()):
+            if start <= line <= end and (best is None or (end - start) < best[0]):
+                best = (end - start, name)
+        return best[1] if best else None
+
+    # --- Import/usage-based component -> hook / hook -> api-client edges ---
+    hook_name_rx = re.compile(r"^use[A-Z0-9]")
+    hook_usage_relations = {"CALLS_HOOK", "CALLS_FUNCTION", "IMPORTS_SYMBOL", "IMPORTS",
+                            "CALLS_IMPORTED_SYMBOL"}
     for f in files:
         a = f["path"]
         la = layers.get(a)
@@ -613,13 +716,60 @@ def _synthesize_cross_layer(files, layers, endpoint_index, base_store, cfg, symb
                 add(a, b, "HOOK_TO_API_CLIENT", TIER_INFERRED,
                     f"hook file imports api client '{imp}'")
 
-    # --- Frontend/api-client request -> controller endpoint -----------------
+    # Compiler/static usage evidence: a frontend file that calls an exported
+    # hook ("useX") or a module under a hooks/ directory is a component -> hook
+    # hop. A module that is itself a hook (hooks/ path or useX.ts file) and
+    # depends on the api client is a hook -> api-client hop.
+    #
+    # The caller *path* decides hook-vs-component: a call-site ``from_symbol``
+    # may resolve to the callee symbol rather than the enclosing function, so
+    # it is used as evidence text, never as the edge's caller name.
+    for edge in list(base_store.values()):
+        rel = edge.get("relation")
+        if rel not in hook_usage_relations:
+            continue
+        frm, to = edge.get("from"), edge.get("to")
+        lf, lt = layers.get(frm), layers.get(to)
+        if lf not in {"frontend", "api-client"} or frm == to:
+            continue
+        target_symbol = str(edge.get("to_symbol") or "")
+        target_path = str(to).replace("\\", "/")
+        is_hook_target = bool(hook_name_rx.match(target_symbol)) or "/hooks/" in target_path
+        if not is_hook_target:
+            continue
+        caller_path = str(frm).replace("\\", "/")
+        caller_is_hook = ("/hooks/" in caller_path
+                          or PurePosixPath(caller_path).stem.lower().startswith("use"))
+        evidence = (f"{rel} {edge.get('from_symbol') or frm} -> "
+                    f"{target_symbol or to} ({edge.get('confidence')})")
+        if caller_is_hook:
+            if lt == "api-client":
+                add(frm, to, "HOOK_TO_API_CLIENT",
+                    edge.get("confidence", TIER_INFERRED), evidence,
+                    to_symbol=target_symbol or None)
+        elif lf == "frontend" and lt in {"frontend", "api-client"}:
+            add(frm, to, "COMPONENT_TO_HOOK",
+                edge.get("confidence", TIER_INFERRED), evidence,
+                to_symbol=target_symbol or None)
+
+    # --- HTTP request -> declared controller endpoint -----------------------
+    # A request is any api-client style call recorded for a file. TypeScript
+    # semantic records emit request paths under "endpoints"; C# records emit
+    # *declarations*, so only their relations/endpoints are server evidence.
     for f in files:
         a = f["path"]
-        if layers.get(a) not in {"frontend", "api-client"}:
-            continue
+        if layers.get(a) == "verification" or (f.get("kind") or "") == "test":
+            continue  # test call sites are not production execution hops
+        own_endpoints = {
+            (str(ep.get("method") or "").strip().upper(),
+             normalize_api_path(ep.get("path") or ep.get("normalized_path") or ""))
+            for ep in f.get("endpoints") or []
+        }
         requests = list(f.get("api_requests") or [])
         for rec in (client_records or {}).get(a, ()):
+            provider = rec.get("_provider") or rec.get("provider")
+            if str(provider or "").lower() not in {"typescript", ""}:
+                continue  # server-side declarations are not client requests
             for ep in rec.get("endpoints") or []:
                 path = str(ep.get("path") or "")
                 if not path.startswith("/") or "<" in path:
@@ -627,20 +777,33 @@ def _synthesize_cross_layer(files, layers, endpoint_index, base_store, cfg, symb
                 requests.append({"method": ep.get("method"), "path": path,
                                  "line": ep.get("line"), "symbol": ep.get("symbol")})
         for req in requests:
-            method = str(req.get("method") or "").upper()
-            norm = req.get("normalized_path") or normalize_api_path(req.get("path") or "")
-            if not norm.startswith("/api"):
+            method = str(req.get("method") or "").strip().upper()
+            if method not in HTTP_METHODS:
                 continue
-            for candidate in endpoint_index.get((method, norm), []):
+            norm = normalize_api_path(req.get("path") or req.get("normalized_path") or "")
+            if not norm or norm == "/":
+                continue
+            if (method, norm) in own_endpoints:
+                continue
+            from_symbol = req.get("symbol") or enclosing_symbol(a, req.get("line"))
+            for candidate, match_kind in _endpoint_matches(endpoint_index, method, norm):
+                if candidate.get("source") == "semantic" and \
+                        str(candidate.get("provider") or "").lower() == "typescript":
+                    continue  # a client call site is not a declared route
                 b = candidate["file"]
-                if b not in indexed or layers.get(b) != "controller":
+                if b not in indexed or b == a or layers.get(b) != "controller":
                     continue
                 if (a, b) in covered_api:
                     continue
-                add(a, b, "API_CLIENT_TO_ENDPOINT", TIER_STATIC,
-                    f"{method} {norm} -> {candidate.get('action') or 'endpoint'}",
-                    from_symbol=req.get("symbol"),
-                    to_symbol=candidate.get("action"))
+                action = candidate.get("action") or "endpoint"
+                confidence = TIER_STATIC
+                note = f"{method} {norm} -> {action}"
+                if match_kind != "exact":
+                    confidence = TIER_INFERRED
+                    note = (f"{method} {norm} -> {action} "
+                            f"(client path is a suffix of the declared route)")
+                add(a, b, "API_CLIENT_TO_ENDPOINT", confidence, note,
+                    from_symbol=from_symbol, to_symbol=candidate.get("action"))
 
     # --- Controller endpoint -> action (same-file self edge) ---------------
     for f in files:
@@ -651,10 +814,13 @@ def _synthesize_cross_layer(files, layers, endpoint_index, base_store, cfg, symb
             action = ep.get("action")
             if not action:
                 continue
+            method = str(ep.get("method") or "").strip().upper()
+            norm = normalize_api_path(ep.get("path") or ep.get("normalized_path") or "")
             add(a, a, "ENDPOINT_TO_ACTION", TIER_STATIC,
-                f"{ep.get('method')} {ep.get('normalized_path') or ep.get('path')} "
-                f"handled by {action} at line {ep.get('line')}",
-                from_symbol=action, to_symbol=action, allow_self=True)
+                f"{method} {norm} handled by {action} at line {ep.get('line')}",
+                from_symbol=action, to_symbol=action, allow_self=True,
+                extra={"endpoint_method": method, "endpoint_path": norm,
+                       "endpoint_line": ep.get("line")})
 
     # --- Layer-pair synthesis driven by existing usage edges ---------------
     layer_pairs = [
@@ -690,6 +856,44 @@ def _synthesize_cross_layer(files, layers, endpoint_index, base_store, cfg, symb
         # REPOSITORY_TO_DBSET specifically for entity-ish relations.
         if lf == "persistence" and lt == "domain" and rel in entity_relations | {"REFERENCES_TYPE"}:
             pass  # covered by layer_pairs entry above
+
+    # --- Type-level layer hops ---------------------------------------------
+    # A source file that names a type declared by another layer's file is
+    # dependency evidence even when no invocation could be resolved (for
+    # example multi-line method signatures or primary-constructor injection
+    # that the heuristic parser cannot bind to a callee). Restricted to a
+    # file whose stem *is* the referenced type, so the reference is bound to
+    # the declaring module instead of any token that merely appears nearby.
+    # These edges are inferred and say nothing about invocation.
+    type_reference_pairs = (
+        ({"controller"}, {"service", "contract"}, "ACTION_TO_SERVICE",
+         "controller references service/contract type"),
+        ({"service"}, {"persistence"}, "SERVICE_TO_REPOSITORY",
+         "service references persistence type"),
+    )
+    linked = {(e.get("from"), e.get("to"), e.get("relation")) for e in base_store.values()}
+    for edge in list(base_store.values()):
+        if edge.get("relation") != "REFERENCES_TYPE":
+            continue
+        frm, to = edge.get("from"), edge.get("to")
+        if frm not in indexed or to not in indexed:
+            continue
+        referenced = str(edge.get("evidence") or "").strip()
+        if len(referenced) <= 3:
+            continue
+        if PurePosixPath(to).stem.lower() != referenced.lower():
+            continue
+        lf, lt = layers.get(frm), layers.get(to)
+        for from_layers, to_layers, synth, note in type_reference_pairs:
+            if lf not in from_layers or lt not in to_layers:
+                continue
+            if (frm, to, synth) in linked:
+                continue
+            add(frm, to, synth, TIER_INFERRED,
+                f"{note} {referenced} declared here (type-level dependency; "
+                f"invocation not resolved)",
+                to_symbol=referenced)
+            linked.add((frm, to, synth))
 
     # --- EF entity <-> configuration <-> migration synthesis ---------------
     configs = [f for f in files if layers.get(f["path"]) == "persistence"

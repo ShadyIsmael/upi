@@ -31,6 +31,18 @@ internal static class Program
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    /// <summary>
+    /// Provenance stamped into every record this build writes. Both values are
+    /// supplied by the driver (semantic_cs.py) so a record always names the
+    /// provider logic that produced it. Empty values are omitted, which keeps
+    /// direct CLI runs backward compatible.
+    /// </summary>
+    internal static class ProviderMeta
+    {
+        public static string Version = "";
+        public static string Fingerprint = "";
+    }
+
     private static int Main(string[] args)
     {
         try
@@ -54,13 +66,15 @@ internal static class Program
         var opts = CliOptions.Parse(args);
         if (opts.ShowHelp || opts.Files.Count == 0)
         {
-            Console.WriteLine("usage: upi-semantic-cs --root <repoRoot> --cache <cacheDir> (--files-file <list> | --files a.cs,b.cs) [--namespace-prefixes a,b]");
+            Console.WriteLine("usage: upi-semantic-cs --root <repoRoot> --cache <cacheDir> (--files-file <list> | --files a.cs,b.cs) [--namespace-prefixes a,b] [--provider-version v] [--provider-fingerprint hex]");
             return opts.ShowHelp ? 0 : 2;
         }
 
         var root = Path.GetFullPath(opts.Root);
         var cacheDir = Path.GetFullPath(Path.IsPathRooted(opts.CacheDir) ? opts.CacheDir : Path.Combine(root, opts.CacheDir));
         Directory.CreateDirectory(cacheDir);
+        ProviderMeta.Version = opts.ProviderVersion;
+        ProviderMeta.Fingerprint = opts.ProviderFingerprint;
 
         // Normalize requested files to repo-relative forward-slash paths that exist.
         var requests = new List<(string Rel, string Abs, string Sha)>();
@@ -188,6 +202,9 @@ internal static class Program
 
         var summary = new
         {
+            provider = "csharp",
+            provider_version = ProviderMeta.Version,
+            provider_fingerprint = ProviderMeta.Fingerprint,
             processed = requests.Count,
             written,
             cached,
@@ -210,6 +227,9 @@ internal static class Program
         public List<string> Files = new();
         // Optional namespace prefixes marking "project" symbols. Empty = generic.
         public List<string> NamespacePrefixes = new();
+        // Provenance stamped into every written record (driver-supplied).
+        public string ProviderVersion = "";
+        public string ProviderFingerprint = "";
 
         public static CliOptions Parse(string[] args)
         {
@@ -234,6 +254,12 @@ internal static class Program
                     case "--namespace-prefix":
                         o.NamespacePrefixes.AddRange(args[++i]
                             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                        break;
+                    case "--provider-version":
+                        o.ProviderVersion = args[++i];
+                        break;
+                    case "--provider-fingerprint":
+                        o.ProviderFingerprint = args[++i];
                         break;
                     case "--help": case "-h": o.ShowHelp = true; break;
                 }
@@ -279,13 +305,24 @@ internal static class Program
             var status = r.TryGetProperty("status", out var s) ? s.GetString() : null;
             var f = r.TryGetProperty("file", out var fe) ? fe.GetString() : null;
             var h = r.TryGetProperty("sha256", out var he) ? he.GetString() : null;
-            return h == sha && f == rel && status is "ok" or "partial" or "skipped";
+            if (h != sha || f != rel || status is not ("ok" or "partial" or "skipped")) return false;
+            // Provenance gate: a record produced by different provider logic must
+            // be re-analyzed. A record with no fingerprint (legacy, written before
+            // provenance existed) is also re-analyzed so it gains one.
+            if (ProviderMeta.Fingerprint.Length > 0)
+            {
+                var fp = r.TryGetProperty("provider_fingerprint", out var fpe) ? fpe.GetString() : null;
+                if (fp != ProviderMeta.Fingerprint) return false;
+            }
+            return true;
         }
         catch { return false; }
     }
 
     internal static void WriteRecord(string cacheDir, string sha, Dictionary<string, object?> record)
     {
+        if (ProviderMeta.Version.Length > 0) record["provider_version"] = ProviderMeta.Version;
+        if (ProviderMeta.Fingerprint.Length > 0) record["provider_fingerprint"] = ProviderMeta.Fingerprint;
         var path = CachePath(cacheDir, sha);
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(record, JsonOpts));

@@ -962,6 +962,16 @@ for (const rel of args.files) {
   }
 }
 
-const out = JSON.stringify({ records });
+// Provenance envelope: the driver stores these facts in its run journal so a
+// cached record can be attributed to an exact compiler and analyzer build.
+const meta = {
+  provider: "typescript",
+  typescript_version: ts.version || "unknown",
+  node: process.version,
+  tsconfig: tsconfigAbs,
+  app_dir: args.appDir,
+  record_count: records.length,
+};
+const out = JSON.stringify({ records, meta });
 if (args.out === "-") process.stdout.write(out);
 else fs.writeFileSync(args.out, out);

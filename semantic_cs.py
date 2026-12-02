@@ -6,6 +6,7 @@ cache at docs/architecture/semantic-cache/csharp/<sha256>.json.
 Public interface (loaded via importlib like execution_flow.py):
     refresh(root, cfg, changed_files) -> dict
     load_records(root, paths=None) -> dict
+    provider_status(cfg, root=None) -> dict      (Phase 2 provenance/status API)
 
 Config keys read from cfg.get("semantic", {}).get("csharp", {}):
     enabled            bool   default True
@@ -27,9 +28,30 @@ Requires .NET SDK 10 and a one-time NuGet restore of
 Microsoft.CodeAnalysis.CSharp 4.14.0 to build the analyzer. Missing
 dotnet/SDK/NuGet access degrades to {"available": False, ...} and the engine
 stays heuristic-only; nothing here is fatal.
+
+Phase 2 provenance model
+------------------------
+Every record written by the analyzer carries ``provider_version`` and
+``provider_fingerprint`` (a sha256 over the driver + analyzer sources and the
+project file). This lets the driver distinguish:
+
+    fresh         schema/file/sha match and the fingerprint matches the
+                  currently installed provider
+    legacy        valid record with no fingerprint (written before provenance
+                  existed); still loadable, re-analyzed on the next refresh
+    stale         the source file exists but its bytes, or the provider
+                  fingerprint, changed since analysis (re-analyzed next refresh)
+    orphaned      the record names a source file that no longer exists
+    incompatible  schema, status or provider version does not match this provider
+    corrupt       the cache file is not readable JSON
+
+A per-cache run journal (``_provider-run.json``) records the last execution,
+its fingerprint, outcome and errors, so "installed", "available", "operational"
+and "previously executed" are separate, evidence-backed facts.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import hashlib
 import json
 import os
@@ -37,13 +59,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path, PurePosixPath
 
+PROVIDER = "csharp"
+PROVIDER_VERSION = "1.3.0"
 SCHEMA = "upi-semantic/1"
 DEFAULT_CACHE_DIR = "docs/architecture/semantic-cache/csharp"
 DEFAULT_PROJECT = "semantic/csharp"
 LEGACY_PROJECT = "tools/upi/semantic/csharp"
 DEFAULT_CONFIG = "Release"
+RUN_META_NAME = "_provider-run.json"
 EXCLUDED_PARTS = {
     ".git", ".svn", ".hg", "node_modules", "bin", "obj", "dist", "build",
     "coverage", ".next", ".nuxt", "__pycache__", ".venv", "venv", ".idea",
@@ -52,6 +78,13 @@ EXCLUDED_PARTS = {
     "artifacts", "db_backups", "packages", ".nuget", "docs", "documentation",
 }
 FRESH_STATUSES = {"ok", "partial", "skipped"}
+LOADABLE_STATES = {"fresh", "legacy"}
+
+_DOTNET_VERSION_CACHE = {}
+
+
+def _now_iso():
+    return _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat()
 
 
 def _csharp_cfg(cfg):
@@ -123,14 +156,74 @@ def _read_record(path):
         return None
 
 
-def _fresh(rec_path, rel, sha):
+def _provider_fingerprint(root, c=None):
+    """sha256 over the driver, analyzer sources and project file.
+
+    Deterministic across builds (source-derived, not binary-derived), so a
+    rebuild with identical sources keeps records valid while any logic change
+    invalidates them. Falls back to the built dll when sources are absent.
+    """
+    c = c or _csharp_cfg({})
+    proj = _project_dir(root, c)
+    parts = [Path(__file__).resolve(), proj / "UpiSemantic.csproj"]
+    try:
+        parts.extend(sorted(proj.glob("*.cs")))
+    except OSError:
+        pass
+    digest = hashlib.sha256()
+    found = False
+    for path in parts:
+        try:
+            data = path.read_bytes()
+        except OSError:
+            digest.update(f"missing:{path.name}".encode("utf-8"))
+            continue
+        found = True
+        digest.update(path.name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(data)
+        digest.update(b"\0")
+    if not found:
+        dll = _analyzer_dll(root, c)
+        if dll is not None:
+            try:
+                digest.update(dll.read_bytes())
+            except OSError:
+                pass
+    return digest.hexdigest()
+
+
+def _classify(rec, fingerprint):
+    """State of a cache record whose source file exists with a matching sha."""
+    if rec is None:
+        return "corrupt"
+    if rec.get("schema") != SCHEMA:
+        return "incompatible"
+    if rec.get("status") not in FRESH_STATUSES:
+        return "incompatible"
+    version = rec.get("provider_version")
+    if version and str(version) != PROVIDER_VERSION:
+        return "incompatible"
+    stored = rec.get("provider_fingerprint")
+    if not stored:
+        return "legacy"
+    # Analyzer-logic drift is staleness, not corruption: the record is
+    # re-analyzed on the next refresh rather than trusted as current.
+    return "fresh" if str(stored) == fingerprint else "stale"
+
+
+def _fresh(rec_path, rel, sha, fingerprint):
+    """True only for a record produced by the currently installed provider logic.
+
+    Legacy records (no fingerprint) are loadable but not fresh, so the next
+    refresh re-analyzes them and stamps provenance.
+    """
     rec = _read_record(rec_path)
     return (
         rec is not None
-        and rec.get("schema") == SCHEMA
         and rec.get("sha256") == sha
         and rec.get("file") == rel
-        and rec.get("status") in FRESH_STATUSES
+        and _classify(rec, fingerprint) == "fresh"
     )
 
 
@@ -145,6 +238,34 @@ def _analyzer_dll(root, c):
     if b.exists():
         for dll in b.glob(f"*/{tfm}/upi-semantic-cs.dll"):
             return dll
+    return None
+
+
+def _dotnet_version(dotnet):
+    """Cached `dotnet --version` probe (None when it cannot be executed)."""
+    key = str(dotnet)
+    if key in _DOTNET_VERSION_CACHE:
+        return _DOTNET_VERSION_CACHE[key][0]
+    version = None
+    try:
+        proc = subprocess.run(
+            [str(dotnet), "--version"], capture_output=True, text=True, timeout=30
+        )
+        if proc.returncode == 0:
+            version = (proc.stdout or "").strip().splitlines()[-1].strip() or None
+    except Exception:  # noqa: BLE001 - probe only
+        version = None
+    _DOTNET_VERSION_CACHE[key] = (version,)
+    return version
+
+
+def _dotnet_path(c):
+    dotnet = c["dotnet"]
+    which = shutil.which(dotnet)
+    if which:
+        return which
+    if Path(dotnet).exists():
+        return str(Path(dotnet))
     return None
 
 
@@ -176,7 +297,7 @@ def _ensure_analyzer(root, c):
     return dll, None
 
 
-def _run_analyzer(root, c, cache_dir, rel_paths):
+def _run_analyzer(root, c, cache_dir, rel_paths, fingerprint=""):
     """Invoke analyzer for a batch of repo-relative .cs paths."""
     dll, err = _ensure_analyzer(root, c)
     if dll is None:
@@ -193,7 +314,10 @@ def _run_analyzer(root, c, cache_dir, rel_paths):
             "--root", str(root),
             "--cache", str(cache_dir),
             "--files-file", list_file,
+            "--provider-version", PROVIDER_VERSION,
         ]
+        if fingerprint:
+            cmd += ["--provider-fingerprint", fingerprint]
         namespaces = c.get("project_namespaces") or []
         if namespaces:
             cmd += ["--namespace-prefixes", ",".join(namespaces)]
@@ -228,24 +352,140 @@ def _run_analyzer(root, c, cache_dir, rel_paths):
             pass
 
 
+# ---------------------------------------------------------------------------
+# Run journal and cache diagnostics
+# ---------------------------------------------------------------------------
+
+def _run_meta_path(cache_dir):
+    return Path(cache_dir) / RUN_META_NAME
+
+
+def _read_run_meta(cache_dir):
+    try:
+        with open(_run_meta_path(cache_dir), "r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+        return meta if isinstance(meta, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_run_meta(cache_dir, meta):
+    try:
+        cache_dir = Path(cache_dir)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        path = _run_meta_path(cache_dir)
+        tmp = path.with_suffix(f".tmp-{os.getpid()}")
+        tmp.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _scan_cache(root, c, fingerprint):
+    """Classify every cache record: fresh/legacy/stale/orphaned/incompatible/corrupt."""
+    root = Path(root)
+    cache_dir = _cache_dir(root, c)
+    result = {
+        "cache_dir": str(cache_dir),
+        "total": 0,
+        "fresh": 0, "legacy": 0, "stale": 0, "orphaned": 0,
+        "incompatible": 0, "corrupt": 0,
+        "records": [], "orphaned_files": [], "stale_files": [],
+        "incompatible_files": [],
+    }
+    if not cache_dir.is_dir():
+        return result
+    try:
+        files = sorted(cache_dir.glob("*.json"))
+    except OSError:
+        return result
+    for jf in files:
+        if jf.name.startswith("_") or jf.name.startswith("."):
+            continue  # run journal / analyzer temporaries, not records
+        result["total"] += 1
+        rec = _read_record(jf)
+        rel = (rec or {}).get("file")
+        if not rel:
+            result["corrupt"] += 1
+            continue
+        rel = str(rel).replace("\\", "/")
+        abs_path = root / rel
+        try:
+            if not abs_path.is_file():
+                result["orphaned"] += 1
+                if len(result["orphaned_files"]) < 100:
+                    result["orphaned_files"].append(rel)
+                continue
+            sha = _sha256_file(abs_path)
+        except OSError:
+            result["corrupt"] += 1
+            continue
+        if sha != rec.get("sha256"):
+            result["stale"] += 1
+            if len(result["stale_files"]) < 100:
+                result["stale_files"].append(rel)
+            continue
+        state = _classify(rec, fingerprint)
+        result[state] = result.get(state, 0) + 1
+        if state in LOADABLE_STATES and len(result["records"]) < 5000:
+            result["records"].append(rel)
+        if state == "incompatible" and len(result["incompatible_files"]) < 100:
+            result["incompatible_files"].append(rel)
+        elif state == "stale" and len(result["stale_files"]) < 100:
+            result["stale_files"].append(rel)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# refresh / load
+# ---------------------------------------------------------------------------
+
 def refresh(root, cfg, changed_files):
     """Analyze changed .cs files and update the semantic cache.
 
     Returns a dict; never raises. On analyzer unavailability returns
-    {"available": False, "reason": ...}.
+    {"available": False, "reason": ...}. The return dict is backward compatible;
+    Phase 2 adds provider/provenance keys and cache diagnostics.
     """
     c = _csharp_cfg(cfg)
-    if not c["enabled"]:
-        return {"available": False, "reason": "semantic.csharp.enabled is false"}
-
     root_p = Path(root)
+    cache_dir = _cache_dir(root_p, c)
+    fingerprint = _provider_fingerprint(root_p, c)
+    stats = {
+        "available": True,
+        "provider": PROVIDER,
+        "provider_version": PROVIDER_VERSION,
+        "provider_fingerprint": fingerprint,
+        "analyzed": 0,
+        "cached": 0,
+        "requested": len(changed_files or []),
+        "records": {},
+        "errors": [],
+    }
+
+    def _finish(result):
+        diag = _scan_cache(root_p, c, fingerprint)
+        result["diagnostics"] = {
+            "total": diag["total"],
+            "fresh": diag["fresh"],
+            "legacy": diag["legacy"],
+            "stale": diag["stale"],
+            "orphaned": diag["orphaned"],
+            "incompatible": diag["incompatible"],
+            "corrupt": diag["corrupt"],
+        }
+        return result
+
+    if not c["enabled"]:
+        return _finish({**stats, "available": False,
+                        "reason": "semantic.csharp.enabled is false"})
     if not root_p.is_dir():
-        return {"available": False, "reason": f"root not found: {root}"}
+        return _finish({**stats, "available": False,
+                        "reason": f"root not found: {root}"})
 
     # Collect existing .cs files needing (re)analysis.
     todo = []  # (rel, sha)
     already = 0
-    cache_dir = _cache_dir(root_p, c)
     for raw in changed_files or []:
         rel = str(raw).replace("\\", "/").lstrip("/")
         if not _is_cs_source(rel):
@@ -260,30 +500,62 @@ def refresh(root, cfg, changed_files):
             sha = _sha256_file(abs_path)
         except OSError:
             continue
-        if _fresh(_record_path(cache_dir, sha), rel, sha):
+        if _fresh(_record_path(cache_dir, sha), rel, sha, fingerprint):
             already += 1
             continue
         todo.append((rel, sha))
 
-    stats = {"available": True, "analyzed": 0, "cached": already,
-             "requested": len(changed_files or []), "records": {}}
+    stats["cached"] = already
     if not todo:
-        return stats
+        prev = _read_run_meta(cache_dir)
+        success_fp = str(prev.get("last_success_fingerprint") or "")
+        if not success_fp and prev.get("last_outcome") == "success":
+            success_fp = str(prev.get("fingerprint") or "")
+        _write_run_meta(cache_dir, {
+            **prev,
+            "provider": PROVIDER,
+            "version": PROVIDER_VERSION,
+            "fingerprint": fingerprint,
+            "schema": SCHEMA,
+            "last_attempt": _now_iso(),
+            "last_outcome": "no-work",
+            "last_success": prev.get("last_success"),
+            "last_success_fingerprint": success_fp,
+            "errors": [],
+        })
+        return _finish(stats)
 
     # dotnet availability check up-front for a clean degradation.
     dotnet = c["dotnet"]
     if shutil.which(dotnet) is None and not Path(dotnet).exists():
-        return {"available": False, "reason": f"dotnet executable not found: {dotnet}"}
+        reason = f"dotnet executable not found: {dotnet}"
+        _write_run_meta(cache_dir, {
+            **_read_run_meta(cache_dir),
+            "provider": PROVIDER, "version": PROVIDER_VERSION,
+            "fingerprint": fingerprint, "schema": SCHEMA,
+            "last_attempt": _now_iso(), "last_outcome": "unavailable",
+            "errors": [reason],
+        })
+        return _finish({**stats, "available": False, "reason": reason})
 
     batch_size = max(1, c["batch_size"])
-    analyzed_paths = []
+    summary = {}
     for i in range(0, len(todo), batch_size):
         batch = todo[i:i + batch_size]
         rels = [rel for rel, _ in batch]
-        result = _run_analyzer(root_p, c, cache_dir, rels)
+        result = _run_analyzer(root_p, c, cache_dir, rels, fingerprint)
         if not result.get("available"):
-            return {"available": False, "reason": result.get("reason", "analyzer failed")}
-        analyzed_paths.extend(rels)
+            reason = result.get("reason", "analyzer failed")
+            stats["errors"].append(reason)
+            _write_run_meta(cache_dir, {
+                **_read_run_meta(cache_dir),
+                "provider": PROVIDER, "version": PROVIDER_VERSION,
+                "fingerprint": fingerprint, "schema": SCHEMA,
+                "last_attempt": _now_iso(), "last_outcome": "failed",
+                "errors": [reason],
+            })
+            return _finish({**stats, "available": False, "reason": reason})
+        summary = result.get("summary") or {}
         stats["analyzed"] += len(batch)
 
     # Load back the fresh records for the analyzed files.
@@ -293,44 +565,68 @@ def refresh(root, cfg, changed_files):
         if rec is not None and rec.get("file") == rel:
             records[rel] = rec
     stats["records"] = records
-    return stats
+    if summary.get("error_count"):
+        stats["errors"].extend(str(e) for e in (summary.get("errors") or []))
+    stats["analyzer"] = {
+        "processed": summary.get("processed"),
+        "written": summary.get("written"),
+        "cached": summary.get("cached"),
+        "skipped": summary.get("skipped"),
+        "unavailable": summary.get("unavailable"),
+        "error_count": summary.get("error_count"),
+    }
+    prev = _read_run_meta(cache_dir)
+    _write_run_meta(cache_dir, {
+        "provider": PROVIDER,
+        "version": PROVIDER_VERSION,
+        "fingerprint": fingerprint,
+        "schema": SCHEMA,
+        "last_attempt": _now_iso(),
+        "last_success": _now_iso(),
+        "last_success_fingerprint": fingerprint,
+        "last_outcome": "success",
+        "files_analyzed": stats["analyzed"],
+        "analyzer": stats["analyzer"],
+        "errors": stats["errors"][-20:],
+        "previous_outcome": prev.get("last_outcome"),
+    })
+    return _finish(stats)
 
 
 def load_records(root, paths=None):
     """Return {repo_rel_path: record} for cached semantic records.
 
     paths: iterable of repo-relative .cs paths, or None for all cached records.
-    Stale records (sha mismatch with current file bytes) are skipped when the
-    source file still exists; records for deleted files are skipped too.
+    Stale records (source bytes or provider fingerprint changed since analysis)
+    and records whose schema, status or provider version is incompatible with
+    the installed provider are skipped; legacy records without a fingerprint are
+    still returned (they are re-analyzed on the next refresh).
     """
     root_p = Path(root)
     out = {}
-    if paths is not None:
-        for raw in paths:
-            rel = str(raw).replace("\\", "/").lstrip("/")
-            abs_path = root_p / rel
-            try:
-                if not abs_path.is_file():
-                    continue
-                sha = _sha256_file(abs_path)
-            except OSError:
-                continue
-            rec = _read_record(_record_path(_cache_dir(root_p, _csharp_cfg({})), sha))
-            if rec is not None and rec.get("file") == rel and rec.get("sha256") == sha:
-                out[rel] = rec
-        return out
-
-    cache_dir = _cache_dir(root_p, _csharp_cfg({}))
+    c = _csharp_cfg({})
+    cache_dir = _cache_dir(root_p, c)
     if not cache_dir.is_dir():
         return out
-    for jf in cache_dir.glob("*.json"):
+    fingerprint = _provider_fingerprint(root_p, c)
+    if paths is not None:
+        wanted = {str(p).replace("\\", "/").lstrip("/") for p in paths}
+    else:
+        wanted = None
+    try:
+        files = sorted(cache_dir.glob("*.json"))
+    except OSError:
+        return out
+    for jf in files:
+        if jf.name.startswith("_") or jf.name.startswith("."):
+            continue
         rec = _read_record(jf)
         if rec is None or rec.get("schema") != SCHEMA:
             continue
-        rel = rec.get("file")
-        if not rel:
+        rel = str(rec.get("file") or "").replace("\\", "/")
+        if not rel or (wanted is not None and rel not in wanted):
             continue
-        abs_path = root_p / str(rel)
+        abs_path = root_p / rel
         try:
             if not abs_path.is_file():
                 continue
@@ -338,8 +634,136 @@ def load_records(root, paths=None):
                 continue  # stale
         except OSError:
             continue
-        out[str(rel)] = rec
+        if _classify(rec, fingerprint) not in LOADABLE_STATES:
+            continue  # incompatible with the installed provider
+        out[rel] = rec
     return out
+
+
+# ---------------------------------------------------------------------------
+# Provider status (Phase 2)
+# ---------------------------------------------------------------------------
+
+def provider_status(cfg, root=None):
+    """Report C# provider capability with evidence, never raising.
+
+    The return dict is the integration contract consumed by upi.py (via
+    ``getattr(module, "provider_status", None)``). Required keys:
+    provider, installed, available, operational, last_executed, version,
+    fingerprint, record_count, reason, source, errors.
+    Diagnostic extras: enabled, dotnet, dotnet_version, analyzer_dll,
+    analyzer_built, cache_dir, records_total, fresh, legacy, stale, orphaned,
+    incompatible, corrupt, last_run, degradation.
+    """
+    root_p = Path(root).resolve() if root is not None else Path.cwd()
+    c = _csharp_cfg(cfg)
+    fingerprint = _provider_fingerprint(root_p, c)
+    proj = _project_dir(root_p, c)
+    csproj = proj / "UpiSemantic.csproj"
+    dll = _analyzer_dll(root_p, c)
+    dotnet = _dotnet_path(c)
+    dotnet_version = _dotnet_version(dotnet) if dotnet else None
+    run_meta = _read_run_meta(_cache_dir(root_p, c))
+    diag = _scan_cache(root_p, c, fingerprint)
+
+    project_present = csproj.is_file()
+    analyzer_built = dll is not None
+    installed = project_present and analyzer_built
+    available = bool(dotnet) and (analyzer_built or (project_present and c["build_if_missing"]))
+    # A later "no-work" pass must not erase the evidence of an earlier success:
+    # operational tracks the last successful run's fingerprint, not the last
+    # journal entry's outcome.
+    success_fp = str(run_meta.get("last_success_fingerprint") or "")
+    if not success_fp and run_meta.get("last_outcome") == "success":
+        success_fp = str(run_meta.get("fingerprint") or "")
+    operational = bool(
+        available
+        and run_meta.get("last_success")
+        and success_fp == fingerprint
+    )
+    record_count = diag["fresh"] + diag["legacy"]
+    errors = list(run_meta.get("errors") or [])[-10:]
+    last_executed = run_meta.get("last_success") or run_meta.get("last_attempt")
+
+    if not c["enabled"]:
+        reason = "disabled by config (semantic.csharp.enabled=false)"
+        degradation = {"degraded": True, "kind": "disabled",
+                       "detail": reason,
+                       "remediation": "set semantic.csharp.enabled=true"}
+    elif not project_present:
+        reason = f"analyzer project missing: {csproj}"
+        degradation = {"degraded": True, "kind": "project-missing",
+                       "detail": reason,
+                       "remediation": "install semantic/csharp with the engine"}
+    elif not dotnet:
+        reason = f"dotnet executable not found: {c['dotnet']}"
+        degradation = {"degraded": True, "kind": "dotnet-missing",
+                       "detail": reason,
+                       "remediation": "install .NET SDK 10+ or set semantic.csharp.dotnet"}
+    elif not analyzer_built:
+        reason = "analyzer not built (no upi-semantic-cs.dll); refresh will build it"
+        degradation = {"degraded": True, "kind": "analyzer-not-built",
+                       "detail": reason,
+                       "remediation": "run UPI refresh/init with network or a populated NuGet cache"}
+    elif not operational:
+        outcome = run_meta.get("last_outcome")
+        if outcome == "failed":
+            reason = f"last analyzer run failed: {(run_meta.get('errors') or ['unknown'])[-1]}"
+            kind = "last-run-failed"
+        elif outcome == "unavailable":
+            reason = f"last analyzer run was unavailable: {(run_meta.get('errors') or ['unknown'])[-1]}"
+            kind = "last-run-unavailable"
+        elif outcome:
+            reason = f"last recorded run is {outcome}; no successful run for the current provider fingerprint"
+            kind = "fingerprint-changed"
+        else:
+            reason = "provider is available but has never executed for this repository/cache"
+            kind = "never-executed"
+        degradation = {"degraded": True, "kind": kind, "detail": reason,
+                       "remediation": "run UPI refresh (or init) to execute the C# analyzer"}
+    else:
+        reason = "operational: analyzer executed successfully for the current provider fingerprint"
+        degradation = {"degraded": False, "kind": None, "detail": "", "remediation": ""}
+        if diag["legacy"]:
+            reason += f"; {diag['legacy']} legacy record(s) to re-analyze"
+        if diag["stale"] or diag["orphaned"] or diag["incompatible"]:
+            reason += (f"; cache has {diag['stale']} stale, {diag['orphaned']} orphaned, "
+                       f"{diag['incompatible']} incompatible record(s)")
+
+    source = "cache" if diag["total"] else ("build-artifacts" if installed else "none")
+    return {
+        "provider": PROVIDER,
+        "installed": installed,
+        "available": available,
+        "operational": operational,
+        "last_executed": last_executed,
+        "version": PROVIDER_VERSION,
+        "fingerprint": fingerprint,
+        "record_count": record_count,
+        "reason": reason,
+        "source": source,
+        "errors": errors,
+        "error": errors[-1] if errors else None,
+        "enabled": bool(c["enabled"]),
+        "dotnet": dotnet,
+        "dotnet_version": dotnet_version,
+        "analyzer_project": str(proj),
+        "analyzer_dll": str(dll) if dll else None,
+        "analyzer_built": analyzer_built,
+        "cache_dir": c["cache_dir"],
+        "records_total": diag["total"],
+        "fresh": diag["fresh"],
+        "legacy": diag["legacy"],
+        "stale": diag["stale"],
+        "orphaned": diag["orphaned"],
+        "incompatible": diag["incompatible"],
+        "corrupt": diag["corrupt"],
+        "stale_files": diag["stale_files"],
+        "orphaned_files": diag["orphaned_files"],
+        "incompatible_files": diag["incompatible_files"],
+        "last_run": run_meta or None,
+        "degradation": degradation,
+    }
 
 
 def _cli(argv):

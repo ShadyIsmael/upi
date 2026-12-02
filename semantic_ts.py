@@ -24,23 +24,47 @@ Config (cfg.get("semantic", {}).get("typescript", {})):
 Node 24+ is required; the `typescript` package must be installed under the
 resolved app_dir or the repo root. Otherwise the provider degrades to
 unavailable and the engine stays heuristic-only.
+
+Phase 2 provenance model
+------------------------
+Records cached by this driver carry ``provider_version`` and
+``provider_fingerprint`` (sha256 over this driver + analyze.mjs), and the cache
+holds a run journal (``_provider-run.json``) recording the last execution,
+TypeScript/Node versions, outcome and errors. ``provider_status(cfg, root=None)``
+is the integration contract consumed by upi.py; it separates installed /
+available / operational / previously-executed facts and classifies cache records
+as fresh, legacy (no fingerprint), stale, orphaned, incompatible or corrupt.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 
+PROVIDER = "typescript"
+PROVIDER_VERSION = "1.3.0"
 SCHEMA = "upi-semantic/1"
 DEFAULT_EXTENSIONS = (".ts", ".tsx", ".js", ".jsx")
 DEFAULT_APP_DIR = "."
+RUN_META_NAME = "_provider-run.json"
+LOADABLE_STATUSES = ("ok", "partial")
+LOADABLE_STATES = {"fresh", "legacy"}
 _ANALYZE_SCRIPT = Path(__file__).resolve().parent / "semantic" / "typescript" / "analyze.mjs"
 _SKIP_DIRS = {"node_modules", "dist", "tmp", ".git", "coverage", "build", ".next",
               ".nuxt", ".turbo", ".cache", "out", "vendor", ".venv", "__pycache__"}
+
+_NODE_VERSION_CACHE = {}
+
+
+def _now_iso():
+    return _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat()
 
 
 def _cfg(cfg):
@@ -137,8 +161,13 @@ def _record_path(cache_dir: Path, sha: str) -> Path:
     return cache_dir / f"{sha}.json"
 
 
-def _fresh_record(cache_dir: Path, rel: str, sha: str) -> dict | None:
-    """Return cached record for rel path if it exists and matches sha."""
+def _fresh_record(cache_dir: Path, rel: str, sha: str, fingerprint: str | None = None) -> dict | None:
+    """Return cached record for rel path if it exists, matches sha and was
+    produced by the currently installed provider logic.
+
+    A record with no fingerprint (legacy) is not considered fresh so the next
+    refresh rewrites it with provenance; it stays loadable until then.
+    """
     p = _record_path(cache_dir, sha)
     if not p.is_file():
         return None
@@ -146,13 +175,173 @@ def _fresh_record(cache_dir: Path, rel: str, sha: str) -> dict | None:
         record = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
-    if record.get("schema") != SCHEMA:
+    if _classify(record, fingerprint or _provider_fingerprint()) != "fresh":
         return None
     if record.get("file") != rel or record.get("sha256") != sha:
         return None
-    if record.get("status") not in ("ok", "partial"):
-        return None
     return record
+
+
+def _classify(record: dict | None, fingerprint: str | None) -> str:
+    """Record provenance state (see module docstring)."""
+    if not isinstance(record, dict):
+        return "corrupt"
+    if record.get("schema") != SCHEMA:
+        return "incompatible"
+    if record.get("status") not in LOADABLE_STATUSES:
+        return "incompatible"
+    version = record.get("provider_version")
+    if version and str(version) != PROVIDER_VERSION:
+        return "incompatible"
+    stored = record.get("provider_fingerprint")
+    if not stored:
+        return "legacy"
+    if fingerprint is None:
+        return "legacy"
+    # Analyzer-logic drift is staleness, not corruption: the record is
+    # re-analyzed on the next refresh rather than trusted as current.
+    return "fresh" if str(stored) == str(fingerprint) else "stale"
+
+
+def _run_meta_path(cache_dir: Path) -> Path:
+    return Path(cache_dir) / RUN_META_NAME
+
+
+def _read_run_meta(cache_dir: Path) -> dict:
+    try:
+        meta = json.loads(_run_meta_path(cache_dir).read_text(encoding="utf-8"))
+        return meta if isinstance(meta, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _write_run_meta(cache_dir: Path, meta: dict) -> None:
+    try:
+        cache_dir = Path(cache_dir)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        path = _run_meta_path(cache_dir)
+        tmp = path.with_suffix(f".tmp-{os.getpid()}")
+        tmp.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _scan_cache(root: Path, cfg, fingerprint: str) -> dict:
+    """Classify every cached TypeScript record."""
+    cache_dir = _cache_dir(Path(root), cfg)
+    result = {
+        "cache_dir": str(cache_dir),
+        "total": 0,
+        "fresh": 0, "legacy": 0, "stale": 0, "orphaned": 0,
+        "incompatible": 0, "corrupt": 0,
+        "stale_files": [], "orphaned_files": [], "incompatible_files": [],
+    }
+    if not cache_dir.is_dir():
+        return result
+    try:
+        files = sorted(cache_dir.glob("*.json"))
+    except OSError:
+        return result
+    for p in files:
+        if p.name.startswith("_") or p.name.startswith("."):
+            continue  # run journal / analyzer temporaries
+        result["total"] += 1
+        try:
+            record = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            result["corrupt"] += 1
+            continue
+        rel = str(record.get("file") or "").replace("\\", "/")
+        if not rel:
+            result["corrupt"] += 1
+            continue
+        src = Path(root) / rel
+        try:
+            if not src.is_file():
+                result["orphaned"] += 1
+                if len(result["orphaned_files"]) < 100:
+                    result["orphaned_files"].append(rel)
+                continue
+            current = _sha256(src)
+        except OSError:
+            result["corrupt"] += 1
+            continue
+        if not current or current != record.get("sha256"):
+            result["stale"] += 1
+            if len(result["stale_files"]) < 100:
+                result["stale_files"].append(rel)
+            continue
+        state = _classify(record, fingerprint)
+        result[state] = result.get(state, 0) + 1
+        if state == "incompatible" and len(result["incompatible_files"]) < 100:
+            result["incompatible_files"].append(rel)
+        elif state == "stale" and len(result["stale_files"]) < 100:
+            result["stale_files"].append(rel)
+    return result
+
+
+def _node_version(node: str | None) -> str | None:
+    if not node:
+        return None
+    if node in _NODE_VERSION_CACHE:
+        return _NODE_VERSION_CACHE[node][0]
+    version = None
+    try:
+        proc = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=30)
+        if proc.returncode == 0:
+            version = (proc.stdout or "").strip() or None
+    except Exception:  # noqa: BLE001 - probe only
+        version = None
+    _NODE_VERSION_CACHE[node] = (version,)
+    return version
+
+
+def _resolve_node(cfg) -> str | None:
+    return shutil.which(cfg["node"])
+
+
+def _typescript_package(root: Path, cfg) -> dict:
+    """Locate the app's TypeScript package and judge compiler-API capability.
+
+    Mirrors analyze.mjs: the app-local package wins, the repo root is the
+    fallback. Capability is judged statically: TypeScript 6+/7 packages resolve
+    to native-preview entry points that do not expose ts.sys/ts.createProgram,
+    and analyze.mjs rejects them at runtime.
+    """
+    candidates = [
+        Path(root) / cfg["app_dir"] / "node_modules" / "typescript",
+        Path(root) / "node_modules" / "typescript",
+    ]
+    for pkg_dir in candidates:
+        pkg_json = pkg_dir / "package.json"
+        if not pkg_json.is_file():
+            continue
+        try:
+            package = json.loads(pkg_json.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            package = {}
+        version = str(package.get("version") or "unknown")
+        major = 0
+        try:
+            major = int(version.split(".", 1)[0])
+        except ValueError:
+            major = 0
+        api_lib = pkg_dir / "lib" / "typescript.js"
+        capable = major > 0 and major < 6 and api_lib.is_file()
+        reason = None
+        if not capable:
+            if major >= 6:
+                reason = (f"typescript {version} at {pkg_dir} resolves to the native "
+                          "preview entry point (no ts.sys/ts.createProgram); "
+                          "TypeScript 5.x is required")
+            else:
+                reason = f"typescript {version} at {pkg_dir} has no lib/typescript.js compiler API"
+        return {"path": str(pkg_dir), "version": version, "capable": capable,
+                "reason": reason, "source": "app" if pkg_dir == candidates[0] else "root"}
+    return {"path": None, "version": None, "capable": False,
+            "reason": "typescript package not installed under the app dir or repo root",
+            "source": "none"}
 
 
 def _typescript_available(root: Path, cfg) -> tuple[bool, str | None]:
@@ -210,8 +399,8 @@ def _program_key(root: Path, cfg) -> str:
     return h.hexdigest()
 
 
-def _run_node(root: Path, cfg, files: list[str], cache_dir: Path) -> tuple[list[dict], str | None]:
-    """Run analyze.mjs for one batch; returns (records, error)."""
+def _run_node(root: Path, cfg, files: list[str], cache_dir: Path) -> tuple[list[dict], str | None, dict]:
+    """Run analyze.mjs for one batch; returns (records, error, meta)."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as lf:
         lf.write("\n".join(files))
@@ -226,6 +415,7 @@ def _run_node(root: Path, cfg, files: list[str], cache_dir: Path) -> tuple[list[
         cmd += ["--tsconfig", cfg["tsconfig"]]
     cmd += ["--files-file", list_path, "--out", str(out_path)]
     error = None
+    meta = {}
     try:
         proc = subprocess.run(
             cmd, capture_output=True, text=True,
@@ -241,10 +431,12 @@ def _run_node(root: Path, cfg, files: list[str], cache_dir: Path) -> tuple[list[
             except json.JSONDecodeError as exc:
                 error = f"analyzer output not JSON: {exc}"
             else:
+                if isinstance(data.get("meta"), dict):
+                    meta = data["meta"]
                 if data.get("error"):
                     error = str(data["error"])
                 else:
-                    return list(data.get("records", [])), None
+                    return list(data.get("records", [])), None, meta
     except subprocess.TimeoutExpired:
         error = f"analyzer timed out after {cfg['timeout_seconds']}s"
     except OSError as exc:
@@ -258,20 +450,27 @@ def _run_node(root: Path, cfg, files: list[str], cache_dir: Path) -> tuple[list[
             out_path.unlink(missing_ok=True)
         except OSError:
             pass
-    return [], error
+    return [], error, meta
 
 
 def refresh(root, cfg, changed_files) -> dict:
     """Analyze changed frontend files; cache per-file semantic records.
 
-    Returns a stats dict; never raises.
+    Returns a stats dict; never raises. Existing keys are preserved; Phase 2
+    adds provider/provenance keys, a run journal and cache diagnostics.
     """
     started = time.time()
+    root = Path(root)
+    cfg = _cfg(cfg)
+    cfg["app_dir"] = _resolve_app_dir(root, cfg["app_dir"], cfg.get("tsconfig"))
+    provider_fingerprint = _provider_fingerprint()
     stats = {
         "available": True,
-        "provider": "typescript",
+        "provider": PROVIDER,
+        "provider_version": PROVIDER_VERSION,
+        "provider_fingerprint": provider_fingerprint,
         "schema": SCHEMA,
-        "app_dir": None,
+        "app_dir": cfg["app_dir"],
         "candidates": 0,
         "cached": 0,
         "analyzed": 0,
@@ -283,25 +482,56 @@ def refresh(root, cfg, changed_files) -> dict:
         "errors": [],
         "elapsed_seconds": 0.0,
     }
+    cache_dir = _cache_dir(root, cfg)
+
+    def _finish(result):
+        diag = _scan_cache(root, cfg, provider_fingerprint)
+        result["diagnostics"] = {
+            "total": diag["total"],
+            "fresh": diag["fresh"],
+            "legacy": diag["legacy"],
+            "stale": diag["stale"],
+            "orphaned": diag["orphaned"],
+            "incompatible": diag["incompatible"],
+            "corrupt": diag["corrupt"],
+        }
+        result["elapsed_seconds"] = round(time.time() - started, 3)
+        return result
+
+    def _journal(outcome, **extra):
+        previous = _read_run_meta(cache_dir)
+        meta = {
+            **previous,
+            "provider": PROVIDER,
+            "version": PROVIDER_VERSION,
+            "fingerprint": provider_fingerprint,
+            "schema": SCHEMA,
+            "last_attempt": _now_iso(),
+            "last_outcome": outcome,
+        }
+        if outcome == "success":
+            meta["last_success"] = meta["last_attempt"]
+            meta["last_success_fingerprint"] = provider_fingerprint
+        meta.update(extra)
+        _write_run_meta(cache_dir, meta)
+
     try:
-        root = Path(root)
-        cfg = _cfg(cfg)
-        cfg["app_dir"] = _resolve_app_dir(root, cfg["app_dir"], cfg.get("tsconfig"))
-        stats["app_dir"] = cfg["app_dir"]
         if not cfg["enabled"]:
             stats["skipped"] = "disabled"
-            return stats
+            stats["available"] = False
+            stats["reason"] = "semantic.typescript.enabled is false"
+            _journal("disabled", errors=[])
+            return _finish(stats)
         ok, reason = _typescript_available(root, cfg)
         if not ok:
             stats["available"] = False
             stats["reason"] = reason
-            return stats
+            _journal("unavailable", errors=[reason])
+            return _finish(stats)
 
-        cache_dir = _cache_dir(root, cfg)
         cache_dir.mkdir(parents=True, exist_ok=True)
         run_cache = cache_dir / "_program-run.json"
         program_key = _program_key(root, cfg)
-        provider_fingerprint = _provider_fingerprint()
         try:
             stored_run = json.loads(run_cache.read_text(encoding="utf-8")) if run_cache.is_file() else {}
         except (OSError, json.JSONDecodeError):
@@ -332,8 +562,8 @@ def refresh(root, cfg, changed_files) -> dict:
                     candidates.append(rel)
         stats["candidates"] = len(candidates)
         if not candidates:
-            stats["elapsed_seconds"] = round(time.time() - started, 3)
-            return stats
+            _journal("no-work", errors=[])
+            return _finish(stats)
 
         # Skip matching records only during an incremental run. A full reindex
         # intentionally rewrites same-source-hash records produced by old logic.
@@ -342,23 +572,27 @@ def refresh(root, cfg, changed_files) -> dict:
             sha = _sha256(root / rel)
             if not sha:
                 continue
-            if not full_reindex_reason and _fresh_record(cache_dir, rel, sha) is not None:
+            if not full_reindex_reason and _fresh_record(
+                    cache_dir, rel, sha, provider_fingerprint) is not None:
                 stats["cached"] += 1
             else:
                 todo.append((rel, sha))
 
         if not todo:
-            stats["elapsed_seconds"] = round(time.time() - started, 3)
-            return stats
+            _journal("no-work", errors=[])
+            return _finish(stats)
 
         # batch analyzer invocations
         batch_size = max(1, cfg["batch_size"])
         sha_by_rel = dict(todo)
+        ts_meta = {}
         for i in range(0, len(todo), batch_size):
             batch = todo[i:i + batch_size]
             files = [rel for rel, _ in batch]
             stats["batches"] += 1
-            records, error = _run_node(root, cfg, files, cache_dir)
+            records, error, meta = _run_node(root, cfg, files, cache_dir)
+            if meta:
+                ts_meta = meta
             if error:
                 stats["errors"].append(error)
                 continue
@@ -370,6 +604,10 @@ def refresh(root, cfg, changed_files) -> dict:
                     # never cache a record whose content hash disagrees
                     stats["errors"].append(f"sha mismatch for {rel}; record dropped")
                     continue
+                record = dict(record)
+                # Stamp provider provenance at cache-write time.
+                record["provider_version"] = PROVIDER_VERSION
+                record["provider_fingerprint"] = provider_fingerprint
                 try:
                     out = _record_path(cache_dir, sha)
                     out.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
@@ -380,6 +618,9 @@ def refresh(root, cfg, changed_files) -> dict:
                 stats["relations"] += len(record.get("relations", []))
                 stats["endpoints"] += len(record.get("endpoints", []))
                 stats["unresolved"] += len(record.get("unresolved", []))
+        if ts_meta:
+            stats["typescript_version"] = ts_meta.get("typescript_version")
+            stats["node_version"] = ts_meta.get("node")
         # Publish the whole-program cache marker only after every expected file
         # has been analyzed. An incomplete batch must remain stale so the next
         # refresh retries the full reindex instead of accepting partial results.
@@ -393,25 +634,34 @@ def refresh(root, cfg, changed_files) -> dict:
                 }), encoding="utf-8")
             except OSError:
                 pass
+            _journal("success", files_analyzed=stats["analyzed"],
+                     typescript_version=ts_meta.get("typescript_version"),
+                     node_version=ts_meta.get("node"),
+                     errors=[])
+        else:
+            _journal("failed", errors=stats["errors"][-20:])
 
-        stats["elapsed_seconds"] = round(time.time() - started, 3)
-        return stats
+        return _finish(stats)
     except Exception as exc:  # never raise
         stats["available"] = True
         stats["error"] = f"{type(exc).__name__}: {exc}"
-        stats["elapsed_seconds"] = round(time.time() - started, 3)
-        return stats
+        stats["errors"].append(stats["error"])
+        return _finish(stats)
 
 
 def load_records(root, paths=None, cfg=None) -> dict:
     """Read cached records for repo-relative paths (or all cached records).
 
     Returns {"records": {path: record}, "stale": int, "missing": int}.
-    Stale entries (content sha no longer matches) are skipped.
+    Stale entries (content sha or provider fingerprint changed) are skipped, as
+    are records whose schema, status or provider version is incompatible with
+    the installed provider; legacy records without a fingerprint remain
+    loadable.
     """
     root = Path(root)
     cfg = _cfg(cfg)
     cache_dir = _cache_dir(root, cfg)
+    fingerprint = _provider_fingerprint()
     out = {"records": {}, "stale": 0, "missing": 0}
     if not cache_dir.is_dir():
         return out
@@ -440,12 +690,155 @@ def load_records(root, paths=None, cfg=None) -> dict:
         if current != sha:
             out["stale"] += 1
             continue
+        if _classify(record, fingerprint) not in LOADABLE_STATES:
+            continue  # incompatible with the installed provider
         out["records"][rel] = record
         if wanted is not None and rel in wanted:
             wanted.discard(rel)
     if wanted is not None:
         out["missing"] = len(wanted)
     return out
+
+
+def _pick_tsconfig(root: Path, cfg) -> str | None:
+    names = [cfg["tsconfig"]] if cfg.get("tsconfig") else ["tsconfig.app.json", "tsconfig.json"]
+    for name in names:
+        path = Path(root) / cfg["app_dir"] / str(name)
+        if path.is_file():
+            return str(path)
+    return None
+
+
+def provider_status(cfg, root=None):
+    """Report TypeScript provider capability with evidence, never raising.
+
+    The return dict is the integration contract consumed by upi.py (via
+    ``getattr(module, "provider_status", None)``). Required keys:
+    provider, installed, available, operational, last_executed, version,
+    fingerprint, record_count, reason, source, errors.
+    Diagnostic extras: enabled, node, node_version, typescript (path/version/
+    capable/source), tsconfig, app_dir, cache_dir, records_total, fresh, legacy,
+    stale, orphaned, incompatible, corrupt, last_run, degradation.
+    """
+    root_p = Path(root).resolve() if root is not None else Path.cwd()
+    cfg = _cfg(cfg)
+    cfg["app_dir"] = _resolve_app_dir(root_p, cfg["app_dir"], cfg.get("tsconfig"))
+    fingerprint = _provider_fingerprint()
+    node = _resolve_node(cfg)
+    node_version = _node_version(node)
+    package = _typescript_package(root_p, cfg)
+    tsconfig = _pick_tsconfig(root_p, cfg)
+    cache_dir = _cache_dir(root_p, cfg)
+    run_meta = _read_run_meta(cache_dir)
+    diag = _scan_cache(root_p, cfg, fingerprint)
+
+    script_present = _ANALYZE_SCRIPT.is_file()
+    installed = bool(script_present and node and package["path"])
+    available = bool(installed and package["capable"] and tsconfig)
+    # A later "no-work" pass must not erase the evidence of an earlier success:
+    # operational tracks the last successful run's fingerprint, not the last
+    # journal entry's outcome.
+    success_fp = str(run_meta.get("last_success_fingerprint") or "")
+    if not success_fp and run_meta.get("last_outcome") == "success":
+        success_fp = str(run_meta.get("fingerprint") or "")
+    operational = bool(
+        available
+        and run_meta.get("last_success")
+        and success_fp == fingerprint
+    )
+    record_count = diag["fresh"] + diag["legacy"]
+    errors = list(run_meta.get("errors") or [])[-10:]
+    if package.get("reason") and package.get("reason") not in errors:
+        errors.append(package["reason"])
+    last_executed = run_meta.get("last_success") or run_meta.get("last_attempt")
+
+    if not cfg["enabled"]:
+        reason = "disabled by config (semantic.typescript.enabled=false)"
+        degradation = {"degraded": True, "kind": "disabled",
+                       "detail": reason,
+                       "remediation": "set semantic.typescript.enabled=true"}
+    elif not script_present:
+        reason = f"analyzer script missing: {_ANALYZE_SCRIPT}"
+        degradation = {"degraded": True, "kind": "analyzer-missing",
+                       "detail": reason, "remediation": "install semantic/typescript with the engine"}
+    elif not node:
+        reason = "node executable not found on PATH (Node 24+ required)"
+        degradation = {"degraded": True, "kind": "node-missing",
+                       "detail": reason, "remediation": "install Node 24+ or set semantic.typescript.node"}
+    elif not package["path"]:
+        reason = "typescript package not installed under the app dir or repo root"
+        degradation = {"degraded": True, "kind": "typescript-missing",
+                       "detail": reason,
+                       "remediation": "install the app's own typescript 5.x dependency"}
+    elif not package["capable"]:
+        reason = package["reason"] or "installed typescript package is not a usable compiler API"
+        degradation = {"degraded": True, "kind": "typescript-incompatible",
+                       "detail": reason,
+                       "remediation": "install TypeScript 5.x in the analysed app"}
+    elif not tsconfig:
+        reason = f"no tsconfig under {Path(root_p) / cfg['app_dir']}"
+        degradation = {"degraded": True, "kind": "tsconfig-missing",
+                       "detail": reason,
+                       "remediation": "set semantic.typescript.app_dir/tsconfig to the app's program"}
+    elif not operational:
+        outcome = run_meta.get("last_outcome")
+        if outcome == "failed":
+            reason = f"last analyzer run failed: {(run_meta.get('errors') or ['unknown'])[-1]}"
+            kind = "last-run-failed"
+        elif outcome == "unavailable":
+            reason = f"last analyzer run was unavailable: {(run_meta.get('errors') or ['unknown'])[-1]}"
+            kind = "last-run-unavailable"
+        elif outcome:
+            reason = f"last recorded run is {outcome}; no successful run for the current provider fingerprint"
+            kind = "fingerprint-changed"
+        else:
+            reason = "provider is available but has never executed for this repository/cache"
+            kind = "never-executed"
+        degradation = {"degraded": True, "kind": kind, "detail": reason,
+                       "remediation": "run UPI refresh (or init) to execute the TypeScript analyzer"}
+    else:
+        reason = "operational: analyzer executed successfully for the current provider fingerprint"
+        degradation = {"degraded": False, "kind": None, "detail": "", "remediation": ""}
+        if diag["legacy"]:
+            reason += f"; {diag['legacy']} legacy record(s) to re-analyze"
+        if diag["stale"] or diag["orphaned"] or diag["incompatible"]:
+            reason += (f"; cache has {diag['stale']} stale, {diag['orphaned']} orphaned, "
+                       f"{diag['incompatible']} incompatible record(s)")
+
+    source = "cache" if diag["total"] else ("typescript-package" if installed else "none")
+    return {
+        "provider": PROVIDER,
+        "installed": installed,
+        "available": available,
+        "operational": operational,
+        "last_executed": last_executed,
+        "version": PROVIDER_VERSION,
+        "fingerprint": fingerprint,
+        "record_count": record_count,
+        "reason": reason,
+        "source": source,
+        "errors": errors,
+        "enabled": bool(cfg["enabled"]),
+        "node": node,
+        "node_version": node_version,
+        "typescript": package,
+        "typescript_version": package.get("version"),
+        "tsconfig": tsconfig,
+        "app_dir": cfg["app_dir"],
+        "cache_dir": cfg["cache_dir"],
+        "records_total": diag["total"],
+        "fresh": diag["fresh"],
+        "legacy": diag["legacy"],
+        "stale": diag["stale"],
+        "orphaned": diag["orphaned"],
+        "incompatible": diag["incompatible"],
+        "corrupt": diag["corrupt"],
+        "stale_files": diag["stale_files"],
+        "orphaned_files": diag["orphaned_files"],
+        "incompatible_files": diag["incompatible_files"],
+        "last_run": run_meta or None,
+        "degradation": degradation,
+    }
 
 
 def main(argv=None) -> int:

@@ -1,8 +1,9 @@
 """Generic, source-evidence execution-flow expansion for UPI routes."""
 from __future__ import annotations
 
+import importlib.util
+from pathlib import Path, PurePosixPath
 import re
-from pathlib import PurePosixPath
 
 
 FLOW_RELATIONS = {
@@ -14,6 +15,84 @@ FLOW_RELATIONS = {
     "PERSISTS_ENTITY": 9,
     "PERSISTS_CHANGES": 8,
 }
+
+
+REACHABILITY_SCHEMA = "upi-reachability/1"
+_REACHABILITY_MODULE = None
+_REACHABILITY_ERROR = None
+
+
+def _reachability_module():
+    """Load the optional reachability helper once; never raise on a broken tree."""
+    global _REACHABILITY_MODULE, _REACHABILITY_ERROR
+    if _REACHABILITY_MODULE is not None or _REACHABILITY_ERROR is not None:
+        return _REACHABILITY_MODULE
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "upi_reachability", Path(__file__).with_name("reachability.py")
+        )
+        if spec is None or spec.loader is None:
+            _REACHABILITY_ERROR = "reachability.py could not be loaded from the engine directory"
+            return None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _REACHABILITY_MODULE = module
+    except Exception as exc:  # pragma: no cover - defensive degradation
+        _REACHABILITY_ERROR = f"{type(exc).__name__}: {exc}"
+        return None
+    return _REACHABILITY_MODULE
+
+
+def _empty_reachability(limitation):
+    return {
+        "schema": REACHABILITY_SCHEMA,
+        "evidence_tier": "statically-extracted",
+        "runtime_proven": False,
+        "entry_points": [],
+        "route_registrations": [],
+        "active_components": [],
+        "inactive_candidates": [],
+        "lazy_loaded": [],
+        "test_only": [],
+        "retired_or_duplicate": [],
+        "shared_dependencies": [],
+        "summary": {"files": 0, "scanned": 0, "reachable": 0},
+        "limitations": [str(limitation)] if limitation else [],
+    }
+
+
+def production_reachability(root, files, edges, cfg=None):
+    """Static production-reachability evidence for an indexed repository.
+
+    Contract: returns ``upi-reachability/1`` with ``entry_points``,
+    ``route_registrations``, ``active_components``, ``inactive_candidates``,
+    ``lazy_loaded``, ``test_only``, ``retired_or_duplicate``,
+    ``shared_dependencies`` and ``limitations``. It is read-only, requires no
+    semantic provider, and returns an empty, explained structure instead of
+    raising on odd input.
+
+    Reachability is a static hypothesis over source evidence; it is never a
+    claim of runtime execution (``runtime_proven`` is always ``False``).
+    """
+    module = _reachability_module()
+    if module is None:
+        return _empty_reachability(
+            f"production reachability unavailable: {_REACHABILITY_ERROR or 'helper missing'}")
+    try:
+        payload = module.production_reachability(root, files, edges, cfg)
+    except Exception as exc:  # pragma: no cover - the helper is already guarded
+        return _empty_reachability(
+            f"production reachability failed: {type(exc).__name__}: {exc}")
+    if not isinstance(payload, dict) or payload.get("schema") != REACHABILITY_SCHEMA:
+        return _empty_reachability("production reachability returned an unexpected payload")
+    for key in ("entry_points", "route_registrations", "active_components",
+                "inactive_candidates", "lazy_loaded", "test_only",
+                "retired_or_duplicate", "shared_dependencies", "limitations"):
+        if not isinstance(payload.get(key), list):
+            payload[key] = []
+    payload.setdefault("evidence_tier", "statically-extracted")
+    payload.setdefault("runtime_proven", False)
+    return payload
 
 
 def terms(value):

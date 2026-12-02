@@ -12,15 +12,20 @@ repository.
 ```
 
 On hosts where bare `python` is a Microsoft Store stub, pass the real
-interpreter path (or use `.\upi.ps1` for the CLI). The suite is fast: 27 tests,
-typically 6–21 seconds on Windows here.
+interpreter path (or use `.\upi.ps1` for the CLI). The suite is fast: 89 tests,
+typically 17–25 seconds on Windows here.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
-| `test_upi.py` | Neutral unit suite over a synthetic `orders` domain (init, refresh deltas, graph refresh, routing, sensitive exclusion, Arabic aliases, token labelling, critical-flow gates, two golden flows). |
-| `test_regression.py` | Consolidation regressions: no benchmark vocabulary in runtime sources, neutral empty-flow default config, project-override replacement, semantic degradation, deterministic routing, validate exit codes. |
+| `test_upi.py` (18) | Neutral unit suite over a synthetic `orders` domain (init, refresh deltas, graph refresh, routing, sensitive exclusion, Arabic aliases, token labelling, critical-flow gates, two golden flows). |
+| `test_regression.py` (9) | Consolidation regressions: no benchmark vocabulary in runtime sources, neutral empty-flow default config, project-override replacement, semantic degradation, deterministic routing, validate exit codes. |
+| `test_phase2_providers.py` (13) | Provider integrity: build/execution of the C# analyser, installed/available/operational/previously-executed distinction, degradation diagnostics and recovery, fingerprint stability, TypeScript reporting. |
+| `test_phase2_execution_graph.py` (12) | HTTP/cross-layer graph: endpoint extraction, template and empty-placeholder normalisation, method matching, route normalisation, `API_CLIENT_TO_ENDPOINT` direction, intermediate-layer synthesis. |
+| `test_phase2_reachability.py` (15) | Static production reachability: entry points, route registrations, rendered vs exported-but-unrendered vs test-only imports, lazy, retired/duplicate, shared dependencies, determinism, no writes. |
+| `test_phase2_index_integrity.py` (10) | Freshness: provider fingerprints ignore runtime paths, config changes invalidate only that provider, cache purge/backfill, incompatible versions, unresolved classification, structural-vs-semantic reporting, route reachability surface. |
+| `test_phase2_verification.py` (12) | Independent Phase-2 regressions: `providers_available` from real records, INDEX wording, deletion purge, full-vs-incremental equivalence, router consumption, source-budget respect, Graphify/benchmark neutrality, reachability evidence contract. |
 | `upi_testkit.py` | Shared helpers: engine loader, fixture source maps, config installer. |
 | `fixtures/upi_config.test.json` | **Complete test-only config document.** Copied to `<temp>/tools/upi/upi_config.json`; replacement semantics, not merge. |
 
@@ -60,6 +65,12 @@ offline and fast. The shipped `upi_config.json` stays untouched with
 | Semantic degradation | `test_semantic_disabled_still_inits_routes_validates`, `test_semantic_enabled_with_providers_off_degrades_gracefully` |
 | Deterministic routing | `test_route_is_deterministic_for_identical_inputs` |
 | Validate exit codes 0 / non-zero / 3 | `test_validate_exit_code_zero_when_consistent`, `test_validate_exit_code_nonzero_on_tampered_index`, `test_validate_exit_code_three_on_stale_index` |
+
+Phase-2 modules are offline by construction: no provider binary is executed
+(the C# driver is pointed at an absent `dotnet` and synthetic `upi-semantic/1`
+cache records stand in for analyzer output, keyed by the on-disk byte hash).
+Real provider execution is exercised outside the suite and recorded in
+`docs/UPI-SEMANTIC-PROVIDER-VERIFICATION.md`.
 
 A missing or failing engine behaviour is reported as a blocker; tests are only
 adjusted on the test side (fixtures, expectations, isolation).

@@ -11,6 +11,7 @@ import datetime as dt
 import fnmatch
 import hashlib
 import importlib.util
+import inspect
 import json
 import math
 import os
@@ -48,8 +49,8 @@ except Exception:
     _EXEC_GRAPH = None
 
 SCHEMA = 2
-ENGINE_VERSION = "1.2.0"
-GRAPH_VERSION = 4
+ENGINE_VERSION = "1.3.0"
+GRAPH_VERSION = 5
 NAME = "universal-project-intelligence"
 DEFAULT_EXTS = {".cs", ".ts", ".tsx", ".js", ".jsx", ".py", ".sql", ".json"}
 DEFAULT_SKIP = {".git", "node_modules", "bin", "obj", "dist", ".venv", "__pycache__", "docs", ".agents"}
@@ -162,6 +163,868 @@ def _jsonl_read_limited(path, max_bytes=SEMANTIC_INDEX_MAX_BYTES):
         return jsonl_read(path)
     except OSError:
         return []
+
+
+# ---------------------------------------------------------------------------
+# Semantic record integrity
+#
+# The semantic layer publishes per-file provider records under
+# <root>/<cache_dir>/<sha256>.json. Their correctness has four independent
+# axes that must not be conflated:
+#   * structural integrity  - indexes, edge endpoints and symbols are coherent;
+#   * record freshness      - a record still matches the current file bytes;
+#   * provider invalidation - driver/analyzer/version or provider config changed;
+#   * coverage              - how much of the eligible source actually has
+#                             records, and why unresolved facts remain.
+# A structurally valid index therefore never implies semantic coverage or
+# execution-path completeness. Provider names, statuses and configuration keys
+# below are generic; no project vocabulary is encoded.
+# ---------------------------------------------------------------------------
+SEMANTIC_PROVIDERS = ("csharp", "typescript")
+SEMANTIC_RECORD_SCHEMA = "upi-semantic/1"
+# Records with these statuses are usable (mirrors the provider drivers); other
+# statuses are cached evidence but never a resolved relation source.
+SEMANTIC_FRESH_STATUSES = {"ok", "partial", "skipped"}
+SEMANTIC_PROVIDER_DRIVERS = {"csharp": "semantic_cs.py", "typescript": "semantic_ts.py"}
+SEMANTIC_PROVIDER_ANALYZERS = {
+    "csharp": ("semantic/csharp/*.cs", "semantic/csharp/*.csproj"),
+    "typescript": ("semantic/typescript/analyze.mjs",),
+}
+SEMANTIC_CACHE_DEFAULT = {
+    "csharp": "docs/architecture/semantic-cache/csharp",
+    "typescript": "docs/architecture/semantic-cache/typescript",
+}
+SEMANTIC_PROVIDER_SUFFIXES = {
+    "csharp": (".cs",),
+    "typescript": (".ts", ".tsx", ".js", ".jsx"),
+}
+# Provider-relevant configuration. A change here invalidates that provider's
+# records only; it never forces a source reparse (semantic is outside
+# config_hash) and never touches the other provider's cache.
+SEMANTIC_CONFIG_KEYS = {
+    # Analysis-affecting settings only: provider binaries, timeouts, cache paths and
+    # build-if-missing do not change record content, so they never invalidate.
+    "csharp": ("project", "configuration", "project_namespaces", "batch_size"),
+    "typescript": ("app_dir", "tsconfig", "include_extensions", "batch_size"),
+}
+SEMANTIC_UNRESOLVED_CLASSES = (
+    "external-dependency",
+    "dynamic-reference",
+    "unsupported-syntax",
+    "analyzer-limitation",
+    "missing-symbol",
+    "stale-data",
+    "genuine-defect",
+    "unclassified",
+)
+
+
+def _sha256_bytes(payload):
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def _semantic_provider_module(provider):
+    """Return the loaded provider driver module, or None when unavailable."""
+    if _EXEC_GRAPH is None:
+        return _EXEC_GRAPH
+    loader = getattr(_EXEC_GRAPH, "_load_provider_module", None)
+    if not callable(loader):
+        return None
+    try:
+        return loader(provider)
+    except Exception:
+        return None
+
+
+def _provider_version(module):
+    for attribute in ("provider_version", "PROVIDER_VERSION", "version", "VERSION", "__version__"):
+        value = getattr(module, attribute, None)
+        if isinstance(value, (str, int, float)) and str(value).strip():
+            return str(value).strip()
+    return None
+
+
+def _provider_reported_status(provider, root, cfg):
+    """Prefer a provider-supplied ``provider_status``; tolerate its absence.
+
+    The contract is ``provider_status(cfg, root=None)`` (Agent 1's provenance
+    API); a dict attribute and no-argument callables are also accepted. Arguments
+    are bound by parameter name so a signature change cannot silently pass the
+    root as configuration. Any failure or missing attribute means "no report" and
+    the caller falls back to record- and edge-based evidence.
+    """
+    module = _semantic_provider_module(provider)
+    if module is None:
+        return None
+    status = getattr(module, "provider_status", None)
+    if status is None:
+        return None
+    if isinstance(status, dict):
+        return dict(status)
+    if not callable(status):
+        return None
+    try:
+        parameters = inspect.signature(status).parameters
+    except (TypeError, ValueError):
+        return None
+    accepts_var = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
+    kwargs = {}
+    if "cfg" in parameters or accepts_var:
+        kwargs["cfg"] = cfg
+    if "root" in parameters:
+        kwargs["root"] = root
+    required = [name for name, p in parameters.items()
+                if p.default is inspect.Parameter.empty
+                and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+                and name not in kwargs]
+    if required:
+        return None
+    try:
+        reported = status(**kwargs)
+    except Exception:
+        return None
+    return dict(reported) if isinstance(reported, dict) else None
+
+
+def _analyzer_assets(root, provider):
+    """Deterministic {relative-name: sha256} for the provider's analyzer assets."""
+    assets = {}
+    bases = [Path(root), Path(__file__).resolve().parent]
+    seen = set()
+    for pattern in SEMANTIC_PROVIDER_ANALYZERS.get(provider, ()):
+        for base in bases:
+            for path in sorted(base.glob(pattern)):
+                if not path.is_file():
+                    continue
+                key = path.name
+                if key in seen:
+                    continue
+                digest = _file_sha256(path)
+                if digest:
+                    seen.add(key)
+                    assets[key] = digest
+    return assets
+
+
+def semantic_provider_fingerprint(root, cfg, provider):
+    """Fingerprint that invalidates exactly one provider's cached records.
+
+    Components are content-only (no timestamps, no absolute paths) so the value
+    is deterministic across identical source states and machines:
+      * provider driver source        (semantic_cs.py / semantic_ts.py)
+      * analyzer assets               (Roslyn sources / TypeScript analyzer)
+      * provider-relevant config      (SEMANTIC_CONFIG_KEYS[provider])
+      * provider-reported version     (when a driver exposes one)
+    """
+    root = Path(root)
+    driver = Path(__file__).with_name(SEMANTIC_PROVIDER_DRIVERS.get(provider, ""))
+    section = ((cfg or {}).get("semantic") or {}).get(provider) or {}
+    config_subset = {key: section.get(key) for key in SEMANTIC_CONFIG_KEYS.get(provider, ())}
+    module = _semantic_provider_module(provider)
+    components = {
+        "driver": _file_sha256(driver) if driver.is_file() else "missing",
+        "analyzers": _analyzer_assets(root, provider),
+        "config": config_subset,
+        "provider_version": _provider_version(module),
+    }
+    payload = json.dumps(components, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return {"fingerprint": _sha256_bytes(payload), "components": components,
+            "provider_version": components["provider_version"]}
+
+
+def semantic_provider_fingerprints(root, cfg):
+    """{provider: fingerprint} for every provider enabled by configuration."""
+    settings = semantic_settings(cfg)
+    out = {}
+    for provider in SEMANTIC_PROVIDERS:
+        if not _provider_enabled(settings, provider):
+            continue
+        out[provider] = semantic_provider_fingerprint(root, cfg, provider)["fingerprint"]
+    return out
+
+
+def _provider_enabled(settings, provider):
+    return bool((settings or {}).get("enabled", True)) and bool(
+        ((settings or {}).get(provider) or {}).get("enabled", True))
+
+
+def semantic_cache_dir(root, cfg, provider):
+    section = ((cfg or {}).get("semantic") or {}).get(provider) or {}
+    configured = section.get("cache_dir") or SEMANTIC_CACHE_DEFAULT.get(provider)
+    path = Path(str(configured))
+    return path if path.is_absolute() else Path(root) / path
+
+
+def _semantic_cache_files(cache_dir):
+    """Record files only: provider markers/temp files start with '.', '_'."""
+    try:
+        if not cache_dir.is_dir():
+            return []
+        return [p for p in sorted(cache_dir.glob("*.json"))
+                if not p.name.startswith((".", "_"))]
+    except OSError:
+        return []
+
+
+def semantic_cache_signature(root, cfg):
+    """Cheap, deterministic signature of each enabled provider's cache.
+
+    Uses record file names (content SHA-256) and sizes only, so it changes when
+    records are added, replaced or removed but never because of mtimes. This is
+    the freshness signal for semantic indexes that no source edit produced.
+    """
+    settings = semantic_settings(cfg)
+    signature = {}
+    for provider in SEMANTIC_PROVIDERS:
+        if not _provider_enabled(settings, provider):
+            continue
+        digest = hashlib.sha256()
+        count = 0
+        total = 0
+        for record in _semantic_cache_files(semantic_cache_dir(root, cfg, provider)):
+            try:
+                size = record.stat().st_size
+            except OSError:
+                continue
+            count += 1
+            total += size
+            digest.update(f"{record.name}:{size}\n".encode("utf-8"))
+        signature[provider] = {"count": count, "bytes": total, "digest": digest.hexdigest()}
+    return signature
+
+
+def _read_semantic_record(path):
+    try:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def _inside_root(root, path):
+    try:
+        Path(path).resolve().relative_to(Path(root).resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def _record_provider_compatible(record, expected_version):
+    """Analyzer-version compatibility for one cached record.
+
+    A record stamped with a different provider version was produced by a
+    different analyzer build, so its facts are not trusted under the current
+    one. Unstamped records are judged by schema and content sha instead, so an
+    upgrade does not discard records it cannot prove stale.
+    """
+    recorded = record.get("provider_version")
+    if not expected_version or not recorded:
+        return True
+    return str(recorded).strip() == str(expected_version).strip()
+
+
+def audit_semantic_cache(root, cfg, listed, invalidate=(), *, purge=True, hashes=None):
+    """Verify and clean provider record caches; never raises.
+
+    * a record whose source file disappeared (deleted or renamed) is purged;
+    * a record whose stored sha no longer matches the file bytes is purged;
+    * when a provider fingerprint changed, that provider's records are purged
+      as a set (the other provider is untouched);
+    * a cache directory outside the repository root is reported, never purged.
+
+    ``purge=False`` performs the same verification without deleting anything:
+    it is the post-refresh measurement pass, so published record counts describe
+    the cache that was actually published instead of its pre-refresh state.
+    ``hashes`` lets a caller share source digests between both passes.
+
+    Returns per-provider counts plus an internal file->status map used for
+    unresolved classification. Only the slim summary is published.
+    """
+    root = Path(root)
+    settings = semantic_settings(cfg)
+    report = {"enabled": bool(settings.get("enabled", True)), "providers": {},
+              "removed_total": 0, "stale_total": 0, "purged": bool(purge)}
+    hashes = hashes if isinstance(hashes, dict) else {}
+    invalidate = {str(p) for p in (invalidate or ())}
+
+    def _sha(rel):
+        if rel not in hashes:
+            hashes[rel] = _file_sha256(root / rel)
+        return hashes[rel]
+
+    for provider in SEMANTIC_PROVIDERS:
+        enabled = _provider_enabled(settings, provider)
+        cache_dir = semantic_cache_dir(root, cfg, provider)
+        stats = {"enabled": enabled, "cache_dir": None, "purgeable": _inside_root(root, cache_dir),
+                 "records": 0, "fresh": 0, "stale": 0, "orphaned": 0, "invalidated": 0,
+                 "incompatible": 0, "legacy": 0, "removed": 0, "invalid_json": 0,
+                 "by_status": {}, "status_by_file": {}, "legacy_files": [], "errors": []}
+        if _inside_root(root, cache_dir):
+            try:
+                stats["cache_dir"] = cache_dir.resolve().relative_to(root.resolve()).as_posix()
+            except (ValueError, OSError):
+                stats["cache_dir"] = None
+        else:
+            stats["errors"].append("cache directory outside repository root; records are not purged")
+        report["providers"][provider] = stats
+        if not enabled:
+            continue
+        expected_version = _provider_version(_semantic_provider_module(provider))
+        forced = provider in invalidate
+        for record_file in _semantic_cache_files(cache_dir):
+            stats["records"] += 1
+            record = _read_semantic_record(record_file)
+            if record is None:
+                stats["invalid_json"] += 1
+                if stats["purgeable"] and purge:
+                    try:
+                        record_file.unlink()
+                        stats["removed"] += 1
+                    except OSError:
+                        stats["errors"].append(f"cannot remove unreadable record {record_file.name}")
+                continue
+            status = str(record.get("status") or "unknown")
+            stats["by_status"][status] = stats["by_status"].get(status, 0) + 1
+            rel = str(record.get("file") or "").replace("\\", "/")
+            stale = False
+            if forced:
+                stats["invalidated"] += 1
+                stale = True
+            elif record.get("schema") != SEMANTIC_RECORD_SCHEMA or not rel:
+                stats["stale"] += 1
+                stale = True
+            elif rel not in listed:
+                stats["orphaned"] += 1
+                stale = True
+            elif str(record.get("sha256") or "").lower() != str(_sha(rel) or "").lower():
+                stats["stale"] += 1
+                stale = True
+            elif not _record_provider_compatible(record, expected_version):
+                if record.get("provider_version"):
+                    # Analyzer-version drift: the record's facts come from a
+                    # different provider build, so they are not trusted here.
+                    stats["incompatible"] += 1
+                    stale = True
+                else:
+                    # Unstamped record from before version stamping: not purged,
+                    # but not counted as fresh and re-requested from the provider.
+                    stats["legacy"] += 1
+                    stats["legacy_files"].append(rel)
+                    continue
+            if stale:
+                if stats["purgeable"] and purge:
+                    try:
+                        record_file.unlink()
+                        stats["removed"] += 1
+                    except OSError:
+                        stats["errors"].append(f"cannot remove stale record {record_file.name}")
+                continue
+            stats["fresh"] += 1
+            stats["status_by_file"][rel] = status
+        report["removed_total"] += stats["removed"]
+        report["stale_total"] += (stats["stale"] + stats["orphaned"] + stats["invalidated"]
+                                  + stats["incompatible"] + stats["legacy"])
+    return report
+
+
+def _audit_summary(audit):
+    """Publishable subset of an audit (no per-file status map, no absolute paths)."""
+    providers = {}
+    for provider, stats in ((audit or {}).get("providers") or {}).items():
+        providers[provider] = {key: stats.get(key) for key in (
+            "enabled", "cache_dir", "purgeable", "records", "fresh", "stale", "orphaned",
+            "invalidated", "incompatible", "legacy", "removed", "invalid_json", "by_status",
+            "errors")}
+    return {"enabled": bool((audit or {}).get("enabled")),
+            "providers": providers,
+            "removed_total": int((audit or {}).get("removed_total") or 0),
+            "stale_total": int((audit or {}).get("stale_total") or 0)}
+
+
+def _slim_semantic_scan(result):
+    """Publish scan stats, not whole records: per-file statuses replace payloads.
+
+    Provider ``refresh`` returns the full record per analysed file; embedding
+    that in every manifest duplicates the cache and grows without bound. Paths
+    and statuses are kept (sorted) so freshness is still auditable.
+    """
+    if not isinstance(result, dict):
+        return result
+    slim = {}
+    for provider, stats in result.items():
+        if not isinstance(stats, dict):
+            slim[provider] = stats
+            continue
+        entry = {key: value for key, value in stats.items() if key != "records"}
+        records = stats.get("records")
+        if isinstance(records, dict) and records:
+            entry["record_statuses"] = {
+                rel: (record or {}).get("status") for rel, record in sorted(records.items())
+                if isinstance(record, dict)}
+        slim[provider] = entry
+    return slim
+
+
+_STALE_MARKERS = re.compile(
+    r"stale|sha ?mismatch|record.{0,20}(older|expired)|removed|deleted|renamed|"
+    r"no longer exists|file does not exist|missing record|fingerprint", re.I)
+_EXTERNAL_MARKERS = re.compile(
+    r"no containing|no compilable|not present in project|not part of the .{0,40}(program|compilation)|"
+    r"assembly|nuget|package|node_modules|third[- ]party|not referenced|outside (the )?(root|project|program)|"
+    r"cannot resolve module|external", re.I)
+_DYNAMIC_MARKERS = re.compile(
+    r"dynamic|reflection|reflect|eval\b|computed|expression tree|any-typed|spread|getattr|"
+    r"runtime dispatch|indirect", re.I)
+_SYNTAX_MARKERS = re.compile(
+    r"syntax|parse error|unsupported|preprocessor|top-level statement|malformed|not supported", re.I)
+_LIMITATION_MARKERS = re.compile(
+    r"partial-compilation|diagnostic|ambiguous|timeout|timed out|analyzer error|analysis error|"
+    r"compilation failed|skipped|could not (build|load)|overload|batch", re.I)
+_MISSING_SYMBOL_MARKERS = re.compile(
+    r"unresolved call target|symbol|identifier|type .{0,20}not found|cannot resolve|undefined|"
+    r"unresolved name|declaration", re.I)
+_GENUINE_MARKERS = re.compile(
+    r"resolution-failed|dangling-edge|edge-target-missing|inconsistent-record", re.I)
+
+
+def _relative_module_reference(detail):
+    return bool(re.search(r"""["']\.{1,2}/|["']/""", detail or ""))
+
+
+def classify_unresolved(records, status_by_file=None):
+    """Classify unresolved semantic facts by root cause.
+
+    Evidence order is deliberate: a fact that is stale, external or dynamic is
+    not an engine resolution defect even when the analyzer reported it under a
+    generic kind. Only explicit defect markers with a fresh record become
+    ``genuine-defect``; anything the evidence cannot place stays
+    ``unclassified`` rather than being blamed on the engine.
+    """
+    status_by_file = status_by_file or {}
+    by_class = {name: 0 for name in SEMANTIC_UNRESOLVED_CLASSES}
+    examples = {}
+    considered = 0
+    for record in records or ():
+        kind = str(record.get("kind") or "")
+        detail = str(record.get("detail") or "")
+        text = f"{kind} {detail}".strip()
+        status = status_by_file.get(str(record.get("file") or "").replace("\\", "/"))
+        if _STALE_MARKERS.search(text):
+            label = "stale-data"
+        elif _EXTERNAL_MARKERS.search(text):
+            label = "external-dependency"
+        elif _DYNAMIC_MARKERS.search(text):
+            label = "dynamic-reference"
+        elif _SYNTAX_MARKERS.search(text):
+            label = "unsupported-syntax"
+        elif _LIMITATION_MARKERS.search(text):
+            label = "analyzer-limitation"
+        elif "cannot resolve" in text.lower() and _relative_module_reference(detail):
+            # An in-repo relative module that still cannot be resolved is a
+            # missing target (deleted or excluded), not an external package.
+            label = "missing-symbol"
+        elif _MISSING_SYMBOL_MARKERS.search(text):
+            label = "missing-symbol"
+        elif _GENUINE_MARKERS.search(text) and (status in SEMANTIC_FRESH_STATUSES or status is None):
+            label = "genuine-defect"
+        else:
+            label = "unclassified"
+        by_class[label] += 1
+        considered += 1
+        if label not in examples and len(examples.get(label, [])) < 2:
+            examples.setdefault(label, []).append(
+                {"file": record.get("file"), "line": record.get("line"),
+                 "kind": kind, "detail": detail[:200]})
+    return {"total": considered, "by_class": by_class, "examples": examples}
+
+
+def _semantic_graph_stats(path):
+    """Stream-count semantic-only edges by provider/confidence from a snapshot."""
+    stats = {"edges": 0, "semantic_edges": 0, "by_provider": {}, "by_confidence": {}}
+    path = Path(path)
+    try:
+        if not path.exists() or path.stat().st_size > SEMANTIC_INDEX_MAX_BYTES:
+            return stats
+        with open(path, "r", encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    edge = json.loads(line)
+                except ValueError:
+                    continue
+                stats["edges"] += 1
+                if not edge.get("semantic"):
+                    continue
+                stats["semantic_edges"] += 1
+                provider = str(edge.get("provider") or "unknown")
+                stats["by_provider"][provider] = stats["by_provider"].get(provider, 0) + 1
+                tier = str(edge.get("confidence") or "unknown")
+                stats["by_confidence"][tier] = stats["by_confidence"].get(tier, 0) + 1
+    except OSError:
+        return stats
+    return stats
+
+
+def _provider_coverage(files, provider, semantic_cfg):
+    """Eligible indexed files for a provider, honouring its app-dir scope."""
+    suffixes = SEMANTIC_PROVIDER_SUFFIXES.get(provider, ())
+    app_dir = ""
+    if provider == "typescript":
+        app_dir = str(((semantic_cfg or {}).get(provider) or {}).get("app_dir") or "")
+        app_dir = app_dir.replace("\\", "/").strip("/")
+        if app_dir in {"", "."}:
+            app_dir = ""
+    eligible = 0
+    for file in files or ():
+        path = str(file.get("path") or "")
+        if Path(path).suffix.lower() not in suffixes:
+            continue
+        if app_dir and not (path == app_dir or path.startswith(app_dir + "/")):
+            continue
+        eligible += 1
+    return eligible
+
+
+def semantic_publication(root, cfg, snapshot_dir, semantic_info, semantic_active,
+                         cache_audit, fingerprints, refresh_stats, previous_semantic, files):
+    """Build the published semantic capability/coverage block.
+
+    Capability is derived from what actually loaded (records and edges) plus any
+    provider-reported status, never from an empty default. A provider is
+    ``operational`` only when it produced usable records or edges for this
+    snapshot; ``available`` and ``installed`` are weaker, distinct claims.
+    """
+    settings = semantic_settings(cfg)
+    semantic_cfg = (cfg or {}).get("semantic") or {}
+    previous_semantic = previous_semantic or {}
+    previous_providers = previous_semantic.get("providers") or {}
+    refresh_stats = refresh_stats or {}
+    graph_stats = _semantic_graph_stats(Path(snapshot_dir) / "indexes" / "semantic_graph.jsonl")
+    unresolved_entries = (_jsonl_read_limited(Path(snapshot_dir) / "indexes" / "semantic_unresolved.jsonl")
+                          if semantic_active else [])
+    audit_providers = (cache_audit or {}).get("providers") or {}
+
+    providers = {}
+    for provider in SEMANTIC_PROVIDERS:
+        driver = Path(__file__).with_name(SEMANTIC_PROVIDER_DRIVERS.get(provider, ""))
+        module = _semantic_provider_module(provider)
+        configured = _provider_enabled(settings, provider)
+        installed = module is not None or driver.is_file()
+        audit = audit_providers.get(provider) or {}
+        refresh = refresh_stats.get(provider) if isinstance(refresh_stats, dict) else None
+        refresh = refresh if isinstance(refresh, dict) else {}
+        reported = _provider_reported_status(provider, root, cfg) or {}
+        edges = int(graph_stats["by_provider"].get(provider, 0))
+        records_fresh = int(audit.get("fresh") or 0)
+        records_cached = int(audit.get("records") or 0)
+        analyzed_now = int(refresh.get("analyzed") or 0)
+        previous = previous_providers.get(provider) or {}
+        previously_executed = bool(
+            records_cached or analyzed_now
+            or previous.get("previously_executed")
+            or previous.get("records_cached"))
+        available = None
+        availability_basis = "not-probed"
+        if isinstance(reported.get("installed"), bool):
+            installed = bool(installed or reported["installed"])
+        if isinstance(reported.get("available"), bool):
+            available = reported["available"]
+            availability_basis = "provider-status"
+        elif isinstance(refresh.get("available"), bool):
+            available = refresh["available"]
+            availability_basis = "refresh-result"
+        # Evidence first: a provider is operational for THIS snapshot only when it
+        # supplied fresh records, semantic edges or a completed analysis run.
+        # A provider-reported "operational" is published next to it, not instead.
+        operational = bool(configured and (records_fresh or edges or analyzed_now))
+        reported_operational = reported.get("operational")
+        reported_operational = (reported_operational
+                                if isinstance(reported_operational, bool) else None)
+        reason = None
+        if not operational:
+            reason = (reported.get("reason") if reported_operational is False else None) \
+                or refresh.get("reason")
+        if reason is None and not configured:
+            reason = "disabled-by-config"
+        if reason is None and not semantic_active:
+            reason = "semantic-layer-disabled"
+        if reason is None and isinstance(reported.get("error"), str):
+            reason = reported["error"]
+        if reason is None and isinstance(refresh.get("error"), str):
+            reason = refresh["error"]
+        provider_version = (reported.get("version")
+                            if isinstance(reported.get("version"), str) else None) \
+            or _provider_version(module)
+        providers[provider] = {
+            "configured": configured,
+            "installed": bool(installed),
+            "available": available,
+            "availability_basis": availability_basis,
+            "operational": operational,
+            "operational_reported": reported_operational,
+            "previously_executed": bool(previously_executed),
+            "records_cached": records_cached,
+            "records_fresh": records_fresh,
+            "records_stale": int(audit.get("stale") or 0),
+            "records_orphaned": int(audit.get("orphaned") or 0),
+            "records_invalidated": int(audit.get("invalidated") or 0),
+            "records_incompatible": int(audit.get("incompatible") or 0),
+            "records_legacy": int(audit.get("legacy") or 0),
+            "records_removed": int(audit.get("removed") or 0),
+            "edges": edges,
+            "edges_by_confidence": {
+                tier: count for tier, count in sorted(graph_stats["by_confidence"].items())
+            } if edges else {},
+            "fingerprint": fingerprints.get(provider),
+            "provider_fingerprint": (reported.get("fingerprint")
+                                     if isinstance(reported.get("fingerprint"), str) else None),
+            "provider_version": provider_version,
+            "reason": reason,
+            "status": ("operational" if operational else
+                       "previously-executed" if previously_executed else
+                       "available" if available else
+                       "installed" if installed else "absent"),
+        }
+        if reported.get("last_executed"):
+            providers[provider]["last_executed"] = reported["last_executed"]
+        if isinstance(reported.get("degradation"), dict):
+            providers[provider]["degradation"] = reported["degradation"]
+        if isinstance(reported.get("errors"), list):
+            providers[provider]["provider_errors"] = list(reported["errors"])[:5]
+        if reported_operational is not None and reported_operational != operational:
+            # Keep the provider's own claim, but never let it silently override the
+            # published evidence (or vice versa): state the disagreement.
+            providers[provider]["status_conflict"] = (
+                f"provider reports operational={reported_operational} while this snapshot "
+                f"has {records_fresh} fresh record(s), {edges} semantic edge(s) and "
+                f"{analyzed_now} file(s) analysed in this run")
+        if audit.get("errors"):
+            providers[provider]["cache_errors"] = list(audit["errors"])[:5]
+
+    operational = sorted(p for p, data in providers.items() if data["operational"])
+    configured = sorted(p for p, data in providers.items() if data["configured"])
+    installed = sorted(p for p, data in providers.items() if data["installed"])
+    previously = sorted(p for p, data in providers.items() if data["previously_executed"])
+
+    coverage = {}
+    for provider in SEMANTIC_PROVIDERS:
+        eligible = _provider_coverage(files, provider, semantic_cfg)
+        delivered = int((providers[provider] or {}).get("records_fresh") or 0)
+        coverage[provider] = {
+            "eligible_files": eligible,
+            "recorded_files": delivered,
+            "coverage_percent": (round(delivered * 100.0 / eligible, 1) if eligible else None),
+        }
+    total_eligible = sum(item["eligible_files"] for item in coverage.values())
+    total_recorded = sum(item["recorded_files"] for item in coverage.values())
+    unresolved = classify_unresolved(
+        unresolved_entries,
+        {rel: status for provider in audit_providers.values()
+         for rel, status in (provider.get("status_by_file") or {}).items()})
+
+    stale_records = sum(int((providers[p] or {}).get("records_stale") or 0)
+                        + int((providers[p] or {}).get("records_orphaned") or 0)
+                        + int((providers[p] or {}).get("records_invalidated") or 0)
+                        + int((providers[p] or {}).get("records_incompatible") or 0)
+                        + int((providers[p] or {}).get("records_legacy") or 0)
+                        for p in providers)
+    coverage_limits = []
+    if not semantic_active:
+        coverage_limits.append(
+            "Semantic layer disabled: all edges are heuristic and no provider record was consulted.")
+    elif not operational:
+        coverage_limits.append(
+            "No semantic provider produced records or edges for this snapshot; execution intelligence "
+            "is heuristic only.")
+    if semantic_active and operational and graph_stats["semantic_edges"] == 0:
+        coverage_limits.append(
+            "Providers produced records but no semantic relations were loaded as edges.")
+    if total_eligible and total_recorded < total_eligible:
+        coverage_limits.append(
+            f"Semantic coverage is {total_recorded}/{total_eligible} eligible source files; "
+            "files without records route on heuristic evidence only.")
+    if unresolved["total"]:
+        top = sorted(((count, name) for name, count in unresolved["by_class"].items() if count),
+                     reverse=True)[:3]
+        coverage_limits.append(
+            "Unresolved semantic facts remain: " + ", ".join(f"{name}={count}" for count, name in top) + ".")
+    if stale_records:
+        coverage_limits.append(
+            f"{stale_records} cached semantic record(s) are stale, orphaned, invalidated or legacy "
+            "(produced by an older analyzer); incompatible records are excluded from edges and "
+            "legacy records are queued for re-analysis.")
+    coverage_limits.append(
+        "A structurally valid index does not prove semantic coverage, and static edges do not prove "
+        "execution-path completeness or runtime dependency-injection wiring.")
+
+    for provider in providers:
+        providers[provider]["coverage"] = coverage[provider]
+
+    return {
+        "providers": providers,
+        "providers_available": operational,
+        "providers_operational": operational,
+        "providers_configured": configured,
+        "providers_installed": installed,
+        "providers_previously_executed": previously,
+        "provider_fingerprints": dict(sorted((fingerprints or {}).items())),
+        "cache_signature": semantic_cache_signature(root, cfg) if semantic_active else {},
+        "record_health": {
+            "records_cached": sum(int((providers[p] or {}).get("records_cached") or 0) for p in providers),
+            "records_fresh": sum(int((providers[p] or {}).get("records_fresh") or 0) for p in providers),
+            "records_stale": sum(int((providers[p] or {}).get("records_stale") or 0) for p in providers),
+            "records_orphaned": sum(int((providers[p] or {}).get("records_orphaned") or 0) for p in providers),
+            "records_invalidated": sum(int((providers[p] or {}).get("records_invalidated") or 0) for p in providers),
+            "records_incompatible": sum(int((providers[p] or {}).get("records_incompatible") or 0) for p in providers),
+            "records_legacy": sum(int((providers[p] or {}).get("records_legacy") or 0) for p in providers),
+            "records_removed": sum(int((providers[p] or {}).get("records_removed") or 0) for p in providers),
+        },
+        "coverage": {
+            "providers": coverage,
+            "eligible_files": total_eligible,
+            "recorded_files": total_recorded,
+            "coverage_percent": (round(total_recorded * 100.0 / total_eligible, 1)
+                                 if total_eligible else None),
+            "graph_edges": graph_stats["edges"],
+            "semantic_edges": graph_stats["semantic_edges"],
+            "semantic_edges_by_confidence": dict(sorted(graph_stats["by_confidence"].items())),
+            "semantic_edges_by_provider": dict(sorted(graph_stats["by_provider"].items())),
+        },
+        "unresolved": {
+            "total": unresolved["total"],
+            "by_class": unresolved["by_class"],
+            "examples": unresolved["examples"],
+            "stale_records": stale_records,
+        },
+        "semantic_complete": False,
+        "execution_path_complete": False,
+        "completeness_note": ("Static indexing never proves semantic coverage or execution-path "
+                              "completeness; unresolved facts and missing records are reported, not assumed."),
+        "coverage_limits": coverage_limits,
+    }
+
+
+def semantic_index_lines(semantic_info):
+    """Deterministic INDEX.md lines describing the semantic layer honestly."""
+    info = semantic_info or {}
+    providers = info.get("providers") or {}
+    operational = info.get("providers_operational") or info.get("providers_available") or []
+    lines = []
+    if not info.get("enabled"):
+        lines.append("- Semantic analysis: disabled by configuration (heuristic-only edges).")
+    elif operational:
+        parts = []
+        for provider in operational:
+            data = providers.get(provider) or {}
+            edges = int(data.get("edges") or 0)
+            confidence = data.get("edges_by_confidence") or {}
+            detail = ", ".join(f"{count} {tier}" for tier, count in sorted(confidence.items()))
+            parts.append(f"{provider} ({edges} semantic edges" + (f": {detail})" if detail else ")"))
+        lines.append("- Semantic analysis: operational — " + "; ".join(parts) + ".")
+    else:
+        reasons = []
+        for provider in sorted(providers):
+            data = providers.get(provider) or {}
+            reasons.append(f"{provider}: {data.get('status')}"
+                           + (f" ({data['reason']})" if data.get("reason") else ""))
+        lines.append("- Semantic analysis: heuristic-only — no provider produced usable records or edges"
+                     + (f" ({'; '.join(reasons)})" if reasons else "") + ".")
+    coverage = info.get("coverage") or {}
+    if coverage:
+        eligible = coverage.get("eligible_files")
+        recorded = coverage.get("recorded_files")
+        percent = coverage.get("coverage_percent")
+        if eligible:
+            lines.append(f"- Semantic coverage: {recorded}/{eligible} eligible source files "
+                         f"({percent}%); {coverage.get('semantic_edges', 0)} semantic edges of "
+                         f"{coverage.get('graph_edges', 0)} graph edges.")
+        else:
+            lines.append("- Semantic coverage: no provider-eligible source files in this index.")
+    unresolved = info.get("unresolved") or {}
+    if unresolved.get("total"):
+        top = ", ".join(f"{name}={count}" for name, count in sorted(unresolved["by_class"].items())
+                        if count)
+        lines.append(f"- Unresolved semantic facts: {unresolved['total']} ({top}).")
+    if unresolved.get("stale_records"):
+        lines.append(f"- Stale, orphaned, invalidated or legacy semantic records: "
+                     f"{unresolved['stale_records']} (excluded or queued for re-analysis).")
+    lines.append("- Execution-path completeness: not proven. A structurally valid index does not "
+                 "imply complete semantic coverage or execution intelligence.")
+    return lines
+
+
+def semantic_coverage_report(root, cfg, snapshot):
+    """Semantic coverage view for validate(), separate from structural errors.
+
+    Never raises and never turns a coverage gap into an error: structural
+    validity and semantic completeness are independent claims.
+    """
+    manifest = (snapshot or {}).get("manifest") or {}
+    published = manifest.get("semantic") if isinstance(manifest.get("semantic"), dict) else {}
+    coverage = published.get("coverage") or {}
+    providers = published.get("providers") or {}
+    unresolved = published.get("unresolved") or {}
+    semantic_active = _EXEC_GRAPH is not None and bool(semantic_settings(cfg).get("enabled"))
+    warnings = []
+    provider_changes = []
+    if semantic_active:
+        current = semantic_provider_fingerprints(root, cfg)
+        recorded = published.get("provider_fingerprints") or {}
+        for provider in sorted(current):
+            if provider in recorded and recorded[provider] != current[provider]:
+                provider_changes.append(provider)
+        if provider_changes:
+            warnings.append("Semantic provider changed (%s); refresh required" % ", ".join(provider_changes))
+        if "cache_signature" in published:
+            if (published.get("cache_signature") or {}) != semantic_cache_signature(root, cfg):
+                warnings.append("Semantic cache changed; refresh required")
+    operational = published.get("providers_operational") or published.get("providers_available") or []
+    if not published:
+        status = "unknown" if semantic_active else "disabled"
+    elif not published.get("enabled"):
+        status = "disabled"
+    elif operational:
+        status = "operational"
+    elif any((providers.get(p) or {}).get("records_cached") for p in providers):
+        status = "previously-executed-no-fresh-records"
+    else:
+        status = "heuristic-only"
+    report = {
+        "status": status,
+        "enabled": bool(published.get("enabled")) if published else False,
+        "providers": providers,
+        "providers_operational": list(operational),
+        "providers_configured": published.get("providers_configured") or [],
+        "providers_installed": published.get("providers_installed") or [],
+        "providers_previously_executed": published.get("providers_previously_executed") or [],
+        "provider_fingerprint_changes": provider_changes,
+        "records": published.get("record_health") or {},
+        "coverage": coverage,
+        "unresolved": unresolved,
+        "coverage_limits": published.get("coverage_limits") or [],
+        "semantic_complete": False,
+        "execution_path_complete": False,
+        "basis": ("Semantic coverage is reported separately from structural integrity; "
+                  "it is never inferred to be complete from a valid index."),
+        "warnings": warnings,
+    }
+    if not published and semantic_active:
+        report["coverage_limits"] = [
+            "This snapshot carries no semantic metadata; re-run refresh to publish provider status."]
+    return report
 
 
 def config_hash(cfg):
@@ -740,7 +1603,8 @@ def read_snapshot(root, snapshot=None, cfg=None, with_semantic=True):
             "semantic_unresolved":_jsonl_read_limited(index_dir/"semantic_unresolved.jsonl") if semantic_on else []}
 
 
-def publish(root, cfg, files, symbols, edges, stats):
+def publish(root, cfg, files, symbols, edges, stats, *, previous_semantic=None,
+            cache_audit=None, provider_fingerprints=None):
     kb = kb_root(root)
     snap_name = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")+"-"+uuid.uuid4().hex[:7]
     sp = kb / "snapshots" / snap_name
@@ -756,8 +1620,9 @@ def publish(root, cfg, files, symbols, edges, stats):
     # Optional semantic layer: providers write cache records and unified
     # semantic_graph/semantic_symbols/semantic_unresolved indexes. Any provider
     # failure degrades to heuristic-only output; it must never fail publish.
+    semantic_active = bool(_EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled"))
     semantic_info = {}
-    if _EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled"):
+    if semantic_active:
         try:
             result = _EXEC_GRAPH.publish_snapshot_indexes(root, sp, files, symbols, edges, cfg)
             if isinstance(result, dict):
@@ -765,18 +1630,22 @@ def publish(root, cfg, files, symbols, edges, stats):
         except Exception as exc:
             semantic_info = {"error": f"{type(exc).__name__}: {exc}"}
     if not semantic_info:
-        semantic_info = {"enabled": bool(_EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled")),
-                         "providers_available": []}
-    else:
-        semantic_info.setdefault("enabled", True)
-        semantic_info.setdefault("providers_available", [])
+        semantic_info = {"enabled": semantic_active}
+    semantic_info.setdefault("enabled", semantic_active)
+    semantic_info.setdefault("providers_available", [])
+    # Capability/coverage are derived from what actually loaded (records, edges),
+    # never from the empty default above. Structural validity is also separated
+    # from semantic and execution-path completeness in the published metadata.
+    semantic_info.update(semantic_publication(
+        root, cfg, sp, semantic_info, semantic_active, cache_audit,
+        provider_fingerprints or {}, stats.get("semantic"), previous_semantic or {}, files))
     for m, data in mods.items():
         json_write(sp/"modules"/(slug(m)+".json"),data)
         atomic_write(sp/"diagrams"/"modules"/(slug(m)+".mmd"), diagram_module(m,files,edges))
     atomic_write(sp/"diagrams"/"system.mmd",diagram_system(mods,files,edges))
-    manifest = {"schema_version": SCHEMA, "engine_version": ENGINE_VERSION, "graph_version": GRAPH_VERSION, "config_sha256": config_hash(cfg), "created_at":stamp(), "git_head":git_head(root), "analyzer":"UPI-v1.2-semantic-heuristic", "snapshot":snap_name,
+    manifest = {"schema_version": SCHEMA, "engine_version": ENGINE_VERSION, "graph_version": GRAPH_VERSION, "config_sha256": config_hash(cfg), "created_at":stamp(), "git_head":git_head(root), "analyzer":"UPI-v1.3-semantic-heuristic", "snapshot":snap_name,
                 "files":len(files), "symbols":len(symbols), "edges":len(edges), "modules":len(mods),"scan":stats, "semantic":semantic_info,
-                "scope_note":"Index is advisory; current source is authoritative. Call and route edges are source-text evidence with explicit confidence; AST/compiler and runtime resolution are not supported. Where semantic providers are enabled, additional statically-resolved edges and symbol records are published under indexes/semantic_*.jsonl; absent or disabled providers degrade to heuristic-only analysis."}
+                "scope_note":"Index is advisory; current source is authoritative. Call and route edges are source-text evidence with explicit confidence; AST/compiler and runtime resolution are not supported. Where semantic providers are enabled, additional statically-resolved edges and symbol records are published under indexes/semantic_*.jsonl; absent or disabled providers degrade to heuristic-only analysis. Structural integrity never implies semantic coverage or execution-path completeness."}
     json_write(sp/"manifest.json",manifest)
     # Validate complete candidate BEFORE switching active snapshot.
     file_paths = {f["path"] for f in files}
@@ -786,7 +1655,7 @@ def publish(root, cfg, files, symbols, edges, stats):
     items = ["# Universal Project Intelligence — Architecture Index", "", f"Generated: {manifest['created_at']}", f"Active snapshot: `snapshots/{snap_name}/`", "", "**Start here after reading applicable AGENTS.md rules.** All architecture links below refer to the active snapshot. The live source code is authoritative.", "", "## Module registry", "", "| Module | Files | Indexed tokens | Dependencies |", "|---|---:|---:|---|"]
     for m, d in mods.items():
         items.append(f"| [{m}](snapshots/{snap_name}/modules/{slug(m)}.json) | {d['file_count']} | {d['tokens']:,} | {', '.join(d['depends_on']) or '—'} |")
-    items += ["", "## Maps and lookup", "", f"- [System architecture](snapshots/{snap_name}/diagrams/system.mmd)", f"- [Files index](snapshots/{snap_name}/indexes/files.jsonl)", f"- [Symbols index](snapshots/{snap_name}/indexes/symbols.jsonl)", f"- [Dependency graph](snapshots/{snap_name}/indexes/dependencies.jsonl)", f"- [Token index](snapshots/{snap_name}/indexes/tokens.jsonl)", "", "## Task-first workflow", "", "```powershell", "python tools/upi/upi.py route --root . --task \"describe the task\" --budget 16000", "```", "", "The router checks index freshness and refreshes changed files before planning. Reading other modules requires a documented dependency or task requirement.", "", "## Integrity", "", f"- Indexed files: {len(files)}", f"- Indexed symbols (heuristic): {len(symbols)}", f"- Dependency edges (verified or inferred): {len(edges)}", f"- Semantic analysis: {'providers active' if semantic_info.get('providers_available') else 'heuristic-only'}", f"- Changed files parsed this run: {stats.get('parsed',0)}", "- Token counts marked `estimated:chars/3.5` are approximations if tiktoken is unavailable.", "- Optional watcher: `python tools/upi/upi.py watch --root . --interval 5` (only runs while this command is active).", ""]
+    items += ["", "## Maps and lookup", "", f"- [System architecture](snapshots/{snap_name}/diagrams/system.mmd)", f"- [Files index](snapshots/{snap_name}/indexes/files.jsonl)", f"- [Symbols index](snapshots/{snap_name}/indexes/symbols.jsonl)", f"- [Dependency graph](snapshots/{snap_name}/indexes/dependencies.jsonl)", f"- [Token index](snapshots/{snap_name}/indexes/tokens.jsonl)", "", "## Task-first workflow", "", "```powershell", "python tools/upi/upi.py route --root . --task \"describe the task\" --budget 16000", "```", "", "The router checks index freshness and refreshes changed files before planning. Reading other modules requires a documented dependency or task requirement.", "", "## Integrity", "", f"- Indexed files: {len(files)}", f"- Indexed symbols (heuristic): {len(symbols)}", f"- Dependency edges (verified or inferred): {len(edges)}", *semantic_index_lines(semantic_info), f"- Changed files parsed this run: {stats.get('parsed',0)}", "- Token counts marked `estimated:chars/3.5` are approximations if tiktoken is unavailable.", "- Optional watcher: `python tools/upi/upi.py watch --root . --interval 5` (only runs while this command is active).", ""]
     atomic_write(kb/"INDEX.md","\n".join(items))
     return manifest
 
@@ -798,32 +1667,79 @@ def scan(root, cfg, force=False, *, previous=None):
     changed = {rel for rel, st in listed.items() if rel not in oldfiles or oldfiles[rel]["size_bytes"] != st["size_bytes"] or oldfiles[rel]["mtime_ns"] != st["mtime_ns"]}
     removed = oldfiles.keys() - listed.keys()
     graph_changed=bool(old and old["manifest"].get("graph_version") != GRAPH_VERSION)
-    # Semantic providers refresh their cache for changed source files. Provider
-    # errors are recorded in scan stats and never fail the scan.
-    will_publish = not (old and not changed and not removed and not graph_changed)
+    semantic_active = bool(_EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled"))
+    semantic_cfg = semantic_settings(cfg)
+    previous_semantic = (old["manifest"].get("semantic") or {}) if old else {}
+    # Provider-specific invalidation: a driver/analyzer/version or provider-config
+    # change invalidates that provider's records only. Semantic freshness is a
+    # separate gate from structural freshness and never forces a source reparse.
+    fingerprints = semantic_provider_fingerprints(root, cfg) if semantic_active else {}
+    recorded_fingerprints = previous_semantic.get("provider_fingerprints") or {}
+    invalidated = sorted(p for p, value in fingerprints.items()
+                         if p in recorded_fingerprints and recorded_fingerprints.get(p) != value)
+    cache_signature = semantic_cache_signature(root, cfg) if semantic_active else {}
+    previous_signature = previous_semantic.get("cache_signature") or {}
+    cache_changed_providers = {p for p, value in cache_signature.items()
+                               if previous_signature.get(p) != value}
+    cache_changed = bool(semantic_active and old and cache_changed_providers)
+    will_publish = not (old and not changed and not removed and not graph_changed
+                        and not invalidated and not cache_changed)
     semantic_scan = None
-    if _EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled") and will_publish:
-        semantic_paths = sorted(p for p in changed if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
-        # One-time semantic backfill: snapshots published before semantic
-        # support (or with providers unavailable) have no coverage marker, so
-        # feed every eligible source file once. Provider caches make repeat
-        # passes cheap; coverage is recorded in manifest["semantic"].
-        old_semantic = (old["manifest"].get("semantic") or {}) if old else {}
-        edge_stats = old_semantic.get("edge_stats") or {}
-        eligible = sum(1 for p in listed if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
-        records_loaded = int(edge_stats.get("records_loaded") or 0)
-        # Backfill until providers have covered the large majority of eligible
-        # sources; partial coverage (e.g. only previously-changed files) is not
-        # sufficient for repository-wide semantic routing.
-        covered = eligible > 0 and records_loaded >= max(1, int(eligible * 0.8))
-        if not covered:
-            semantic_paths = sorted(p for p in listed
-                                    if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
+    cache_audit = None
+    source_hashes = {}
+    if semantic_active and will_publish:
+        # Purge deleted/renamed/stale/invalidated records before any provider runs
+        # so no stale relationship can be derived from them.
+        cache_audit = audit_semantic_cache(root, cfg, listed, invalidate=invalidated,
+                                           hashes=source_hashes)
+        semantic_paths = set(p for p in changed if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
+        # Per-provider backfill: snapshots published before semantic support (or
+        # with an unavailable provider) have no coverage marker, an invalidated
+        # provider has no records at all, and an externally changed cache may be
+        # missing records, so feed every eligible file for that provider once.
+        # Provider caches make repeat passes cheap; steady state stays partial.
+        for provider in SEMANTIC_PROVIDERS:
+            if not _provider_enabled(semantic_cfg, provider):
+                continue
+            eligible = sum(1 for p in listed
+                           if Path(p).suffix.lower() in SEMANTIC_PROVIDER_SUFFIXES[provider])
+            if not eligible:
+                continue
+            provider_audit = (cache_audit.get("providers") or {}).get(provider) or {}
+            delivered = int(provider_audit.get("fresh") or 0)
+            legacy_files = [p for p in (provider_audit.get("legacy_files") or []) if p in listed]
+            if legacy_files:
+                semantic_paths.update(legacy_files)
+            needs_backfill = (
+                provider in invalidated
+                or provider in cache_changed_providers
+                or not previous_semantic.get("coverage")
+                or delivered < max(1, int(eligible * 0.8)))
+            if needs_backfill:
+                semantic_paths.update(p for p in listed
+                                      if Path(p).suffix.lower() in SEMANTIC_PROVIDER_SUFFIXES[provider])
         try:
-            semantic_scan = _EXEC_GRAPH.refresh_semantic(root, cfg, semantic_paths)
+            semantic_scan = _slim_semantic_scan(
+                _EXEC_GRAPH.refresh_semantic(root, cfg, sorted(semantic_paths)))
         except Exception as exc:
             semantic_scan = {"error": f"{type(exc).__name__}: {exc}"}
-    if old and not changed and not removed and not graph_changed:
+        if cache_audit is not None:
+            # Re-measure the cache after the providers ran: the pre-refresh audit
+            # describes what was available to reuse, not what was published.
+            # Records written now belong to the new fingerprint, so nothing is
+            # invalidated in this pass.
+            try:
+                measured = audit_semantic_cache(root, cfg, listed, purge=False,
+                                                hashes=source_hashes)
+            except Exception:
+                measured = None
+            if measured is not None:
+                for provider, stats in (measured.get("providers") or {}).items():
+                    stats["removed"] = int(((cache_audit.get("providers") or {}).get(provider)
+                                            or {}).get("removed") or 0)
+                measured["removed_total"] = int(cache_audit.get("removed_total") or 0)
+                cache_audit = measured
+    if old and not changed and not removed and not graph_changed and not invalidated and not cache_changed:
         stat={"parsed":0,"unchanged":len(listed),"deleted":0,"new":0,"changed_existing":0,"mode":"refresh"}
         if semantic_scan is not None:
             stat["semantic"]=semantic_scan
@@ -847,11 +1763,19 @@ def scan(root, cfg, force=False, *, previous=None):
     if errors:
         raise RuntimeError("Cannot publish partial index: " + "; ".join(errors[:10]))
     edges = graph_edges(files,symbols,cfg)
-    mode="init" if force or old is None else "graph-refresh" if graph_changed and not changed and not removed else "refresh"
+    semantic_only_change = bool((invalidated or cache_changed) and not changed and not removed)
+    mode="init" if force or old is None else "graph-refresh" if (graph_changed or semantic_only_change) and not changed and not removed else "refresh"
     stat = {"parsed":len(changed),"unchanged":len(listed)-len(changed),"deleted":len(removed),"new":len(set(changed)-set(oldfiles)),"changed_existing":len(set(changed)&set(oldfiles)),"mode":mode}
     if semantic_scan is not None:
         stat["semantic"]=semantic_scan
-    return publish(root,cfg,files,symbols,edges,stat),stat,True
+    if cache_audit is not None:
+        stat["semantic_cache"]=_audit_summary(cache_audit)
+    if invalidated:
+        stat["semantic_provider_invalidated"]=invalidated
+    return publish(root,cfg,files,symbols,edges,stat,
+                   previous_semantic=previous_semantic,
+                   cache_audit=cache_audit,
+                   provider_fingerprints=fingerprints),stat,True
 
 
 def fresh(root, cfg, *, include_snapshot=False):
@@ -1768,6 +2692,56 @@ def _semantic_symbol_matches(path, records, query_terms, wanted_names, file_meta
     return hits
 
 
+REACHABILITY_BUCKETS = ("entry_points", "route_registrations", "active_components",
+                        "inactive_candidates", "lazy_loaded", "test_only",
+                        "retired_or_duplicate", "shared_dependencies")
+
+
+def _reachability_payload(root, files, edges, cfg):
+    """Static production-reachability evidence; never raises and never writes."""
+    if _flow_module is None:
+        return None
+    fn = getattr(_flow_module, "production_reachability", None)
+    if fn is None:
+        return None
+    try:
+        return fn(root, files, edges, cfg)
+    except Exception:
+        return None
+
+
+def task_reachability(payload, focus_paths, limit=20):
+    """Project repo-wide reachability evidence onto the routed scope.
+
+    The full analysis is repository-wide; a task manifest only carries the
+    summary plus entries touching the selected/awareness files. Records remain
+    static hypotheses: ``runtime_proven`` is always false.
+    """
+    if not isinstance(payload, dict):
+        return {"available": False, "reason": "production reachability unavailable"}
+    focus = {str(p) for p in focus_paths if p}
+
+    def relevant(items):
+        picked = []
+        for item in items or []:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("path") or "") in focus or str(item.get("target") or "") in focus:
+                picked.append(item)
+            if len(picked) >= limit:
+                break
+        return picked
+
+    return {
+        "schema": payload.get("schema"),
+        "evidence_tier": payload.get("evidence_tier", "statically-extracted"),
+        "runtime_proven": False,
+        "summary": {key: len(payload.get(key) or []) for key in REACHABILITY_BUCKETS},
+        "selected_evidence": {key: relevant(payload.get(key)) for key in REACHABILITY_BUCKETS},
+        "limitations": payload.get("limitations") or [],
+    }
+
+
 def route(root,cfg,task,budget=16000,write=True,max_files=30):
     snap,stat,updated=fresh(root,cfg,include_snapshot=True)
     manifest=snap["manifest"]
@@ -2268,23 +3242,53 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
             if len(sem_unresolved_relevant) >= 20:
                 break
     semantic_providers = [
-        name for name in ("csharp", "typescript")
+        name for name in SEMANTIC_PROVIDERS
         if (semantic_cfg.get(name) or {}).get("enabled", True)
     ] if semantic_enabled else []
-    manifest_semantic = manifest.get("semantic") or {}
-    reported_providers = manifest_semantic.get("providers_available") if isinstance(manifest_semantic, dict) else None
+    manifest_semantic = manifest.get("semantic") if isinstance(manifest.get("semantic"), dict) else {}
+    published_providers = manifest_semantic.get("providers") or {}
+    # Operational providers are the ones that actually produced records or edges;
+    # configuration alone is not evidence of a working provider.
+    operational_providers = [name for name, data in sorted(published_providers.items())
+                             if isinstance(data, dict) and data.get("operational")]
+    reported_providers = manifest_semantic.get("providers_available") if published_providers else None
     if reported_providers:
         semantic_providers = sorted(set(semantic_providers) | {p for p in reported_providers if isinstance(p, str)})
+    unresolved_classification = classify_unresolved(sem_unresolved_relevant)
     semantic_intelligence = {
         "enabled": semantic_enabled,
         "module_available": semantic_module_available,
-        "providers_available": semantic_providers,
+        "providers_available": sorted(set(operational_providers)) if published_providers else semantic_providers,
+        "providers_operational": operational_providers,
+        "providers_configured": manifest_semantic.get("providers_configured") or sorted(semantic_providers),
+        "providers_installed": manifest_semantic.get("providers_installed") or [],
+        "providers_previously_executed": manifest_semantic.get("providers_previously_executed") or [],
+        "provider_status": {
+            name: {key: data.get(key) for key in (
+                "configured", "installed", "available", "operational", "previously_executed",
+                "records_fresh", "edges", "status", "reason")}
+            for name, data in sorted(published_providers.items()) if isinstance(data, dict)
+        },
         "semantic_edges_indexed": len(sem_edges_indexed),
         "semantic_edges_used": len(usable_sem_edges),
         "semantic_symbols_indexed": len(sem_symbols_indexed),
+        "coverage": manifest_semantic.get("coverage") or {},
+        "coverage_limits": manifest_semantic.get("coverage_limits") or [],
+        "unresolved_classification": {
+            "total": unresolved_classification["total"],
+            "by_class": unresolved_classification["by_class"],
+        },
         "unresolved_dependencies": sem_unresolved_relevant,
         "deferred_symbols": deferred_symbols[:50],
+        # Structural routing success is never semantic or execution completeness.
+        "semantic_complete": False,
+        "execution_path_complete": False,
     }
+    reachability_focus = set(selected_paths)
+    reachability_focus.update(x.get("path") for x in awareness if isinstance(x, dict))
+    reachability_focus.update(x.get("path") for x in tests if isinstance(x, dict))
+    reachability = task_reachability(
+        _reachability_payload(root, files, routing_edges, cfg), reachability_focus)
     out={"task":task,"created_at":stamp(),"snapshot":snap["manifest"]["snapshot"],"primary_module":module,"module_selection_basis":reason,
          "selected_files":selected,"dependency_awareness_only":awareness,"related_tests_candidates":tests,"nonprimary_modules_not_read_by_router":excluded,
          "critical_path_coverage":coverage,
@@ -2292,12 +3296,13 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
          "deferred_critical_files":deferred_critical,
          "deferred_symbols":deferred_symbols[:50],
          "semantic_intelligence":semantic_intelligence,
+         "reachability":reachability,
          "token_plan":{"source_reading_tokens":source_est,"reserved_non_source_budget":budget-source_cap,"available_source_budget":source_cap,"requested_total_budget":budget,
                        "hard_budget_enforced":True,
                        "estimation_order":"Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
                        "warning":"An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."},
          "planning_state":planning_state,"route_confidence":confidence,"handoff":handoff,
-         "limits":["Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.","Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.","Unknown/unclassified files may require manual targeted inspection.","Index sources excluded secrets and build outputs."],
+         "limits":["Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.","Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.","Semantic coverage is reported separately: a structurally valid index and a successful route do not imply complete semantic or execution-path coverage.","Unknown/unclassified files may require manual targeted inspection.","Index sources excluded secrets and build outputs."],
          "refresh":stat,"index_updated":updated}
     if write:
         target=kb_root(root)/"task-scopes"/(dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")+"-"+slug(task)[:50]+"-"+uuid.uuid4().hex[:5])
@@ -2323,6 +3328,17 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
                 lines.append(f"- Relationship `{relationship['id']}`: {relationship['status']} ({', '.join(relationship['confidence']) or 'no source evidence'}){suffix}")
         else:
             lines.append("- Not applicable to this task.")
+        lines += ["", "## Production reachability (static evidence)", ""]
+        if reachability.get("available") is False:
+            lines.append(f"- Unavailable: {reachability.get('reason')}")
+        else:
+            summary = reachability.get("summary") or {}
+            lines.append("- Static hypothesis only; runtime execution is not proven. Repository counts: "
+                         + ", ".join(f"{key}={value}" for key, value in summary.items()) + ".")
+            for item in (reachability.get("selected_evidence") or {}).get("active_components", [])[:5]:
+                lines.append(f"- Active: `{item.get('path')}` — {item.get('reason')}")
+            for item in (reachability.get("selected_evidence") or {}).get("inactive_candidates", [])[:5]:
+                lines.append(f"- Inactive: `{item.get('path')}` — {item.get('reason')}")
         lines += ["", "## Budget", "", f"- Initial selected source: **{source_est}** tokens (method varies per file)",f"- Requested planning budget: **{budget}** tokens",f"- Other-context allowance: **{budget-source_cap}** tokens", "", "The source-reading cap is enforced: selected files never exceed it. Critical-path files that do not fit are range-truncated (`budget_truncated`) or deferred (`deferred_critical_files`). The predicted number is NOT total actual task token consumption; expand scope with documented reasons only.", ""]
         atomic_write(target.with_suffix(".md"),"\n".join(lines))
         json_write(target.with_suffix(".json"),out)
@@ -2332,7 +3348,11 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
 def validate(root,cfg,check_freshness=True):
     snap=read_snapshot(root, cfg=cfg, with_semantic=False)
     if snap is None:
-        return {"ok":False,"errors":["No index found; run init"],"warnings":[]}
+        return {"ok":False,"errors":["No index found; run init"],"warnings":[],
+                "structural_integrity":{"ok":False,"errors":["No index found; run init"],"warnings":[]},
+                "semantic_coverage":{"status":"unknown","semantic_complete":False,
+                                     "execution_path_complete":False,
+                                     "coverage_limits":["No index exists; semantic coverage is unknown."]}}
     errors=[]; warnings=[]
     lookup={x["path"]:x for x in snap["files"]}
     if len(lookup) != len(snap["files"]):
@@ -2362,7 +3382,22 @@ def validate(root,cfg,check_freshness=True):
                 warnings.append("Stale (modified): "+path)
         for path in set(listed)-set(lookup):
             warnings.append("Stale (new): "+path)
-    return {"ok":not errors,"errors":errors,"warnings":warnings[:100],"files":len(lookup),"symbols":len(snap["symbols"]),"edges":len(snap["edges"]),"snapshot":snap["manifest"]["snapshot"]}
+    # Semantic coverage is reported next to, never inside, structural integrity:
+    # missing records, unresolved facts and stale provider caches are coverage
+    # conditions. Only a structural defect may make the index invalid.
+    semantic = semantic_coverage_report(root, cfg, snap)
+    for message in semantic.get("warnings") or []:
+        if message not in warnings:
+            warnings.append(message)
+    structural = {"ok": not errors, "errors": list(errors), "warnings": list(warnings)}
+    return {"ok":not errors,"errors":errors,"warnings":warnings[:100],"files":len(lookup),"symbols":len(snap["symbols"]),"edges":len(snap["edges"]),"snapshot":snap["manifest"]["snapshot"],
+            "structural_integrity": {"ok": structural["ok"], "errors": structural["errors"],
+                                     "warnings": structural["warnings"][:100],
+                                     "checks":["manifest-schema","config-hash","engine-version","graph-version",
+                                               "edge-endpoints","symbol-owners","source-freshness"]},
+            "semantic_coverage": semantic,
+            "completeness_note": ("ok=true means the index is structurally coherent. It does not mean semantic "
+                                  "coverage is complete or that execution paths are proven.")}
 
 
 def main(argv=None):

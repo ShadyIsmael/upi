@@ -173,7 +173,7 @@
     },
     "semantic": {
       "title": "Semantic provider settings",
-      "description": "Optional compiler-assisted layer (Roslyn for C#, TypeScript Compiler API for TS/JS). Consumed by execution_graph.py:provider_settings(), semantic_cs.py and semantic_ts.py. Provider caches live under cache_dir and are advisory; any missing runtime (dotnet, node, typescript, analyzer project) degrades to heuristic-only routing and never fails a scan. This section is NOT part of config_hash: editing it neither invalidates the snapshot nor forces a reparse; providers refresh their caches on the next scan/publish.",
+      "description": "Optional compiler-assisted layer (Roslyn for C#, TypeScript Compiler API for TS/JS). Consumed by execution_graph.py:provider_settings(), semantic_cs.py and semantic_ts.py. Provider caches live under cache_dir and are advisory; any missing runtime (dotnet, node, typescript, analyzer project) degrades to heuristic-only routing and never fails a scan. This section is NOT part of config_hash: no edit here forces a source reparse. Invalidation is per provider: the analysis-affecting keys (csharp: project, configuration, project_namespaces, batch_size; typescript: app_dir, tsconfig, include_extensions, batch_size) plus the provider driver and analyzer asset content form a content-only fingerprint recorded in the snapshot manifest. When that fingerprint changes, only the affected provider's cached records are purged and re-analysed and the snapshot is republished as a graph-refresh (parsed 0). Keys outside the fingerprint (dotnet/node paths, timeout_seconds, cache_dir, build_if_missing, enabled) never invalidate records.",
       "allOf": [
         {
           "$ref": "#/definitions/semanticSection"
@@ -283,6 +283,7 @@
         },
         "batch_size": {
           "title": "Files per analyzer invocation",
+          "description": "Files handed to one analyzer invocation. It changes the compilation context each file is analysed in, so it is part of the provider fingerprint: changing it invalidates the C# records and re-analyses them (graph-refresh, no source reparse).",
           "type": "integer",
           "minimum": 1,
           "default": 200
@@ -301,7 +302,7 @@
         },
         "project_namespaces": {
           "title": "Project namespaces (reserved)",
-          "description": "Descriptive list of the analysed solution's root namespaces. Engine 1.2.0 does not read this key (semantic_cs.py filters by file path only); it is accepted for documentation and forward compatibility.",
+          "description": "Root namespace prefixes of the analysed solution. When non-empty, semantic_cs.py passes them to the analyzer as --namespace-prefixes, which decides which symbols count as project symbols, so the value changes record content and is part of the C# provider fingerprint (changing it re-analyses that provider's records without reparsing source).",
           "type": "array",
           "uniqueItems": true,
           "items": {
@@ -364,7 +365,7 @@
         },
         "include_extensions": {
           "title": "Analysed file extensions",
-          "description": "Optional override of the extensions the provider treats as TS/JS sources (default .ts, .tsx, .js, .jsx). Omitted from the neutral default so the provider default applies.",
+          "description": "Optional override of the extensions the provider treats as TS/JS sources (default .ts, .tsx, .js, .jsx). Omitted from the neutral default so the provider default applies. It changes which files the provider analyses, so it is part of the TypeScript provider fingerprint.",
           "type": "array",
           "uniqueItems": true,
           "items": {

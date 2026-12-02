@@ -23,6 +23,7 @@
     ".next",
     ".nuxt",
     ".svn",
+    ".tmp",
     ".turbo",
     ".venv",
     ".vs",
