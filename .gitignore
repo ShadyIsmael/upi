@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.tmp/
+bin/
+obj/
+node_modules/
+docs/architecture/snapshots/
+docs/architecture/semantic-cache/
+.upi-venv/

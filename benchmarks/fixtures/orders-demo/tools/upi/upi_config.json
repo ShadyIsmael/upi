@@ -1,0 +1,107 @@
+{
+  "_note": "Fixture-local configuration for the neutral orders-demo benchmark. It is NOT the shipped default and contains NO critical_flows: benchmark expectations live only in benchmarks/scenarios.json. Replacement semantics apply when copied with the fixture.",
+  "schema_version": 2,
+  "source_extensions": [
+    ".cs",
+    ".csproj",
+    ".js",
+    ".jsx",
+    ".json",
+    ".mjs",
+    ".py",
+    ".sql",
+    ".ts",
+    ".tsx"
+  ],
+  "excluded_directories": [
+    ".git",
+    ".idea",
+    ".vscode",
+    "__pycache__",
+    "bin",
+    "build",
+    "cov",
+    "dist",
+    "docs",
+    "node_modules",
+    "obj",
+    "temp",
+    "tmp"
+  ],
+  "max_file_bytes": 2097152,
+  "tokenizer": "o200k_base",
+  "module_aliases": {
+    "orders": [
+      "orders",
+      "order",
+      "placement",
+      "status",
+      "status report",
+      "report",
+      "reports"
+    ],
+    "catalog": [
+      "catalog",
+      "product",
+      "products",
+      "pricing",
+      "price"
+    ],
+    "billing": [
+      "billing",
+      "invoice",
+      "invoices",
+      "billing run"
+    ],
+    "shared-contracts": [
+      "shared",
+      "common",
+      "client",
+      "types"
+    ],
+    "tooling": [
+      "tooling",
+      "tools",
+      "scripts"
+    ]
+  },
+  "module_path_rules": {
+    "orders": [
+      "backend/src/Orders.*/**",
+      "frontend/src/features/orders/**"
+    ],
+    "catalog": [
+      "backend/src/Catalog.*/**",
+      "frontend/src/features/catalog/**"
+    ],
+    "billing": [
+      "backend/src/Billing.*/**"
+    ],
+    "shared-contracts": [
+      "frontend/src/shared/**"
+    ],
+    "tooling": [
+      "tools/**",
+      "scripts/**"
+    ]
+  },
+  "shared_path_markers": [
+    "shared",
+    "common"
+  ],
+  "typescript_aliases": {},
+  "critical_flows": {},
+  "semantic": {
+    "enabled": false,
+    "csharp": {
+      "enabled": false
+    },
+    "typescript": {
+      "enabled": false
+    },
+    "max_semantic_edges_per_route": 20000
+  },
+  "execution_graph": {
+    "layer_rules": []
+  }
+}

@@ -1,0 +1,789 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://universal-project-intelligence.local/schema/upi_config.schema.json",
+  "title": "UPI configuration (schema_version 2)",
+  "description": "JSON Schema (draft-07) for the Universal Project Intelligence upi_config.json file. Describes every key consumed by engine 1.2.0 / graph version 4. Engine facts: every top-level key is optional because upi.py:load_config() supplies defaults for all of them; the engine ignores unknown keys rather than failing, but this schema is deliberately closed (additionalProperties: false) so canonical configs cannot drift through typos. Projects may extend the schema when a newer engine adds keys. Only the eight index keys listed in x-upi.configHashKeys feed config_hash()/config_sha256; changing any other key never forces a source reparse. Validation and defaults here mirror upi.py:load_config(), upi.py:config_hash(), upi.py:validate(), execution_graph.py:provider_settings(), semantic_cs.py and semantic_ts.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "schema_version": {
+      "title": "Configuration schema version",
+      "description": "Declarative version of this configuration document. The canonical value is 2. Engine 1.2.0 does not read this key: the snapshot/manifest schema version is the hard-coded SCHEMA constant (2) in upi.py, not this value. Present for governance and for future engine versions that may migrate config shapes. Legacy project configs in the reference repositories still declare 1.",
+      "type": "integer",
+      "enum": [
+        2
+      ],
+      "default": 2,
+      "x-upi-impact": "none"
+    },
+    "source_extensions": {
+      "title": "Indexed source file extensions",
+      "description": "Case-insensitive file suffixes that are indexed. A file is skipped when its suffix is not in this list. Engine default is [.cs,.ts,.tsx,.js,.jsx,.py,.sql,.json]. The neutral default adds .csproj (project metadata, as both reference configs do), .mjs (ES modules, used by the packaged TypeScript analyzer), .vue and .razor (both recognised by upi.py:infer_kind). Suffixes not understood by the heuristic parser are still indexed as opaque source text (token counts and metadata only, no symbols).",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^\\.[A-Za-z0-9_+.-]+$"
+      },
+      "default": [
+        ".cs",
+        ".csproj",
+        ".js",
+        ".jsx",
+        ".json",
+        ".mjs",
+        ".py",
+        ".razor",
+        ".sql",
+        ".ts",
+        ".tsx",
+        ".vue"
+      ],
+      "x-upi-impact": "reparse"
+    },
+    "excluded_directories": {
+      "title": "Pruned directory names",
+      "description": "Directory NAMES (not paths) compared case-insensitively against every path component except the file name. Any matching component prunes the whole subtree during os.walk. Engine default is [.git,node_modules,bin,obj,dist,.venv,__pycache__,docs,.agents]. The neutral default keeps docs so generated architecture artifacts under docs/architecture (JSON files) are never re-indexed into themselves; projects that want documentation sources indexed must remove 'docs' from this list and from any local override. Names are neutral; no project-specific folders are shipped.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [
+        ".agents",
+        ".cache",
+        ".git",
+        ".hg",
+        ".idea",
+        ".next",
+        ".nuxt",
+        ".svn",
+        ".turbo",
+        ".venv",
+        ".vs",
+        ".vscode",
+        "TestResults",
+        "__pycache__",
+        "artifacts",
+        "bin",
+        "build",
+        "coverage",
+        "dist",
+        "docs",
+        "logs",
+        "node_modules",
+        "obj",
+        "temp",
+        "tmp",
+        "vendor",
+        "venv"
+      ],
+      "x-upi-impact": "reparse"
+    },
+    "max_file_bytes": {
+      "title": "Maximum indexed file size",
+      "description": "Files larger than this byte count are skipped entirely (upi.py:list_source). Engine default is 3000000. The neutral default is 2097152 (2 MiB), which keeps minified bundles and generated data files out of the index while still covering normal hand-written sources. Lowering it changes the indexed file set and therefore forces a reparse.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 2097152,
+      "x-upi-impact": "reparse"
+    },
+    "tokenizer": {
+      "title": "tiktoken encoding name",
+      "description": "A tiktoken encoding NAME as a plain string (engine default \"o200k_base\"), not an object. upi.py:count_tokens() calls tiktoken.get_encoding(cfg['tokenizer']). tiktoken is optional: when it is missing or the name is invalid, UPI falls back to ceil(len(text)/3.5) and labels every count \"estimated:chars/3.5\". The 3.5 chars-per-token divisor is hard-coded in the engine and cannot be configured. Setting a dict or other non-string value would make tiktoken raise and silently force the estimated fallback, so schema_version 2 configs must use a string here.",
+      "type": "string",
+      "minLength": 1,
+      "default": "o200k_base",
+      "examples": [
+        "o200k_base",
+        "cl100k_base"
+      ],
+      "x-upi-impact": "reparse"
+    },
+    "module_aliases": {
+      "title": "Module vocabulary",
+      "description": "Map of module name to a list of alias strings. Aliases and the module name itself are normalised by upi.py:normalize(): case is lowered, camelCase/PascalCase boundaries are split, non-word characters are dropped, and Unicode (for example Arabic) words are preserved. Aliases are used (a) for routing term matching, (b) for filename-based module inference, and (c) for test-file ownership (normalised test stem compared against aliases). Multi-word aliases such as \"back end\" therefore behave as \"backend\". Aliases less than 5-6 characters only match exact tokens; substring matching of aliases inside file names requires 6+ characters, which is engine behaviour, not configuration. The neutral default ships a generic software-architecture module set with English aliases plus six neutral Arabic aliases.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "default": {},
+      "x-upi-impact": "reparse"
+    },
+    "module_path_rules": {
+      "title": "Module path ownership rules",
+      "description": "Map of module name to an ordered list of POSIX-style glob patterns matched with Python fnmatch against the lowercased repository-relative path. Evaluation is first-match-wins across modules in document insertion order, so specific rules must be listed before catch-all rules. Path rules take precedence over test-filename inference and alias heuristics. ** behaves like * in fnmatch and may cross directory separators. A module named here does not need to appear in module_aliases.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "default": {},
+      "x-upi-impact": "reparse"
+    },
+    "shared_path_markers": {
+      "title": "Shared-path markers",
+      "description": "Path tokens that mark a file as shared when no path rule or alias matched. Lowercased and normalised at load time; used only as the last fallback in upi.py:discover_module() before returning 'unclassified'.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [
+        "shared",
+        "common",
+        "infrastructure"
+      ],
+      "x-upi-impact": "reparse"
+    },
+    "typescript_aliases": {
+      "title": "TypeScript import alias prefixes",
+      "description": "Map of import prefix to repository-relative real directory (for example \"@/\": \"src/\"). Consumed by upi.py:resolve_import() and execution_graph.py:resolve_import(); the prefix is matched with str.startswith and the remainder is appended to the mapped directory. The neutral default is empty because aliases are project specific.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": {},
+      "x-upi-impact": "reparse"
+    },
+    "critical_flows": {
+      "title": "Critical flow templates",
+      "description": "Routing-only, Product-Owner-approved end-to-end flow templates. When a task text matches a flow's match_any/action_any terms (and no exclude_any term), upi.py:classify_critical_flow() activates the flow, forces its module and evaluates each step and relation against the active snapshot to produce a coverage gate. Flows never affect config_hash, file metadata or snapshot indexes. The canonical default MUST be empty: no flow template is shipped, because flow templates are product vocabulary and previously contaminated generic routing benchmarks. Steps are matched by glob against indexed files of the flow module; every step and relation id is required by the engine (missing ids raise KeyError), but a step that references a path that is not indexed simply reports no candidate file. File existence is therefore not validated by `validate`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/criticalFlow"
+      },
+      "default": {},
+      "x-upi-impact": "routing-only"
+    },
+    "semantic": {
+      "title": "Semantic provider settings",
+      "description": "Optional compiler-assisted layer (Roslyn for C#, TypeScript Compiler API for TS/JS). Consumed by execution_graph.py:provider_settings(), semantic_cs.py and semantic_ts.py. Provider caches live under cache_dir and are advisory; any missing runtime (dotnet, node, typescript, analyzer project) degrades to heuristic-only routing and never fails a scan. This section is NOT part of config_hash: editing it neither invalidates the snapshot nor forces a reparse; providers refresh their caches on the next scan/publish.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/semanticSection"
+        }
+      ],
+      "x-upi-impact": "routing-and-graph-refresh"
+    },
+    "execution_graph": {
+      "title": "Execution graph settings (reserved)",
+      "description": "Reserved namespace. Engine 1.2.0 never reads this section: execution_graph.py:flow_layer() assigns layers from hard-coded path/name heuristics, and no layer_rules key exists in the implementation. The neutral default ships an empty layer_rules list so a future engine version can consume it without a config migration. The key is harmless (unknown keys are ignored, and it is not part of config_hash) but currently has no effect.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "layer_rules": {
+          "title": "Execution layer rules (reserved, not consumed)",
+          "description": "Placeholder for ordered layer-assignment rules. Ignored by engine 1.2.0.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "default": {
+        "layer_rules": []
+      },
+      "x-upi-impact": "none"
+    }
+  },
+  "definitions": {
+    "semanticSection": {
+      "title": "Semantic section",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "enabled": {
+          "title": "Enable semantic layer",
+          "description": "Master switch. When false, semantic caches are not read or refreshed and routing is heuristic-only.",
+          "type": "boolean",
+          "default": true
+        },
+        "csharp": {
+          "$ref": "#/definitions/csharpProvider"
+        },
+        "typescript": {
+          "$ref": "#/definitions/typescriptProvider"
+        },
+        "max_semantic_edges_per_route": {
+          "title": "Semantic edge cap per route",
+          "description": "Upper bound on semantic graph edges considered for a single route request. Engine default 20000; a very large codebase may raise it (the reference deployment used 60000). Raising it costs memory and latency per route, not correctness.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 20000
+        }
+      },
+      "default": {
+        "enabled": true,
+        "csharp": {
+          "enabled": true
+        },
+        "typescript": {
+          "enabled": true
+        },
+        "max_semantic_edges_per_route": 20000
+      }
+    },
+    "csharpProvider": {
+      "title": "C# semantic provider",
+      "description": "Drives semantic_cs.py: builds the Roslyn analyzer project and caches one record per source file. All keys are optional; values equal to the built-in defaults can be omitted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "enabled": {
+          "title": "Enable C# provider",
+          "type": "boolean",
+          "default": true
+        },
+        "dotnet": {
+          "title": "dotnet executable",
+          "description": "Command used to build and run the analyzer.",
+          "type": "string",
+          "minLength": 1,
+          "default": "dotnet"
+        },
+        "project": {
+          "title": "Analyzer project directory",
+          "description": "Repository-relative directory containing UpiSemantic.csproj. The packaged analyzer lives at semantic/csharp, so the neutral default is semantic/csharp (semantic_cs.py's own fallback remains tools/upi/semantic/csharp for projects that vendor the tree there). A missing project, missing dotnet SDK or build failure degrades that provider to unavailable.",
+          "type": "string",
+          "minLength": 1,
+          "default": "semantic/csharp"
+        },
+        "configuration": {
+          "title": "Build configuration",
+          "description": "dotnet build -c value; also the bin/<configuration> path used to locate the analyzer assembly.",
+          "type": "string",
+          "minLength": 1,
+          "default": "Release"
+        },
+        "cache_dir": {
+          "title": "Cache directory",
+          "description": "Repository-relative directory for upi-semantic/1 JSON records (keyed by source SHA-256). Keep it under docs/architecture/, which is excluded from indexing by default.",
+          "type": "string",
+          "minLength": 1,
+          "default": "docs/architecture/semantic-cache/csharp"
+        },
+        "batch_size": {
+          "title": "Files per analyzer invocation",
+          "type": "integer",
+          "minimum": 1,
+          "default": 200
+        },
+        "timeout_seconds": {
+          "title": "Per-invocation timeout",
+          "type": "integer",
+          "minimum": 1,
+          "default": 300
+        },
+        "build_if_missing": {
+          "title": "Build analyzer when assembly is missing",
+          "description": "When false, a missing analyzer assembly disables the provider instead of invoking dotnet build.",
+          "type": "boolean",
+          "default": true
+        },
+        "project_namespaces": {
+          "title": "Project namespaces (reserved)",
+          "description": "Descriptive list of the analysed solution's root namespaces. Engine 1.2.0 does not read this key (semantic_cs.py filters by file path only); it is accepted for documentation and forward compatibility.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": []
+        }
+      }
+    },
+    "typescriptProvider": {
+      "title": "TypeScript semantic provider",
+      "description": "Drives semantic_ts.py and semantic/typescript/analyze.mjs. Requires node plus the target app's own typescript package; anything missing degrades to heuristic-only. The provider analyses TypeScript sources under the resolved app_dir; with the neutral default \".\", semantic_ts.py auto-discovers the nearest directory (depth 2) that contains tsconfig.app.json or tsconfig.json. Set app_dir explicitly when the frontend app is nested deeper or shares a tsconfig name you do not want selected.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "enabled": {
+          "title": "Enable TypeScript provider",
+          "type": "boolean",
+          "default": true
+        },
+        "app_dir": {
+          "title": "Frontend application directory",
+          "description": "Repository-relative app root that contains src/, tsconfig and node_modules/typescript. The neutral default \".\" auto-discovers the nearest tsconfig directory from the repo root; set this explicitly when the app is nested or multiple tsconfig programs exist. Trailing slashes are stripped at load time.",
+          "type": "string",
+          "minLength": 1,
+          "default": "."
+        },
+        "tsconfig": {
+          "title": "tsconfig file name",
+          "description": "Optional tsconfig file name inside app_dir. Empty string (the neutral default) lets the analyzer fall back to tsconfig.app.json and then tsconfig.json.",
+          "type": "string",
+          "default": ""
+        },
+        "cache_dir": {
+          "title": "Cache directory",
+          "type": "string",
+          "minLength": 1,
+          "default": "docs/architecture/semantic-cache/typescript"
+        },
+        "node": {
+          "title": "node executable",
+          "description": "Command used to run analyze.mjs.",
+          "type": "string",
+          "minLength": 1,
+          "default": "node"
+        },
+        "batch_size": {
+          "title": "Files per analyzer batch",
+          "type": "integer",
+          "minimum": 1,
+          "default": 250
+        },
+        "timeout_seconds": {
+          "title": "Per-batch timeout",
+          "type": "integer",
+          "minimum": 1,
+          "default": 900
+        },
+        "include_extensions": {
+          "title": "Analysed file extensions",
+          "description": "Optional override of the extensions the provider treats as TS/JS sources (default .ts, .tsx, .js, .jsx). Omitted from the neutral default so the provider default applies.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[A-Za-z0-9_+.-]+$"
+          },
+          "default": [
+            ".ts",
+            ".tsx",
+            ".js",
+            ".jsx"
+          ]
+        }
+      }
+    },
+    "criticalFlow": {
+      "title": "Critical flow template",
+      "description": "Product-Owner-approved template describing one end-to-end flow. Only flows defined in the consuming repository may be added here; the canonical default ships none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steps"
+      ],
+      "properties": {
+        "title": {
+          "title": "Human-readable title",
+          "type": "string"
+        },
+        "module": {
+          "title": "Owning module",
+          "description": "When set, only files owned by this module are candidates for the flow's steps, and routing forces this module.",
+          "type": "string"
+        },
+        "priority": {
+          "title": "Selection priority",
+          "description": "Higher priority flows are classified first. Default 0.",
+          "type": "integer",
+          "default": 0
+        },
+        "match_any": {
+          "title": "Required task terms",
+          "description": "Flow activates when at least one normalised term occurs in the normalised task text.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "exclude_any": {
+          "title": "Excluding task terms",
+          "description": "Any normalised term occurring in the task text suppresses this flow.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "action_any": {
+          "title": "Required action terms",
+          "description": "At least one normalised action word (update, save, delete, ...) must occur in the task text.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "steps": {
+          "title": "Ordered flow steps",
+          "description": "Each step selects candidate files by glob and then verifies presence evidence. Required by the engine.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/criticalStep"
+          }
+        },
+        "relations": {
+          "title": "Required cross-step relationships",
+          "description": "Each relation asserts a graph edge between files chosen by two steps. Missing required relations block the coverage gate.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/criticalRelation"
+          },
+          "default": []
+        }
+      }
+    },
+    "criticalStep": {
+      "title": "Critical flow step",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "paths"
+      ],
+      "properties": {
+        "id": {
+          "title": "Step id",
+          "description": "Unique within the flow. The engine indexes steps by this id and raises KeyError when it is missing.",
+          "type": "string",
+          "minLength": 1
+        },
+        "paths": {
+          "title": "Path globs",
+          "description": "fnmatch patterns matched against indexed repository-relative paths. A step whose globs match no indexed file reports no candidate and remains uncovered; `validate` does not check that these paths exist.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required_calls": {
+          "title": "Required call-site names",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "required_identifiers": {
+          "title": "Required identifiers",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "required_symbols": {
+          "title": "Required indexed symbol names",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "required_interfaces": {
+          "title": "Required implemented interfaces",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "required_api_requests": {
+          "title": "Required outbound API requests",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/apiRequestMatcher"
+          },
+          "default": []
+        },
+        "required_endpoints": {
+          "title": "Required declared endpoints",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/endpointMatcher"
+          },
+          "default": []
+        },
+        "required_method_calls": {
+          "title": "Required method calls inside a symbol",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enclosing",
+              "method"
+            ],
+            "properties": {
+              "enclosing": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              }
+            }
+          },
+          "default": []
+        },
+        "required_member_calls": {
+          "title": "Required typed member calls",
+          "description": "Verifies that the file declares a field/property 'receiver' of type 'type' and calls 'method' on it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "receiver",
+              "type",
+              "method"
+            ],
+            "properties": {
+              "receiver": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              }
+            }
+          },
+          "default": []
+        },
+        "read_calls": {
+          "title": "Call names to read around",
+          "description": "Advisory excerpt selection only; no pass/fail effect.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "read_symbols": {
+          "title": "Symbol names to read",
+          "description": "Advisory excerpt selection only; no pass/fail effect.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "read_anchor_calls": {
+          "title": "Anchor call names",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "read_anchor_distance": {
+          "title": "Anchor search distance in lines",
+          "type": "integer",
+          "minimum": 0,
+          "default": 200
+        },
+        "context_lines": {
+          "title": "Context lines per excerpt",
+          "type": "integer",
+          "minimum": 0,
+          "default": 8
+        }
+      }
+    },
+    "criticalRelation": {
+      "title": "Required relationship between steps",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "from",
+        "to",
+        "relation"
+      ],
+      "properties": {
+        "id": {
+          "title": "Relation id",
+          "description": "Required by the engine (KeyError otherwise); reported in missing_relationships.",
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "title": "Source step id",
+          "type": "string",
+          "minLength": 1
+        },
+        "to": {
+          "title": "Target step id",
+          "type": "string",
+          "minLength": 1
+        },
+        "relation": {
+          "title": "Graph relation name",
+          "description": "Compared literally with indexed edge relation names. Known heuristic relations: CALLS_API_ENDPOINT, CALLS_API_ROUTE, CALLS_IMPORTED_SYMBOL, CALLS_TYPED_METHOD, IMPLEMENTS_INTERFACE, IMPORTS, PERSISTS_CHANGES, PERSISTS_ENTITY, REFERENCES_TYPE, RENDERS_COMPONENT, USES_NAMESPACE. Semantic providers additionally emit CALLS_FUNCTION, CALLS_METHOD, IMPLEMENTS, INHERITS, USES, RESOLVES, INJECTS_INTO, DI_REGISTERS, FETCHES_ENDPOINT, DECLARES_ENDPOINT, READS_ENTITY, WRITES_ENTITY, CONFIGURES_ENTITY, REQUIRES_PERMISSION, OVERRIDES, DECLARES. A pattern rather than an enum is used so future providers do not invalidate configs.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "match_evidence": {
+          "title": "Required evidence substring",
+          "description": "Edge matches only when this substring occurs in edge evidence. For CALLS_IMPORTED_SYMBOL the engine may still infer coverage from an import + call + matching target symbol, marking the relation uncertain.",
+          "type": "string"
+        },
+        "from_symbol": {
+          "title": "Required source symbol",
+          "type": "string"
+        },
+        "to_symbol": {
+          "title": "Required target symbol",
+          "type": "string"
+        },
+        "required": {
+          "title": "Blocking relation",
+          "description": "Defaults to true; a missing required relation fails the coverage gate.",
+          "type": "boolean",
+          "default": true
+        },
+        "uncertain_note": {
+          "title": "Uncertainty note",
+          "description": "Shown when coverage was found only through inferred evidence.",
+          "type": "string"
+        }
+      }
+    },
+    "apiRequestMatcher": {
+      "title": "Outbound API request matcher",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "path"
+      ],
+      "properties": {
+        "method": {
+          "title": "HTTP method",
+          "description": "Uppercased before comparison.",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+          ]
+        },
+        "path": {
+          "title": "Normalised path",
+          "description": "Lowercased; expression and route variables collapse to {var} before comparison.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "endpointMatcher": {
+      "title": "Declared endpoint matcher",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "path",
+        "action"
+      ],
+      "properties": {
+        "method": {
+          "title": "HTTP method",
+          "description": "Uppercased before comparison.",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+          ]
+        },
+        "path": {
+          "title": "Normalised route path",
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "title": "Action / handler name",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "x-upi": {
+    "engineVersion": "1.2.0",
+    "graphVersion": 4,
+    "snapshotSchemaVersion": 2,
+    "description": "Machine-readable companion annotations for governance tooling.",
+    "configFileCandidates": [
+      "<root>/tools/upi/upi_config.json",
+      "<engine-dir>/upi_config.json"
+    ],
+    "precedence": "project override (tools/upi) > packaged default; the packaged file is used only when the project file is absent",
+    "configHashKeys": [
+      "source_extensions",
+      "excluded_directories",
+      "max_file_bytes",
+      "tokenizer",
+      "module_aliases",
+      "module_path_rules",
+      "shared_path_markers",
+      "typescript_aliases"
+    ],
+    "nonHashKeys": [
+      "schema_version",
+      "critical_flows",
+      "semantic",
+      "execution_graph"
+    ],
+    "validateChecks": {
+      "errors": [
+        "duplicate indexed file paths",
+        "manifest schema_version differs from engine SCHEMA (2)",
+        "dangling graph edge (endpoint not in indexed files)",
+        "orphaned symbol (file not in indexed files)"
+      ],
+      "warnings": [
+        "config_sha256 differs from config_hash(config)",
+        "manifest engine_version differs from 1.2.0",
+        "manifest graph_version differs from 4",
+        "stale/deleted, stale/modified or stale/new files compared with the filesystem (freshness check)"
+      ],
+      "notChecked": [
+        "critical flow step path existence",
+        "critical flow module references",
+        "unknown or malformed optional keys",
+        "JSON Schema conformance (use this schema explicitly)"
+      ],
+      "exitCodes": "0 clean, 2 errors (or engine error), 3 warnings only"
+    }
+  }
+}

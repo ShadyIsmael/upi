@@ -1,0 +1,502 @@
+{
+  "_note": "TEST-ONLY configuration. It is copied to <temp>/tools/upi/upi_config.json by the unit suite. It is never the shipped default and must not be installed into a real project. Precedence is replacement, not merge: this whole document overrides the packaged upi_config.json.",
+  "schema_version": 2,
+  "source_extensions": [
+    ".cs",
+    ".csproj",
+    ".js",
+    ".jsx",
+    ".json",
+    ".mjs",
+    ".py",
+    ".razor",
+    ".sql",
+    ".ts",
+    ".tsx",
+    ".vue"
+  ],
+  "excluded_directories": [
+    ".agents",
+    ".cache",
+    ".git",
+    ".hg",
+    ".idea",
+    ".next",
+    ".nuxt",
+    ".svn",
+    ".turbo",
+    ".venv",
+    ".vs",
+    ".vscode",
+    "TestResults",
+    "__pycache__",
+    "artifacts",
+    "bin",
+    "build",
+    "coverage",
+    "dist",
+    "docs",
+    "logs",
+    "node_modules",
+    "obj",
+    "temp",
+    "tmp",
+    "vendor",
+    "venv"
+  ],
+  "max_file_bytes": 2097152,
+  "tokenizer": "o200k_base",
+  "module_aliases": {
+    "orders": [
+      "orders",
+      "order",
+      "status",
+      "statuses",
+      "report",
+      "reports",
+      "الطلب",
+      "الطلبات",
+      "حالة",
+      "تقرير"
+    ],
+    "billing": [
+      "billing",
+      "payment",
+      "payments",
+      "invoice",
+      "invoices"
+    ],
+    "catalog": [
+      "catalog",
+      "product",
+      "products"
+    ],
+    "shared-contracts": [
+      "shared",
+      "common",
+      "contract",
+      "contracts"
+    ],
+    "tooling": [
+      "tooling",
+      "tools",
+      "scripts"
+    ]
+  },
+  "module_path_rules": {
+    "orders": [
+      "backend/Orders/**",
+      "frontend/src/features/orders/**"
+    ],
+    "billing": [
+      "backend/Billing/**"
+    ],
+    "catalog": [
+      "backend/Catalog/**"
+    ],
+    "shared-contracts": [
+      "frontend/src/shared/**"
+    ],
+    "tooling": [
+      "tools/**",
+      "scripts/**"
+    ]
+  },
+  "shared_path_markers": [
+    "shared",
+    "common"
+  ],
+  "typescript_aliases": {},
+  "critical_flows": {
+    "order_status_update": {
+      "title": "Order status update/save",
+      "module": "orders",
+      "priority": 9,
+      "match_any": [
+        "order status",
+        "orderstatus",
+        "حالة الطلب"
+      ],
+      "exclude_any": [
+        "status report",
+        "statusreport",
+        "تقرير"
+      ],
+      "action_any": [
+        "update",
+        "change",
+        "save",
+        "saving",
+        "saved",
+        "تحديث",
+        "تغيير",
+        "حفظ"
+      ],
+      "steps": [
+        {
+          "id": "frontend-save-handler",
+          "paths": [
+            "frontend/src/features/orders/components/OrderStatusForm.tsx"
+          ],
+          "required_calls": [
+            "useUpdateOrderStatus",
+            "mutateAsync"
+          ],
+          "required_identifiers": [
+            "statusId"
+          ],
+          "read_calls": [
+            "useUpdateOrderStatus",
+            "mutateAsync"
+          ],
+          "read_anchor_calls": [
+            "useUpdateOrderStatus"
+          ],
+          "read_anchor_distance": 220,
+          "context_lines": 8
+        },
+        {
+          "id": "api-client",
+          "paths": [
+            "frontend/src/features/orders/api/orders.ts"
+          ],
+          "required_symbols": [
+            "useUpdateOrderStatus"
+          ],
+          "required_api_requests": [
+            {
+              "method": "PUT",
+              "path": "/api/orders/{var}/status"
+            }
+          ],
+          "read_symbols": [
+            "useUpdateOrderStatus"
+          ]
+        },
+        {
+          "id": "backend-endpoint",
+          "paths": [
+            "backend/Orders/Api/OrderStatusController.cs"
+          ],
+          "required_endpoints": [
+            {
+              "method": "PUT",
+              "path": "/api/orders/{var}/status",
+              "action": "UpdateStatus"
+            }
+          ],
+          "required_member_calls": [
+            {
+              "receiver": "_orderStatusService",
+              "type": "IOrderStatusService",
+              "method": "UpdateStatusAsync"
+            }
+          ],
+          "read_symbols": [
+            "UpdateStatus"
+          ]
+        },
+        {
+          "id": "service-contract",
+          "paths": [
+            "backend/Orders/Application/IOrderStatusService.cs"
+          ],
+          "required_symbols": [
+            "UpdateStatusAsync"
+          ],
+          "read_symbols": [
+            "UpdateStatusAsync"
+          ]
+        },
+        {
+          "id": "service-implementation",
+          "paths": [
+            "backend/Orders/Application/OrderStatusService.cs"
+          ],
+          "required_symbols": [
+            "UpdateStatusAsync"
+          ],
+          "required_interfaces": [
+            "IOrderStatusService"
+          ],
+          "read_symbols": [
+            "UpdateStatusAsync"
+          ]
+        },
+        {
+          "id": "persistence",
+          "paths": [
+            "backend/Orders/Application/OrderStatusService.cs"
+          ],
+          "required_method_calls": [
+            {
+              "enclosing": "UpdateStatusAsync",
+              "method": "SaveChangesAsync"
+            }
+          ],
+          "read_symbols": [
+            "UpdateStatusAsync"
+          ]
+        },
+        {
+          "id": "verification-test",
+          "paths": [
+            "tests/OrderStatusChangeTests.cs"
+          ],
+          "required_identifiers": [
+            "OrderStatusService",
+            "StatusId"
+          ]
+        }
+      ],
+      "relations": [
+        {
+          "id": "handler-to-client",
+          "from": "frontend-save-handler",
+          "to": "api-client",
+          "relation": "CALLS_IMPORTED_SYMBOL",
+          "match_evidence": "useUpdateOrderStatus",
+          "required": true
+        },
+        {
+          "id": "client-to-endpoint",
+          "from": "api-client",
+          "to": "backend-endpoint",
+          "relation": "CALLS_API_ENDPOINT",
+          "match_evidence": "PUT /api/orders/{var}/status -> UpdateStatus",
+          "required": true
+        },
+        {
+          "id": "endpoint-to-contract",
+          "from": "backend-endpoint",
+          "to": "service-contract",
+          "relation": "CALLS_TYPED_METHOD",
+          "to_symbol": "UpdateStatusAsync",
+          "required": true
+        },
+        {
+          "id": "implementation-to-contract",
+          "from": "service-implementation",
+          "to": "service-contract",
+          "relation": "IMPLEMENTS_INTERFACE",
+          "required": true,
+          "uncertain_note": "The class declares the interface; runtime dependency-injection resolution is not proven by the route."
+        },
+        {
+          "id": "service-to-persistence",
+          "from": "service-implementation",
+          "to": "persistence",
+          "relation": "PERSISTS_CHANGES",
+          "required": true
+        }
+      ]
+    },
+    "order_report_update": {
+      "title": "Order status report update/save",
+      "module": "orders",
+      "priority": 20,
+      "match_any": [
+        "order status report",
+        "status report",
+        "statusreport",
+        "تقرير حالة الطلب"
+      ],
+      "exclude_any": [],
+      "action_any": [
+        "update",
+        "change",
+        "save",
+        "saving",
+        "saved",
+        "تحديث",
+        "تغيير",
+        "حفظ"
+      ],
+      "steps": [
+        {
+          "id": "frontend-save-handler",
+          "paths": [
+            "frontend/src/features/orders/OrderReportTabs.tsx"
+          ],
+          "required_calls": [
+            "useUpdateOrderReport",
+            "mutateAsync"
+          ],
+          "required_identifiers": [
+            "reportId"
+          ],
+          "read_calls": [
+            "useUpdateOrderReport",
+            "mutateAsync"
+          ],
+          "read_anchor_calls": [
+            "useUpdateOrderReport"
+          ],
+          "read_anchor_distance": 220,
+          "context_lines": 8
+        },
+        {
+          "id": "api-client",
+          "paths": [
+            "frontend/src/features/orders/api/orderReports.ts"
+          ],
+          "required_symbols": [
+            "useUpdateOrderReport"
+          ],
+          "required_api_requests": [
+            {
+              "method": "PUT",
+              "path": "/api/orders/{var}/status-reports/{var}"
+            }
+          ],
+          "read_symbols": [
+            "useUpdateOrderReport"
+          ]
+        },
+        {
+          "id": "backend-endpoint",
+          "paths": [
+            "backend/Orders/Api/OrderReportController.cs"
+          ],
+          "required_endpoints": [
+            {
+              "method": "PUT",
+              "path": "/api/orders/{var}/status-reports/{var}",
+              "action": "UpdateReport"
+            }
+          ],
+          "required_member_calls": [
+            {
+              "receiver": "_orderReportService",
+              "type": "IOrderReportService",
+              "method": "UpdateReportAsync"
+            }
+          ],
+          "read_symbols": [
+            "UpdateReport"
+          ]
+        },
+        {
+          "id": "service-contract",
+          "paths": [
+            "backend/Orders/Application/IOrderReportService.cs"
+          ],
+          "required_symbols": [
+            "UpdateReportAsync"
+          ],
+          "read_symbols": [
+            "UpdateReportAsync"
+          ]
+        },
+        {
+          "id": "service-implementation",
+          "paths": [
+            "backend/Orders/Application/OrderReportService.cs"
+          ],
+          "required_symbols": [
+            "UpdateReportAsync"
+          ],
+          "required_interfaces": [
+            "IOrderReportService"
+          ],
+          "read_symbols": [
+            "UpdateReportAsync"
+          ]
+        },
+        {
+          "id": "persistence",
+          "paths": [
+            "backend/Orders/Application/OrderReportService.cs"
+          ],
+          "required_method_calls": [
+            {
+              "enclosing": "UpdateReportAsync",
+              "method": "SaveChangesAsync"
+            }
+          ],
+          "read_symbols": [
+            "UpdateReportAsync"
+          ]
+        },
+        {
+          "id": "verification-test",
+          "paths": [
+            "tests/OrderReportPersistenceTests.cs"
+          ],
+          "required_identifiers": [
+            "OrderReportService",
+            "ReportId"
+          ]
+        }
+      ],
+      "relations": [
+        {
+          "id": "handler-to-client",
+          "from": "frontend-save-handler",
+          "to": "api-client",
+          "relation": "CALLS_IMPORTED_SYMBOL",
+          "match_evidence": "useUpdateOrderReport",
+          "required": true
+        },
+        {
+          "id": "client-to-endpoint",
+          "from": "api-client",
+          "to": "backend-endpoint",
+          "relation": "CALLS_API_ENDPOINT",
+          "match_evidence": "PUT /api/orders/{var}/status-reports/{var} -> UpdateReport",
+          "required": true
+        },
+        {
+          "id": "endpoint-to-contract",
+          "from": "backend-endpoint",
+          "to": "service-contract",
+          "relation": "CALLS_TYPED_METHOD",
+          "to_symbol": "UpdateReportAsync",
+          "required": true
+        },
+        {
+          "id": "implementation-to-contract",
+          "from": "service-implementation",
+          "to": "service-contract",
+          "relation": "IMPLEMENTS_INTERFACE",
+          "required": true,
+          "uncertain_note": "The class declares the interface; runtime dependency-injection resolution is not proven by the route."
+        },
+        {
+          "id": "service-to-persistence",
+          "from": "service-implementation",
+          "to": "persistence",
+          "relation": "PERSISTS_CHANGES",
+          "required": true
+        }
+      ]
+    }
+  },
+  "semantic": {
+    "enabled": false,
+    "csharp": {
+      "enabled": false,
+      "dotnet": "dotnet",
+      "project": "semantic/csharp",
+      "configuration": "Release",
+      "cache_dir": "docs/architecture/semantic-cache/csharp",
+      "batch_size": 200,
+      "timeout_seconds": 300,
+      "build_if_missing": true,
+      "project_namespaces": []
+    },
+    "typescript": {
+      "enabled": false,
+      "app_dir": ".",
+      "tsconfig": "",
+      "cache_dir": "docs/architecture/semantic-cache/typescript",
+      "node": "node",
+      "batch_size": 250,
+      "timeout_seconds": 900
+    },
+    "max_semantic_edges_per_route": 20000
+  },
+  "execution_graph": {
+    "layer_rules": []
+  }
+}

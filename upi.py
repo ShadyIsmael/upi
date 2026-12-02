@@ -1,0 +1,2431 @@
+#!/usr/bin/env python3
+"""Universal Project Intelligence (UPI) - stdlib-first repository index and task router.
+
+All generated knowledge stays under <repo>/docs/architecture/. The tool never edits
+application source. Parsing is conservative / heuristic, NOT a compiler or Roslyn.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fnmatch
+import hashlib
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import time
+import uuid
+from functools import lru_cache
+
+_flow_spec = importlib.util.spec_from_file_location(
+    "upi_execution_flow", Path(__file__).with_name("execution_flow.py")
+)
+if _flow_spec is None or _flow_spec.loader is None:
+    raise ImportError("UPI execution-flow helper is unavailable")
+_flow_module = importlib.util.module_from_spec(_flow_spec)
+_flow_spec.loader.exec_module(_flow_module)
+discover_execution_flow = _flow_module.discover
+
+# Semantic execution-graph providers are integrated by parallel work streams and
+# may be absent or partially implemented. Load lazily and NEVER let a missing or
+# broken module break UPI: every call site is guarded by _EXEC_GRAPH checks.
+_EXEC_GRAPH = None
+try:
+    _eg_spec = importlib.util.spec_from_file_location(
+        "upi_execution_graph", Path(__file__).with_name("execution_graph.py")
+    )
+    if _eg_spec is not None and _eg_spec.loader is not None:
+        _eg_candidate = importlib.util.module_from_spec(_eg_spec)
+        _eg_spec.loader.exec_module(_eg_candidate)
+        _EXEC_GRAPH = _eg_candidate
+except Exception:
+    _EXEC_GRAPH = None
+
+SCHEMA = 2
+ENGINE_VERSION = "1.2.0"
+GRAPH_VERSION = 4
+NAME = "universal-project-intelligence"
+DEFAULT_EXTS = {".cs", ".ts", ".tsx", ".js", ".jsx", ".py", ".sql", ".json"}
+DEFAULT_SKIP = {".git", "node_modules", "bin", "obj", "dist", ".venv", "__pycache__", "docs", ".agents"}
+SECRET_NAMES = {".env", "secrets.json", "appsettings.secrets.json", "credentials.json", "id_rsa", "id_ed25519"}
+IGNORED_SUFFIXES = (".min.js", ".map", ".lock", ".g.cs", ".designer.cs", ".generated.cs", ".d.ts")
+STOP = {"the","a","an","and","or","to","in","of","for","with","at","by","on","fix","update","add","modify","change","implement","issue","bug","error","file","page","api","service","module","component","test","tests","project","projects","make","from","new","not","is","does","when","into","analyze","support","feature","get","set","view","create"}
+
+
+def stamp():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def slug(s):
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", s)
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "other"
+
+
+def words(s):
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", s)
+    return [v.lower() for v in re.findall(r"[\w]+", s, re.UNICODE) if len(v) > 1]
+
+
+def normalize(s):
+    return "".join(words(s))
+
+
+def read_json(p, default=None):
+    if not p.exists():
+        return default
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def atomic_write(p, value):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    temp = p.with_name(p.name + ".tmp-" + uuid.uuid4().hex[:8])
+    temp.write_text(value, encoding="utf-8", newline="\n")
+    os.replace(temp, p)
+
+
+def json_write(p, obj):
+    atomic_write(p, json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def jsonl_write(p, records):
+    atomic_write(p, "".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in records))
+
+
+def jsonl_read(p):
+    if not p.exists():
+        return []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def repo_root(path):
+    p = Path(path).expanduser().resolve()
+    if not p.is_dir():
+        raise ValueError(f"Not a directory: {p}")
+    return p
+
+
+def load_config(root):
+    local = root / "tools" / "upi" / "upi_config.json"
+    packaged = Path(__file__).with_name("upi_config.json")
+    cfg = read_json(local) or read_json(packaged) or {}
+    cfg.setdefault("source_extensions", sorted(DEFAULT_EXTS))
+    cfg.setdefault("excluded_directories", sorted(DEFAULT_SKIP))
+    cfg.setdefault("module_aliases", {})
+    cfg.setdefault("module_path_rules", {})
+    cfg.setdefault("typescript_aliases", {})
+    cfg.setdefault("shared_path_markers", ["shared", "common", "infrastructure"])
+    cfg.setdefault("max_file_bytes", 3000000)
+    cfg.setdefault("tokenizer", "o200k_base")
+    cfg.setdefault("critical_flows", {})
+    cfg.setdefault("semantic", {
+        "enabled": True,
+        "csharp": {"enabled": True},
+        "typescript": {"enabled": True},
+        "max_semantic_edges_per_route": 20000,
+    })
+    return cfg
+
+
+def semantic_settings(cfg):
+    """Resolve semantic-provider settings; tolerate a missing execution_graph module."""
+    section = cfg.get("semantic") or {}
+    if not section.get("enabled", True):
+        return {"enabled": False}
+    if _EXEC_GRAPH is not None:
+        try:
+            settings = _EXEC_GRAPH.provider_settings(cfg)
+            if isinstance(settings, dict):
+                settings.setdefault("enabled", True)
+                return settings
+        except Exception:
+            pass
+    return dict(section)
+
+
+SEMANTIC_SOURCE_EXTENSIONS = {".cs", ".ts", ".tsx", ".js", ".jsx"}
+# Snapshot semantic indexes are advisory routing data; cap their read size so a
+# pathological cache cannot stall every warm route. Larger files degrade to
+# heuristic-only routing rather than failing.
+SEMANTIC_INDEX_MAX_BYTES = 50 * 1024 * 1024
+
+
+def _jsonl_read_limited(path, max_bytes=SEMANTIC_INDEX_MAX_BYTES):
+    try:
+        if not path.exists() or path.stat().st_size > max_bytes:
+            return []
+        return jsonl_read(path)
+    except OSError:
+        return []
+
+
+def config_hash(cfg):
+    # Routing-only configuration (for example critical flow definitions) does not
+    # change per-file index metadata and must not trigger a full source reparse.
+    index_keys = (
+        "source_extensions", "excluded_directories", "max_file_bytes", "tokenizer",
+        "module_aliases", "module_path_rules", "shared_path_markers", "typescript_aliases",
+    )
+    index_cfg = {key: cfg.get(key) for key in index_keys}
+    return hashlib.sha256(json.dumps(index_cfg, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def git_head(root):
+    try:
+        p = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=3)
+        return p.stdout.strip() if p.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def is_safe_file(rel, cfg):
+    pp = Path(rel)
+    if pp.suffix.lower() not in set(cfg["source_extensions"]):
+        return False
+    parts = [s.lower() for s in pp.parts]
+    if any(x in set(x.lower() for x in cfg["excluded_directories"]) for x in parts[:-1]):
+        return False
+    name = pp.name.lower()
+    if rel.lower() == "tools/upi/upi_config.json":
+        return False
+    if name in SECRET_NAMES or name.startswith(".env"):
+        return False
+    # Project settings and dependency locks can contain credentials or huge,
+    # generated inventories; neither improves a source architecture index.
+    if (name.startswith("appsettings") and name.endswith(".json")) or name in {"launchsettings.json", "package-lock.json", "npm-shrinkwrap.json"}:
+        return False
+    if any(pp.name.lower().endswith(s) for s in IGNORED_SUFFIXES):
+        return False
+    if "secret" in pp.name.lower() or "credential" in pp.name.lower() or "private-key" in pp.name.lower():
+        return False
+    if any(x in rel.lower() for x in ("/secrets/", "/credentials/", "/.git/")):
+        return False
+    return True
+
+
+def list_source(root, cfg):
+    excluded = set(x.lower() for x in cfg["excluded_directories"])
+    found = {}
+    for base, dirs, filenames in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if x.lower() not in excluded and not (Path(base) / x).is_symlink())
+        for name in sorted(filenames):
+            full = Path(base) / name
+            rel = full.relative_to(root).as_posix()
+            if not is_safe_file(rel, cfg):
+                continue
+            try:
+                st = full.lstat()
+                if not stat.S_ISREG(st.st_mode) or getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    continue
+                if st.st_size > cfg["max_file_bytes"]:
+                    continue
+                found[rel] = {"size_bytes": st.st_size, "mtime_ns": st.st_mtime_ns}
+            except OSError:
+                continue
+    return found
+
+
+def count_tokens(text, cfg):
+    try:
+        import tiktoken  # Optional only; do not require it to run.
+        enc = tiktoken.get_encoding(cfg["tokenizer"])
+        return len(enc.encode(text)), f"tiktoken:{cfg['tokenizer']}", False
+    except (ImportError, KeyError, ValueError, TypeError):
+        # Not a token count. Label as approximation in every output.
+        return math.ceil(len(text) / 3.5), "estimated:chars/3.5", True
+
+
+def infer_kind(rel):
+    n = Path(rel).name.lower()
+    p = rel.lower()
+    if "test" in n or "/tests/" in p or "/__tests__/" in p or n.endswith(".spec.ts"):
+        return "test"
+    if "migration" in p:
+        return "migration"
+    if "controller" in n or "/api/" in p or "endpoint" in n:
+        return "api"
+    if "permission" in n or "policy" in n or "authoriz" in n:
+        return "permission"
+    if "localiz" in n or "/i18n/" in p or "translation" in p:
+        return "localization"
+    if "context" in n or "repository" in n or "/persistence/" in p:
+        return "persistence"
+    if "entity" in n or "/entities/" in p or "/domain/" in p:
+        return "domain"
+    if "service" in n or "handler" in n or "usecase" in n:
+        return "service"
+    if n.endswith((".tsx", ".jsx", ".vue", ".razor")) or "/components/" in p or "/pages/" in p:
+        return "ui"
+    if n.endswith(".sql"):
+        return "sql"
+    if n.endswith((".json", ".csproj")):
+        return "config"
+    return "source"
+
+
+def discover_module(rel, cfg):
+    """Return owner and a short provenance; never claim high confidence from names alone."""
+    lower = rel.lower()
+    for module, patterns in cfg.get("module_path_rules", {}).items():
+        if any(fnmatch.fnmatch(lower, pat.lower()) for pat in patterns):
+            return module, "configured-path-rule", "configured"
+    pp = Path(rel)
+    if infer_kind(rel) == "test":
+        # Test folders contain generic API/Integration tokens that otherwise
+        # tie unrelated modules. Resolve test ownership from the test filename.
+        test_name = normalize(pp.stem)
+        test_scores = {}
+        for module, aliases in cfg.get("module_aliases", {}).items():
+            for alias in aliases + [module]:
+                normalized = normalize(alias)
+                if normalized and (test_name == normalized or test_name.startswith(normalized)):
+                    test_scores[module] = max(test_scores.get(module, (0, 0)), (2, len(normalized)))
+                elif len(normalized) >= 6 and normalized in test_name:
+                    test_scores[module] = max(test_scores.get(module, (0, 0)), (1, len(normalized) - 1))
+        if test_scores:
+            top = sorted(test_scores, key=lambda module: (-test_scores[module][0], -test_scores[module][1], module))
+            if len(top) > 1 and test_scores[top[0]] == test_scores[top[1]]:
+                return "shared", f"ambiguous-test-name:{','.join(top[:3])}", "uncertain"
+            return top[0], "test-filename-alias", "medium"
+        return "tests", "test-file-without-module-alias", "low"
+    parts = pp.parts
+    tokens = [normalize(x) for x in parts[:-1]]
+    name = normalize(pp.stem)
+    aliases = {k: {normalize(x) for x in v} | {normalize(k)} for k,v in cfg["module_aliases"].items()}
+    score = {}
+    why = {}
+    feature_parent_names = {"modules", "features", "boundedcontexts", "areas", "domains"}
+    for i, part in enumerate(tokens):
+        if part in feature_parent_names and i+1 < len(tokens):
+            candidate = slug(parts[i+1]); score[candidate] = score.get(candidate, 0)+9; why[candidate] = "feature-directory"
+    for module, al in aliases.items():
+        s = 0
+        for a in al:
+            if not a:
+                continue
+            if a in tokens:
+                s = max(s, 10)
+            if name == a:
+                s = max(s, 9)
+            if name.startswith(a) and (len(a) >= 5 or name == a):
+                s = max(s, 7)
+            if len(a) >= 6 and a in name:
+                s = max(s, 5)
+        if s:
+            score[module] = score.get(module, 0) + s
+            why[module] = "path-and-name-heuristic"
+    # Fallback from conventional Controller/Service file naming.
+    if not score:
+        stem = re.sub(r"(Controller|Service|Handler|Repository|Entity|Manager|Page|View|Tests?|Spec)$", "", pp.stem, flags=re.I)
+        if stem and stem != pp.stem:
+            candidate = slug(stem)
+            if candidate not in ("base", "common", "shared", "api", "app"):
+                score[candidate] = 3; why[candidate] = "filename-heuristic"
+    if score:
+        top = sorted(score, key=lambda k: (-score[k], k))
+        if len(top)>1 and score[top[0]] == score[top[1]]:
+            return "shared", f"ambiguous:{','.join(top[:3])}", "uncertain"
+        return top[0], why[top[0]], "medium" if score[top[0]] >= 7 else "low"
+    shared = {normalize(x) for x in cfg["shared_path_markers"]}
+    if any(x in shared for x in tokens):
+        return "shared", "shared-path", "medium"
+    return "unclassified", "no-evidence", "uncertain"
+
+
+def brace_end(lines, start):
+    """Best-effort end of brace body. Falls back to declaration line."""
+    depth, seen = 0, False
+    for j in range(start, min(len(lines), start+1800)):
+        # approximation: braces inside strings/comments may mislead; flagged in metadata
+        line = lines[j]
+        opened, closed = line.count("{"), line.count("}")
+        if opened:
+            seen = True
+        depth += opened - closed
+        if seen and depth <= 0:
+            return j+1
+        if not seen and j > start+8:
+            return start+1
+    return start+1
+
+
+def symbols_from_text(rel, text, cfg):
+    lines = text.splitlines(keepends=True)
+    suffix = Path(rel).suffix.lower()
+    out = []
+    if suffix == ".cs":
+        pat = re.compile(r"^\s*(?:(?:public|private|protected|internal|static|sealed|abstract|partial|async|virtual|override|new|readonly)\s+)*(?:(?:class|interface|record|struct|enum)\s+(?P<type>[A-Za-z_]\w*)|(?:[\w<>,?\[\].]+\s+)+(?P<func>[A-Za-z_]\w*)\s*\([^;]*\)\s*(?:\{|;|$))")
+    elif suffix in {".ts", ".tsx", ".js", ".jsx"}:
+        pat = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:(?:class|interface|type|enum)\s+(?P<type>[A-Za-z_]\w*)|function\s+(?P<func>[A-Za-z_]\w*)\s*\(|(?:const|let)\s+(?P<const>[A-Za-z_]\w*)\s*(?::[^=]*)?=\s*(?:async\s*)?(?:\(|function))")
+    elif suffix == ".py":
+        pat = re.compile(r"^\s*(?:async\s+)?(?:(?:class)\s+(?P<type>[A-Za-z_]\w*)|def\s+(?P<func>[A-Za-z_]\w*))")
+    else:
+        return []
+    for i, line in enumerate(lines):
+        m = pat.search(line)
+        if not m:
+            continue
+        name = next((x for x in m.groupdict().values() if x), None)
+        if not name or name in {"if", "for", "while", "switch", "catch", "using", "return"}:
+            continue
+        k = "type" if m.groupdict().get("type") else "function"
+        end = brace_end(lines, i) if suffix != ".py" else i+1
+        if suffix == ".py":
+            indent = len(line) - len(line.lstrip())
+            for j in range(i+1, len(lines)):
+                if lines[j].strip() and len(lines[j]) - len(lines[j].lstrip()) <= indent:
+                    end = j; break
+            else:
+                end = len(lines)
+        chunk = "".join(lines[i:end])
+        tok, method, approx = count_tokens(chunk, cfg)
+        out.append({"file": rel, "name": name, "kind": k, "start_line": i+1, "end_line": max(i+1,end), "tokens": tok, "token_method": method, "approximate": approx, "extraction": "heuristic-declaration-and-braces"})
+    return out[:2000]
+
+
+def parse_file(root, rel, stat, cfg):
+    path = root / rel
+    raw = path.read_bytes()
+    text = raw.decode("utf-8", errors="replace")
+    tcount, tmethod, approximate = count_tokens(text, cfg)
+    ns = re.search(r"^\s*namespace\s+([\w.]+)\s*[;{]", text, re.M)
+    usings = re.findall(r"^\s*(?:global\s+)?using\s+(?:static\s+)?([\w.]+)\s*;", text, re.M)
+    imports = re.findall(r"(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)[\"']([^\"']+)[\"']", text)
+    if Path(rel).suffix.lower() == ".py":
+        imports += re.findall(r"^\s*from\s+([\w.]+)\s+import\s+", text, re.M)
+        imports += re.findall(r"^\s*import\s+([\w.]+)", text, re.M)
+    # only identifiers likely to reference types; do not store source content/snippets
+    references = sorted(set(re.findall(r"\b[A-Z][A-Za-z0-9_]{3,}\b", text)))[:1500]
+    syms = symbols_from_text(rel, text, cfg)
+    # Framework clues: source-backed strings, never interpreted as proven runtime edges.
+    route_attrs = re.findall(r'\[Route\(\s*[\"\']([^\"\']+)[\"\']\s*\)\]', text)
+    http_attrs = re.findall(r'\[Http(?:Get|Post|Put|Patch|Delete)\s*(?:\(\s*[\"\']([^\"\']*)[\"\'])?', text)
+    controller = re.sub(r'Controller$', '', Path(rel).stem, flags=re.I).lower()
+    routes = []
+    for prefix in route_attrs:
+        prefix = prefix.replace('[controller]',controller)
+        routes.append(prefix)
+        for suffix in http_attrs:
+            routes.append(prefix.strip('/')+'/'+suffix.strip('/'))
+    api_calls = re.findall(r'[\"\'](/?api/[a-zA-Z0-9_/{}/:$.-]+)[\"\']', text)
+    dbsets = re.findall(r'\bDbSet\s*<\s*([A-Za-z_]\w*)\s*>', text)
+    permissions = re.findall(r'(?:Authorize\s*\(\s*Policy\s*=\s*|RequireAuthorization\s*\()\s*[\"\']([^\"\']+)', text)
+    module, rationale, confidence = discover_module(rel, cfg)
+    call_sites = call_sites_from_text(text, syms)
+    meta = {"path": rel, "sha256": hashlib.sha256(raw).hexdigest(), "size_bytes": stat["size_bytes"], "mtime_ns": stat["mtime_ns"],
+            "tokens": tcount, "token_method": tmethod, "approximate": approximate, "lines": len(text.splitlines()),
+            "kind": infer_kind(rel), "module": module, "module_basis": rationale, "module_confidence": confidence,
+            "namespace": ns.group(1) if ns else None, "usings": sorted(set(usings)), "imports": sorted(set(imports)),
+            "import_bindings": import_bindings_from_text(text),
+            "references": references,
+            "identifiers": sorted(set(re.findall(r"\b[A-Za-z_$][A-Za-z0-9_$]*\b", text)))[:5000],
+            "call_sites": call_sites,
+            "typed_members": typed_members_from_text(text),
+            "implements": interfaces_from_text(text),
+            "symbols": len(syms), "routes": sorted(set(routes)), "api_calls": sorted(set(api_calls)),
+            "api_requests": api_requests_from_text(text), "endpoints": endpoints_from_text(rel, text),
+            "dbsets": sorted(set(dbsets)), "permission_policies": sorted(set(permissions))}
+    return meta, syms
+
+
+def resolve_import(importer, name, paths, cfg):
+    candidates = []
+    if name.startswith("."):
+        base = (Path(importer).parent / name).as_posix()
+        candidates.append(os.path.normpath(base).replace("\\", "/"))
+    for alias, real in cfg.get("typescript_aliases", {}).items():
+        if name.startswith(alias):
+            candidates.append((Path(real) / name[len(alias):]).as_posix())
+    for item in candidates:
+        for path in [item, *(item+ext for ext in (".ts", ".tsx", ".js", ".jsx", ".py", ".cs")), *((item+"/index"+ext) for ext in (".ts", ".tsx", ".js", ".jsx"))]:
+            if path in paths:
+                return path
+    return None
+
+
+def normalize_api_path(value):
+    value = re.sub(r"\$\{[^}]+\}", "{var}", value.lower())
+    value = re.sub(r"\{[^}]+\}", "{var}", value)
+    value = value.split("?", 1)[0].strip("/")
+    return "/" + "/".join(part for part in value.split("/") if part)
+
+
+def import_bindings_from_text(text):
+    bindings = []
+    pattern = re.compile(r"\bimport\s+(?P<clause>[^;\n]+?)\s+from\s+[\"'](?P<source>[^\"']+)[\"']")
+    for match in pattern.finditer(text):
+        clause = match.group("clause").strip()
+        names = []
+        named = re.search(r"\{([^}]*)\}", clause)
+        if named:
+            for item in named.group(1).split(","):
+                parts = re.split(r"\s+as\s+", item.strip())
+                if parts and parts[0].strip():
+                    names.append(parts[-1].strip())
+        default = re.match(r"([A-Za-z_$][\w$]*)\s*(?:,|$)", clause)
+        if default:
+            names.append(default.group(1))
+        namespace = re.search(r"\*\s+as\s+([A-Za-z_$][\w$]*)", clause)
+        if namespace:
+            names.append(namespace.group(1))
+        bindings.append({"source": match.group("source"), "names": sorted(set(names))})
+    return bindings
+
+
+def call_sites_from_text(text, symbols):
+    excluded = {"if", "for", "while", "switch", "catch", "using", "return", "new", "typeof", "nameof", "lock", "when"}
+    pattern = re.compile(r"\b(?:(?P<receiver>[A-Za-z_$][\w$]*)\s*\.\s*)?(?P<name>[A-Za-z_$][\w$]*)\s*(?:<[^;\n()]*>)?\s*\(")
+    declarations = {(item["start_line"], item["name"]) for item in symbols if item["kind"] == "function"}
+    lines = text.splitlines()
+    calls = []
+    for match in pattern.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        name = match.group("name")
+        if name in excluded or (line, name) in declarations:
+            continue
+        enclosing = [
+            item for item in symbols
+            if item["kind"] == "function" and item["start_line"] <= line <= item["end_line"]
+        ]
+        enclosing.sort(key=lambda item: item["end_line"] - item["start_line"])
+        calls.append({
+            "receiver": match.group("receiver"),
+            "name": name,
+            "line": line,
+            "enclosing_symbol": enclosing[0]["name"] if enclosing else None,
+        })
+    unique = {(c["receiver"], c["name"], c["line"], c["enclosing_symbol"]): c for c in calls}
+    return [unique[key] for key in sorted(unique, key=lambda item: (item[2], item[1], item[0] or ""))][:4000]
+
+
+def typed_members_from_text(text):
+    found = {}
+    patterns = (
+        re.compile(r"(?m)^\s*(?:private|public|protected|internal)\s+(?:readonly\s+)?(?P<type>[A-Z][\w.]*)\s+(?P<name>_[A-Za-z_]\w*)\s*(?:[;=])"),
+        re.compile(r"\b(?P<type>[A-Z][\w.]*)\s+(?P<name>_?[a-z][A-Za-z0-9_]*)\s*(?=[,)=;])"),
+    )
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            item = {"name": match.group("name"), "type": match.group("type"), "line": line}
+            found[(item["name"], item["type"], line)] = item
+    return [found[key] for key in sorted(found)]
+
+
+def interfaces_from_text(text):
+    matches = []
+    pattern = re.compile(r"\bclass\s+(?P<class>[A-Za-z_]\w*)\s*(?:<[^>]+>)?\s*:\s*(?P<bases>[^\n{]+)")
+    for match in pattern.finditer(text):
+        bases = [re.sub(r"<.*", "", value.strip()) for value in match.group("bases").split(",")]
+        matches.extend({"class": match.group("class"), "interface": base} for base in bases if base.startswith("I") and len(base) > 1)
+    return matches
+
+
+def api_requests_from_text(text):
+    pattern = re.compile(r"\bapi\.(?P<method>get|post|put|patch|delete)\s*(?:<[^>\n]*>)?\s*\(\s*(?P<quote>[\"'`])(?P<path>[^\"'`\n]+)(?P=quote)", re.I)
+    return [
+        {"method": match.group("method").upper(), "path": match.group("path"), "normalized_path": normalize_api_path(match.group("path")), "line": text.count("\n", 0, match.start()) + 1}
+        for match in pattern.finditer(text)
+    ]
+
+
+def endpoints_from_text(rel, text):
+    prefix_match = re.search(r"\[Route\(\s*[\"']([^\"']+)[\"']\s*\)\]", text)
+    if not prefix_match:
+        return []
+    prefix = prefix_match.group(1)
+    controller = re.sub(r"Controller$", "", Path(rel).stem, flags=re.I).lower()
+    prefix = prefix.replace("[controller]", controller)
+    attr_pattern = re.compile(r"\[Http(?P<method>Get|Post|Put|Patch|Delete)\s*(?:\(\s*[\"'](?P<suffix>[^\"']*)[\"']\s*\))?\s*\]", re.I)
+    signature_pattern = re.compile(r"\b(?:public|private|protected|internal)\s+(?:static\s+)?(?:async\s+)?(?:[\w.<>,?\[\]]+\s+)+(?P<action>[A-Za-z_]\w*)\s*\(")
+    endpoints = []
+    for match in attr_pattern.finditer(text):
+        following = text[match.end():match.end() + 1200]
+        signature = signature_pattern.search(following)
+        if not signature:
+            continue
+        suffix = match.group("suffix") or ""
+        route = "/".join(part.strip("/") for part in (prefix, suffix) if part.strip("/"))
+        endpoints.append({
+            "method": match.group("method").upper(),
+            "path": route,
+            "normalized_path": normalize_api_path(route),
+            "action": signature.group("action"),
+            "line": text.count("\n", 0, match.start()) + 1,
+        })
+    return endpoints
+
+
+def graph_edges(files, symbols, cfg):
+    indexed = {f["path"]: f for f in files}
+    route_index = {}
+    endpoint_index = {}
+    for f in files:
+        for r in f.get('routes', []):
+            key = normalize_api_path(r)
+            if key:
+                route_index.setdefault(key,set()).add(f['path'])
+        for endpoint in f.get("endpoints", []):
+            endpoint_index.setdefault((endpoint["method"], endpoint["normalized_path"]), set()).add((f["path"], endpoint["action"]))
+    ns_map = {}
+    name_map = {}
+    function_map = {}
+    for f in files:
+        if f["namespace"]:
+            ns_map.setdefault(f["namespace"], []).append(f["path"])
+        function_map[f["path"]] = set()
+    for s in symbols:
+        if s["kind"] == "function":
+            function_map.setdefault(s["file"], set()).add(s["name"])
+        if s["kind"] == "type":
+            name_map.setdefault(s["name"], set()).add(s["file"])
+    edges = {}
+    def add(a,b,kind,confidence,evidence,from_symbol=None,to_symbol=None,allow_self=False):
+        if (a == b and not allow_self) or a not in indexed or b not in indexed:
+            return
+        key = (a,b,kind,from_symbol,to_symbol)
+        if key not in edges:
+            item = {"from":a, "to":b, "relation":kind, "confidence":confidence, "evidence":evidence}
+            if from_symbol:
+                item["from_symbol"] = from_symbol
+            if to_symbol:
+                item["to_symbol"] = to_symbol
+            edges[key] = item
+    for f in files:
+        a = f["path"]
+        for imp in f["imports"]:
+            b = resolve_import(a,imp,indexed,cfg)
+            if b:
+                add(a,b,"IMPORTS","verified-static-import",imp)
+        for ns in f["usings"]:
+            for candidate in ns_map.get(ns,[])[:60]:
+                add(a,candidate,"USES_NAMESPACE","inferred-namespace",ns)
+        # Explicit route strings and DbSet declarations provide useful cross-layer clues.
+        for api in f.get('api_calls', []):
+            if api in f.get("routes", []):
+                continue  # Attribute declarations are not client requests.
+            for candidate in sorted(route_index.get(normalize_api_path(api), [])):
+                add(a,candidate,"CALLS_API_ROUTE","inferred-full-route",api)
+        for request in f.get("api_requests", []):
+            for candidate, action in sorted(endpoint_index.get((request["method"], request["normalized_path"]), set())):
+                add(a,candidate,"CALLS_API_ENDPOINT","source-method-and-route-match",
+                    f"{request['method']} {request['normalized_path']} -> {action}",
+                    from_symbol=request["method"],to_symbol=action)
+        for binding in f.get("import_bindings", []):
+            target = resolve_import(a, binding["source"], indexed, cfg)
+            if not target:
+                continue
+            called = {call["name"] for call in f.get("call_sites", [])}
+            for name in binding.get("names", []):
+                if name in called and name in function_map.get(target, set()):
+                    add(a,target,"CALLS_IMPORTED_SYMBOL","source-import-and-call",name,from_symbol=name,to_symbol=name)
+        typed_members = {member["name"]: member["type"] for member in f.get("typed_members", [])}
+        for call in f.get("call_sites", []):
+            receiver = call.get("receiver")
+            member_type = typed_members.get(receiver) if receiver else None
+            if member_type:
+                for candidate in sorted(name_map.get(member_type, set())):
+                    if call["name"] in function_map.get(candidate, set()):
+                        add(a,candidate,"CALLS_TYPED_METHOD","source-call-and-member-type",
+                            f"{receiver}:{member_type}.{call['name']} at line {call['line']}",
+                            from_symbol=call.get("enclosing_symbol"),to_symbol=call["name"])
+            if call["name"] in {"SaveChanges", "SaveChangesAsync"} and call.get("enclosing_symbol"):
+                add(a,a,"PERSISTS_CHANGES","same-method-source-call",
+                    f"{call['enclosing_symbol']} calls {call['name']} at line {call['line']}",
+                    from_symbol=call["enclosing_symbol"],to_symbol=call["name"],allow_self=True)
+        for implementation in f.get("implements", []):
+            for candidate in sorted(name_map.get(implementation["interface"], set())):
+                add(a,candidate,"IMPLEMENTS_INTERFACE","source-class-declaration",
+                        f"{implementation['class']} declares {implementation['interface']}",
+                        from_symbol=implementation["class"],to_symbol=implementation["interface"])
+        for entity in f.get('dbsets', []):
+            for candidate in sorted(name_map.get(entity,()))[:10]:
+                add(a,candidate,"PERSISTS_ENTITY","inferred-dbset-name",entity)
+        # Type name usage can suggest linkage; never claim verified call relation.
+        for term in f["references"]:
+            for candidate in sorted(name_map.get(term,()))[:12]:
+                add(a,candidate,"REFERENCES_TYPE","inferred-token-match",term)
+    return sorted(edges.values(), key=lambda x:(x["from"],x["to"],x["relation"]))
+
+
+def summarize(files, symbols, edges):
+    members = {}
+    for f in files:
+        members.setdefault(f["module"], []).append(f)
+    outgoing = {}
+    incoming = {}
+    lookup = {f["path"]: f["module"] for f in files}
+    for e in edges:
+        a,b = lookup[e["from"]], lookup[e["to"]]
+        if a != b:
+            outgoing.setdefault(a,set()).add(b)
+            incoming.setdefault(b,set()).add(a)
+    return {m:{"name":m,"files":sorted(f["path"] for f in fs),"file_count":len(fs),"tokens":sum(f["tokens"] for f in fs),"depends_on":sorted(outgoing.get(m,[])),"depended_on_by":sorted(incoming.get(m,[])),"kinds":{k:sum(f["kind"]==k for f in fs) for k in sorted({f["kind"] for f in fs})}} for m,fs in sorted(members.items())}
+
+
+def mermaid_safe(s):
+    return re.sub(r"[^a-zA-Z0-9_]", "_", s)[:60]
+
+
+def diagram_system(modules, files, edges):
+    lines = ["flowchart LR", "  %% Automatically generated; relationships may be inferred"]
+    for m in modules:
+        lines.append(f'  {mermaid_safe(m)}["{m} ({modules[m]["file_count"]} files)"]')
+    files_by_path = {f["path"]: f for f in files}
+    related = {(files_by_path[e["from"]]["module"], files_by_path[e["to"]]["module"]) for e in edges if files_by_path[e["from"]]["module"] != files_by_path[e["to"]]["module"]}
+    for a,b in sorted(related):
+        lines.append(f"  {mermaid_safe(a)} --> {mermaid_safe(b)}")
+    return "\n".join(lines)+"\n"
+
+
+def diagram_module(module, files, edges):
+    selected = {f["path"] for f in files if f["module"] == module}
+    # Per-module architecture includes capped file nodes, and external dependencies as module nodes.
+    chosen = sorted(selected)[:60]
+    nodes = {f:p for p,f in enumerate(chosen)}
+    lines = ["flowchart LR", "  %% Module file detail capped at 60 nodes for readability"]
+    for file,i in nodes.items():
+        label = Path(file).name.replace('"', "'")[:40]
+        lines.append(f'  f{i}["{label}"]')
+    module_map = {f["path"]:f["module"] for f in files}
+    external = set()
+    for e in edges:
+        if e["from"] not in nodes:
+            continue
+        if e["to"] in nodes:
+            lines.append(f'  f{nodes[e["from"]]} --> f{nodes[e["to"]]}')
+        elif e["to"] not in selected:
+            external.add((nodes[e["from"]],module_map[e["to"]]))
+    for i,mod in sorted(external):
+        lines.append(f'  f{i} -.-> m_{mermaid_safe(mod)}["{mod} (external)"]')
+    return "\n".join(dict.fromkeys(lines))+"\n"
+
+
+def kb_root(root):
+    return root / "docs" / "architecture"
+
+
+def current_snapshot(root):
+    kb = kb_root(root)
+    cur = read_json(kb / "CURRENT.json")
+    if not cur:
+        return None
+    name = cur.get("snapshot")
+    if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]+",name):
+        raise ValueError("Invalid snapshot pointer")
+    sp = kb / "snapshots" / name
+    if not (sp / "manifest.json").exists():
+        return None
+    return sp
+
+
+def read_snapshot(root, snapshot=None, cfg=None, with_semantic=True):
+    sp = snapshot or current_snapshot(root)
+    if sp is None:
+        return None
+    index_dir = sp / "indexes"
+    # Semantic indexes are large optional data; skip parsing them entirely when
+    # the caller does not need them or config disables semantic analysis.
+    semantic_on = with_semantic and (cfg is None or semantic_settings(cfg).get("enabled", True))
+    return {"path":sp, "manifest": read_json(sp/"manifest.json"), "files":jsonl_read(index_dir/"files.jsonl"), "symbols":jsonl_read(index_dir/"symbols.jsonl"), "edges":jsonl_read(index_dir/"dependencies.jsonl"),
+            # Semantic indexes are optional: snapshots published before semantic
+            # support (or with providers disabled) simply yield empty lists.
+            "semantic_edges":_jsonl_read_limited(index_dir/"semantic_graph.jsonl") if semantic_on else [],
+            "semantic_symbols":_jsonl_read_limited(index_dir/"semantic_symbols.jsonl") if semantic_on else [],
+            "semantic_unresolved":_jsonl_read_limited(index_dir/"semantic_unresolved.jsonl") if semantic_on else []}
+
+
+def publish(root, cfg, files, symbols, edges, stats):
+    kb = kb_root(root)
+    snap_name = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")+"-"+uuid.uuid4().hex[:7]
+    sp = kb / "snapshots" / snap_name
+    sp.mkdir(parents=True, exist_ok=False)
+    files = sorted(files,key=lambda x:x["path"])
+    symbols = sorted(symbols,key=lambda x:(x["file"],x["start_line"],x["name"]))
+    edges = sorted(edges,key=lambda x:(x["from"],x["to"],x["relation"]))
+    mods = summarize(files,symbols,edges)
+    jsonl_write(sp/"indexes"/"files.jsonl",files)
+    jsonl_write(sp/"indexes"/"symbols.jsonl",symbols)
+    jsonl_write(sp/"indexes"/"dependencies.jsonl",edges)
+    jsonl_write(sp/"indexes"/"tokens.jsonl",[{"path":f["path"],"tokens":f["tokens"],"method":f["token_method"],"approximate":f["approximate"]} for f in files])
+    # Optional semantic layer: providers write cache records and unified
+    # semantic_graph/semantic_symbols/semantic_unresolved indexes. Any provider
+    # failure degrades to heuristic-only output; it must never fail publish.
+    semantic_info = {}
+    if _EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled"):
+        try:
+            result = _EXEC_GRAPH.publish_snapshot_indexes(root, sp, files, symbols, edges, cfg)
+            if isinstance(result, dict):
+                semantic_info = dict(result)
+        except Exception as exc:
+            semantic_info = {"error": f"{type(exc).__name__}: {exc}"}
+    if not semantic_info:
+        semantic_info = {"enabled": bool(_EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled")),
+                         "providers_available": []}
+    else:
+        semantic_info.setdefault("enabled", True)
+        semantic_info.setdefault("providers_available", [])
+    for m, data in mods.items():
+        json_write(sp/"modules"/(slug(m)+".json"),data)
+        atomic_write(sp/"diagrams"/"modules"/(slug(m)+".mmd"), diagram_module(m,files,edges))
+    atomic_write(sp/"diagrams"/"system.mmd",diagram_system(mods,files,edges))
+    manifest = {"schema_version": SCHEMA, "engine_version": ENGINE_VERSION, "graph_version": GRAPH_VERSION, "config_sha256": config_hash(cfg), "created_at":stamp(), "git_head":git_head(root), "analyzer":"UPI-v1.2-semantic-heuristic", "snapshot":snap_name,
+                "files":len(files), "symbols":len(symbols), "edges":len(edges), "modules":len(mods),"scan":stats, "semantic":semantic_info,
+                "scope_note":"Index is advisory; current source is authoritative. Call and route edges are source-text evidence with explicit confidence; AST/compiler and runtime resolution are not supported. Where semantic providers are enabled, additional statically-resolved edges and symbol records are published under indexes/semantic_*.jsonl; absent or disabled providers degrade to heuristic-only analysis."}
+    json_write(sp/"manifest.json",manifest)
+    # Validate complete candidate BEFORE switching active snapshot.
+    file_paths = {f["path"] for f in files}
+    if len(files) != len(file_paths) or any(e["from"] not in file_paths or e["to"] not in file_paths for e in edges):
+        raise RuntimeError("Snapshot validation failed; active pointer unchanged")
+    json_write(kb/"CURRENT.json", {"snapshot":snap_name,"schema_version":SCHEMA,"updated_at":stamp()})
+    items = ["# Universal Project Intelligence — Architecture Index", "", f"Generated: {manifest['created_at']}", f"Active snapshot: `snapshots/{snap_name}/`", "", "**Start here after reading applicable AGENTS.md rules.** All architecture links below refer to the active snapshot. The live source code is authoritative.", "", "## Module registry", "", "| Module | Files | Indexed tokens | Dependencies |", "|---|---:|---:|---|"]
+    for m, d in mods.items():
+        items.append(f"| [{m}](snapshots/{snap_name}/modules/{slug(m)}.json) | {d['file_count']} | {d['tokens']:,} | {', '.join(d['depends_on']) or '—'} |")
+    items += ["", "## Maps and lookup", "", f"- [System architecture](snapshots/{snap_name}/diagrams/system.mmd)", f"- [Files index](snapshots/{snap_name}/indexes/files.jsonl)", f"- [Symbols index](snapshots/{snap_name}/indexes/symbols.jsonl)", f"- [Dependency graph](snapshots/{snap_name}/indexes/dependencies.jsonl)", f"- [Token index](snapshots/{snap_name}/indexes/tokens.jsonl)", "", "## Task-first workflow", "", "```powershell", "python tools/upi/upi.py route --root . --task \"describe the task\" --budget 16000", "```", "", "The router checks index freshness and refreshes changed files before planning. Reading other modules requires a documented dependency or task requirement.", "", "## Integrity", "", f"- Indexed files: {len(files)}", f"- Indexed symbols (heuristic): {len(symbols)}", f"- Dependency edges (verified or inferred): {len(edges)}", f"- Semantic analysis: {'providers active' if semantic_info.get('providers_available') else 'heuristic-only'}", f"- Changed files parsed this run: {stats.get('parsed',0)}", "- Token counts marked `estimated:chars/3.5` are approximations if tiktoken is unavailable.", "- Optional watcher: `python tools/upi/upi.py watch --root . --interval 5` (only runs while this command is active).", ""]
+    atomic_write(kb/"INDEX.md","\n".join(items))
+    return manifest
+
+
+def scan(root, cfg, force=False, *, previous=None):
+    old = None if force else previous if previous is not None else read_snapshot(root, cfg=cfg, with_semantic=False)
+    oldfiles = {f["path"]:f for f in old["files"]} if old else {}
+    listed = list_source(root,cfg)
+    changed = {rel for rel, st in listed.items() if rel not in oldfiles or oldfiles[rel]["size_bytes"] != st["size_bytes"] or oldfiles[rel]["mtime_ns"] != st["mtime_ns"]}
+    removed = oldfiles.keys() - listed.keys()
+    graph_changed=bool(old and old["manifest"].get("graph_version") != GRAPH_VERSION)
+    # Semantic providers refresh their cache for changed source files. Provider
+    # errors are recorded in scan stats and never fail the scan.
+    will_publish = not (old and not changed and not removed and not graph_changed)
+    semantic_scan = None
+    if _EXEC_GRAPH is not None and semantic_settings(cfg).get("enabled") and will_publish:
+        semantic_paths = sorted(p for p in changed if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
+        # One-time semantic backfill: snapshots published before semantic
+        # support (or with providers unavailable) have no coverage marker, so
+        # feed every eligible source file once. Provider caches make repeat
+        # passes cheap; coverage is recorded in manifest["semantic"].
+        old_semantic = (old["manifest"].get("semantic") or {}) if old else {}
+        edge_stats = old_semantic.get("edge_stats") or {}
+        eligible = sum(1 for p in listed if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
+        records_loaded = int(edge_stats.get("records_loaded") or 0)
+        # Backfill until providers have covered the large majority of eligible
+        # sources; partial coverage (e.g. only previously-changed files) is not
+        # sufficient for repository-wide semantic routing.
+        covered = eligible > 0 and records_loaded >= max(1, int(eligible * 0.8))
+        if not covered:
+            semantic_paths = sorted(p for p in listed
+                                    if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
+        try:
+            semantic_scan = _EXEC_GRAPH.refresh_semantic(root, cfg, semantic_paths)
+        except Exception as exc:
+            semantic_scan = {"error": f"{type(exc).__name__}: {exc}"}
+    if old and not changed and not removed and not graph_changed:
+        stat={"parsed":0,"unchanged":len(listed),"deleted":0,"new":0,"changed_existing":0,"mode":"refresh"}
+        if semantic_scan is not None:
+            stat["semantic"]=semantic_scan
+        return old["manifest"],stat,False
+    oldsyms = {}
+    if old:
+        for s in old["symbols"]:
+            oldsyms.setdefault(s["file"],[]).append(s)
+    files, symbols, errors = [],[],[]
+    for rel,st in sorted(listed.items()):
+        if rel in changed:
+            try:
+                file, syms = parse_file(root,rel,st,cfg)
+            except (OSError, UnicodeError) as e:
+                errors.append(f"{rel}: {e}")
+                continue
+        else:
+            file,syms = oldfiles[rel],oldsyms.get(rel,[])
+        files.append(file)
+        symbols.extend(syms)
+    if errors:
+        raise RuntimeError("Cannot publish partial index: " + "; ".join(errors[:10]))
+    edges = graph_edges(files,symbols,cfg)
+    mode="init" if force or old is None else "graph-refresh" if graph_changed and not changed and not removed else "refresh"
+    stat = {"parsed":len(changed),"unchanged":len(listed)-len(changed),"deleted":len(removed),"new":len(set(changed)-set(oldfiles)),"changed_existing":len(set(changed)&set(oldfiles)),"mode":mode}
+    if semantic_scan is not None:
+        stat["semantic"]=semantic_scan
+    return publish(root,cfg,files,symbols,edges,stat),stat,True
+
+
+def fresh(root, cfg, *, include_snapshot=False):
+    path = current_snapshot(root)
+    metadata = read_json(path / "manifest.json") if path else {}
+    compatible = (
+        metadata.get("schema_version") == SCHEMA
+        and metadata.get("config_sha256") == config_hash(cfg)
+        and metadata.get("engine_version") == ENGINE_VERSION
+    )
+    previous = read_snapshot(root, path, cfg=cfg) if compatible else None
+    manifest, stats, updated = scan(root, cfg, force=not compatible, previous=previous)
+    if not include_snapshot:
+        return manifest, stats, updated
+    snapshot = read_snapshot(root, kb_root(root) / "snapshots" / manifest["snapshot"], cfg=cfg) if updated else previous
+    return snapshot, stats, updated
+
+
+def route_terms(value):
+    # Split case and identifier boundaries before matching. Singularize regular
+    # plurals so a collection name still matches its entity in a task.
+    return tuple(
+        term[:-3] + "y" if term.endswith("ies") and len(term) > 4
+        else term[:-2] if term.endswith(("sses", "ches", "shes", "xes"))
+        else term[:-1] if len(term) > 3 and term.endswith("s") and not term.endswith(("ss", "us", "is"))
+        else term
+        for term in words(re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", value.replace("_", " ")))
+    )
+
+
+def explicit_symbol_mentions(value):
+    """Return normalized, explicit Pascal/camel-case identifiers in a task.
+
+    This is intentionally narrower than route_terms(): a single token such as
+    ``header`` should not seed every symbol that happens to contain it, while
+    exact names like ``ProjectHeader`` and ``ChangePhaseSettings`` are strong
+    user-provided routing anchors.
+    """
+    mentions = set()
+    for token in re.findall(r"(?<![\w$])[A-Za-z_$][A-Za-z0-9_$]*", value or ""):
+        normalized = normalize(token)
+        if len(normalized) >= 8 and any(char.isupper() for char in token[1:]):
+            mentions.add(normalized)
+    return mentions
+
+
+def task_matches(text, phrase):
+    query = route_terms(text)
+    target = route_terms(phrase)
+    return bool(target) and any(
+        query[i:i + len(target)] == target for i in range(len(query) - len(target) + 1)
+    )
+
+
+def determine_module(task, files, cfg):
+    _, _, module, reason = rank_route_files(task, files, {}, cfg)
+    return module, reason
+
+
+def rank_route_files(task, files, symbols, cfg):
+    task_terms = route_terms(task)
+    query = set(task_terms) - STOP
+    action_groups = (
+        {"create", "creation"}, {"update", "updating", "change", "changing"},
+        {"restore", "restoring", "restoration"}, {"approve", "approving", "approval"},
+    )
+    action_terms = set().union(*(group for group in action_groups if set(task_terms) & group))
+    # Qualifiers can name a dependent feature. The leading action subject
+    # helps distinguish its entry point from a well-named supporting module.
+    subject_terms = set(task_terms[:next(
+        (index for index, term in enumerate(task_terms) if term in {"with", "using", "through", "after", "within"}),
+        len(task_terms),
+    )]) - (STOP - {"project"}) - action_terms
+    migration_task = bool(query & {"migration", "schema", "backfill", "snapshot"})
+    document_frequency = {}
+    index = {}
+    for file in files:
+        path = file["path"]
+        stem = set(route_terms(Path(path).stem))
+        names = [(symbol, set(route_terms(symbol["name"]))) for symbol in symbols.get(path, [])]
+        available_terms = stem.union(*(terms for _, terms in names))
+        for term in available_terms & query:
+            document_frequency[term] = document_frequency.get(term, 0) + 1
+        index[path] = stem, names
+    weights = {
+        term: 1 + math.log((1 + len(files)) / (1 + count))
+        for term, count in document_frequency.items()
+    }
+    eligible_modules = {f["module"] for f in files}
+    aliases = {
+        module: max((len(route_terms(alias)) * 8 + len(alias) / 5
+                     for alias in cfg["module_aliases"].get(module, []) + [module]
+                     if task_matches(task, alias)), default=0)
+        for module in eligible_modules - {"unclassified", "shared", "tests"}
+    }
+    ranked = []
+    anchors = {}
+    for file in files:
+        path = file["path"]
+        stem, names = index[path]
+        filename_terms = stem & query
+        action_weight = 4 if aliases.get(file["module"]) or filename_terms else 0
+        symbol_scores = sorted(
+            ((sum(weights[term] for term in query & terms) + action_weight * bool(action_terms & terms), symbol)
+             for symbol, terms in names),
+            key=lambda pair: (-pair[0], pair[1]["kind"] != "function", pair[1]["start_line"]),
+        )
+        matched = [symbol for score, symbol in symbol_scores[:5] if score]
+        score = sum(weights[term] * 3 for term in filename_terms)
+        if symbol_scores:
+            score += symbol_scores[0][0] * 2
+        if subject_terms and subject_terms <= stem and (action_terms & stem or any(
+            action_terms & terms for _, terms in names
+        )):
+            score += 28
+        if not score:
+            if not (stem & action_terms and aliases.get(file["module"])):
+                continue
+        reasons = [f"filename-match:{term}" for term in sorted(filename_terms)]
+        reasons += [f"symbol-match:{symbol['name']}" for symbol in matched[:2]]
+        if stem & action_terms:
+            score += 10
+            reasons.append(f"filename-action:{sorted(stem & action_terms)[0]}")
+        if aliases.get(file["module"]):
+            score += min(12, aliases[file["module"]] / 2)
+            reasons.append("module-phrase-match")
+        if file["kind"] == "migration" and not migration_task:
+            score *= .5
+        if file["kind"] == "test":
+            score *= .66
+        ranked.append((round(score, 2), file, reasons))
+        anchors[path] = matched
+    ranked.sort(key=lambda item: (-item[0], item[1]["path"]))
+    by_module = {}
+    for score, file, _ in ranked:
+        if file["kind"] != "test":
+            by_module.setdefault(file["module"], []).append(score)
+    modules = sorted(eligible_modules, key=lambda module: (
+        -(sum(by_module.get(module, [])[:2]) + aliases.get(module, 0)), module
+    ))
+    module = modules[0] if modules and (ranked or any(aliases.values())) else "unclassified"
+    reason = "indexed-identifier-and-module-evidence" if ranked else "module-phrase-only"
+    return ranked, anchors, module, reason
+
+
+ROUTE_RELATION_WEIGHT = {
+    "RENDERS_COMPONENT": 14,
+    "CALLS_API_ENDPOINT": 13,
+    "CALLS_IMPORTED_SYMBOL": 12,
+    "CALLS_TYPED_METHOD": 12,
+    "IMPLEMENTS_INTERFACE": 10,
+    "PERSISTS_ENTITY": 6,
+}
+
+
+def expand_route_paths(task, ranked, anchors, edges, lookup, maximum, weights=None):
+    if not ranked:
+        return [], {}, []
+    relation_weights = weights or ROUTE_RELATION_WEIGHT
+    ranks = {item[1]["path"]: item for item in ranked}
+    query = set(route_terms(task)) - STOP
+    neighbors = {}
+    for edge in edges:
+        relation = edge["relation"]
+        if relation not in relation_weights:
+            continue
+        left, right = edge["from"], edge["to"]
+        neighbors.setdefault(left, []).append((right, edge, False))
+        if relation != "CALLS_TYPED_METHOD":
+            neighbors.setdefault(right, []).append((left, edge, True))
+    leaders = [item for item in ranked if item[1]["kind"] != "test"]
+    if not leaders:
+        leaders = ranked
+    strongest = leaders[0][0]
+    seeds = [item for item in leaders[:8] if item[0] >= strongest * .48]
+    selected = {item[1]["path"]: item for item in seeds}
+    dependency_symbols = {}
+    frontier = [item[1]["path"] for item in seeds]
+    for depth in range(4):
+        following = []
+        for path in frontier:
+            hits = []
+            selected_names = {symbol["name"] for symbol in anchors.get(path, [])}
+            selected_names.update(dependency_symbols.get(path, ()))
+            for other, edge, reverse in neighbors.get(path, []):
+                # Verification files are ranked and reported separately; they
+                # are never executable dependencies of a production seed.
+                if lookup[other].get("kind") == "test":
+                    continue
+                relation = edge["relation"]
+                source_symbol = edge.get("to_symbol" if reverse else "from_symbol")
+                target_symbol = edge.get("from_symbol" if reverse else "to_symbol")
+                field_terms = set(route_terms(edge["evidence"])) & query
+                direct_rank = ranks.get(other, (0, None, []))[0]
+                if source_symbol not in selected_names and not field_terms and direct_rank < strongest * .45:
+                    continue
+                relation_weight = relation_weights[relation]
+                if reverse and relation == "RENDERS_COMPONENT":
+                    relation_weight = max(1, relation_weight - 2)
+                score = selected[path][0] * .53 + relation_weight + direct_rank * .4 - depth * 3
+                if score < strongest * .43:
+                    continue
+                hits.append((round(score, 2), other, edge, target_symbol))
+            for score, other, edge, target_symbol in sorted(hits, key=lambda hit: (-hit[0], hit[1], hit[2]["evidence"]))[:4]:
+                if target_symbol and edge["relation"] != "RENDERS_COMPONENT":
+                    dependency_symbols.setdefault(other, set()).add(target_symbol)
+                existing = selected.get(other)
+                if existing and existing[0] >= score:
+                    continue
+                file = lookup[other]
+                why = ranks.get(other, (0, None, []))[2]
+                selected[other] = (score, file, why + [f"dependency:{edge['relation']} via {path} ({edge['evidence']})"])
+                following.append(other)
+        frontier = list(dict.fromkeys(following))
+    tests = [item for item in ranked if item[1]["kind"] == "test" and item[0] >= strongest * .46][:3]
+    for item in tests:
+        selected.setdefault(item[1]["path"], item)
+    ordered = sorted(selected.values(), key=lambda item: (-item[0], item[1]["path"]))
+    return ordered[:maximum], dependency_symbols, [item[1]["path"] for item in tests]
+
+
+def classify_critical_flow(task, cfg):
+    query = normalize(task)
+    actions = {normalize(item) for item in words(task)}
+    flows = sorted(cfg.get("critical_flows", {}).items(), key=lambda item: (-item[1].get("priority", 0), item[0]))
+    for flow_id, flow in flows:
+        includes = any(normalize(alias) in query for alias in flow.get("match_any", []))
+        excludes = any(normalize(alias) in query for alias in flow.get("exclude_any", []))
+        action_match = any(normalize(action) in actions or normalize(action) in query for action in flow.get("action_any", []))
+        if includes and not excludes and action_match:
+            return flow_id, flow
+    return None, None
+
+
+def _normalized_set(values):
+    return {normalize(item) for item in values}
+
+
+def critical_step_matches(file, symbols, step):
+    missing = []
+    calls = file.get("call_sites", [])
+    call_names = {call["name"] for call in calls}
+    identifiers = set(file.get("identifiers", []))
+    symbol_names = {symbol["name"] for symbol in symbols}
+    for required in step.get("required_calls", []):
+        if required not in call_names:
+            missing.append("call:" + required)
+    for required in step.get("required_identifiers", []):
+        if required not in identifiers:
+            missing.append("identifier:" + required)
+    for required in step.get("required_symbols", []):
+        if required not in symbol_names:
+            missing.append("symbol:" + required)
+    for request in step.get("required_api_requests", []):
+        path = normalize_api_path(request["path"])
+        if not any(item["method"] == request["method"].upper() and item["normalized_path"] == path for item in file.get("api_requests", [])):
+            missing.append("api-request:" + request["method"].upper() + " " + path)
+    for endpoint in step.get("required_endpoints", []):
+        path = normalize_api_path(endpoint["path"])
+        if not any(item["method"] == endpoint["method"].upper() and item["normalized_path"] == path and item["action"] == endpoint["action"] for item in file.get("endpoints", [])):
+            missing.append("endpoint:" + endpoint["method"].upper() + " " + path + " " + endpoint["action"])
+    for required in step.get("required_interfaces", []):
+        if not any(item["interface"] == required for item in file.get("implements", [])):
+            missing.append("implements:" + required)
+    for required in step.get("required_method_calls", []):
+        if not any(call.get("enclosing_symbol") == required["enclosing"] and call["name"] == required["method"] for call in calls):
+            missing.append("method-call:" + required["enclosing"] + "->" + required["method"])
+    for required in step.get("required_member_calls", []):
+        has_member = any(item["name"] == required["receiver"] and item["type"] == required["type"] for item in file.get("typed_members", []))
+        has_call = any(call.get("receiver") == required["receiver"] and call["name"] == required["method"] for call in calls)
+        if not (has_member and has_call):
+            missing.append("member-call:" + required["receiver"] + ":" + required["type"] + "." + required["method"])
+    return not missing, missing
+
+
+def evaluate_critical_flow(flow_id, flow, files, symbols_by_path, edges):
+    lookup = {item["path"]: item for item in files}
+    steps = []
+    candidates_by_step = {}
+    for step in flow.get("steps", []):
+        flow_module = flow.get("module")
+        candidates = [
+            file for file in files
+            if (flow_module is None or file["module"] == flow_module)
+            and any(fnmatch.fnmatch(file["path"], pattern) for pattern in step.get("paths", []))
+        ]
+        matches = []
+        failures = []
+        for file in candidates:
+            ok, missing = critical_step_matches(file, symbols_by_path.get(file["path"], []), step)
+            if ok:
+                matches.append(file)
+            else:
+                failures.extend(missing)
+        chosen = matches or candidates
+        candidates_by_step[step["id"]] = [file["path"] for file in chosen]
+        steps.append({
+            "id": step["id"],
+            "required": True,
+            "status": "covered" if matches else "missing",
+            "matched_files": [file["path"] for file in matches],
+            "candidate_files": [file["path"] for file in candidates],
+            "missing_evidence": sorted(set(failures)) if not matches else [],
+        })
+    by_step = {item["id"]: item for item in steps}
+    relationships = []
+    for rule in flow.get("relations", []):
+        from_files = candidates_by_step.get(rule["from"], [])
+        to_files = candidates_by_step.get(rule["to"], [])
+        found = [
+            edge for edge in edges
+            if edge["relation"] == rule["relation"]
+            and edge["from"] in from_files
+            and edge["to"] in to_files
+            and (not rule.get("match_evidence") or rule["match_evidence"] in edge["evidence"])
+            and (not rule.get("from_symbol") or rule["from_symbol"] == edge.get("from_symbol"))
+            and (not rule.get("to_symbol") or rule["to_symbol"] == edge.get("to_symbol"))
+        ]
+        fallback_uncertainty = None
+        if not found and rule["relation"] == "CALLS_IMPORTED_SYMBOL" and rule.get("match_evidence"):
+            expected_call = rule["match_evidence"]
+            for source_path in from_files:
+                for target_path in to_files:
+                    has_import = any(edge["relation"] == "IMPORTS" and edge["from"] == source_path and edge["to"] == target_path for edge in edges)
+                    has_call = any(call["name"] == expected_call for call in lookup[source_path].get("call_sites", []))
+                    exports_symbol = any(symbol["name"] == expected_call and symbol["kind"] == "function" for symbol in symbols_by_path.get(target_path, []))
+                    if has_import and has_call and exports_symbol:
+                        found.append({
+                            "from": source_path,
+                            "to": target_path,
+                            "relation": rule["relation"],
+                            "confidence": "inferred-import-call-symbol-match",
+                            "evidence": f"Resolved import plus {expected_call} call and matching target function symbol",
+                        })
+                        fallback_uncertainty = "The import path, call name, and target function align, but the imported binding name was not indexed from this source file."
+                        break
+                if found:
+                    break
+        confidence = sorted({edge["confidence"] for edge in found})
+        uncertainty = rule.get("uncertain_note") or fallback_uncertainty
+        if not uncertainty and any(value.startswith("inferred") for value in confidence):
+            uncertainty = "This relationship is inferred from indexed source text and was not compiler-resolved."
+        relationships.append({
+            "id": rule["id"],
+            "from_step": rule["from"],
+            "to_step": rule["to"],
+            "relation": rule["relation"],
+            "required": bool(rule.get("required", True)),
+            "status": "covered" if found else "missing",
+            "evidence": [edge["evidence"] for edge in found[:5]],
+            "confidence": confidence,
+            "uncertain": bool(found and uncertainty),
+            "uncertainty": uncertainty if found else None,
+        })
+    covered_steps = sum(item["status"] == "covered" for item in steps)
+    required_steps = sum(item.get("required", True) for item in steps)
+    missing_relationships = [item["id"] for item in relationships if item["required"] and item["status"] != "covered"]
+    missing_steps = [item["id"] for item in steps if item["required"] and item["status"] != "covered"]
+    unconfirmed = [item["id"] for item in relationships if item["uncertain"]]
+    complete = not missing_steps and not missing_relationships
+    return {
+        "active": True,
+        "flow_id": flow_id,
+        "title": flow.get("title", flow_id),
+        "module": flow.get("module"),
+        "complete": complete,
+        "coverage_percent": round(covered_steps * 100 / required_steps) if required_steps else 100,
+        "covered_steps": covered_steps,
+        "required_steps": required_steps,
+        "steps": steps,
+        "relationships": relationships,
+        "unconfirmed_relationships": unconfirmed,
+        "missing_steps": missing_steps,
+        "missing_relationships": missing_relationships,
+        "gate": {
+            "passed": complete,
+            "blocks_completion": not complete,
+            "reason": "All critical steps and required source relationships are indexed." if complete else "Critical path evidence is missing; scope must not be declared complete.",
+        },
+        "_candidate_paths_by_step": candidates_by_step,
+    }
+
+
+def critical_ranges_for_file(root, file, flow, symbols_by_path):
+    path = file["path"]
+    ranges = []
+    reasons = []
+    for step in flow.get("steps", []):
+        if not any(fnmatch.fnmatch(path, pattern) for pattern in step.get("paths", [])):
+            continue
+        syms = symbols_by_path.get(path, [])
+        wanted = set(step.get("read_symbols", []))
+        for symbol in syms:
+            if symbol["name"] in wanted:
+                ranges.append([symbol["start_line"], symbol["end_line"]])
+        wanted_calls = set(step.get("read_calls", []))
+        if wanted_calls:
+            try:
+                lines = (root / path).read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                lines = []
+            context = int(step.get("context_lines", 8))
+            anchor_names = set(step.get("read_anchor_calls", []))
+            anchors = [call["line"] for call in file.get("call_sites", []) if call["name"] in anchor_names]
+            anchor_distance = int(step.get("read_anchor_distance", 200))
+            for call in file.get("call_sites", []):
+                expected_enclosing = step.get("read_call_enclosing")
+                if call["name"] in wanted_calls and (not expected_enclosing or call.get("enclosing_symbol") == expected_enclosing):
+                    if anchors and min(abs(call["line"] - anchor) for anchor in anchors) > anchor_distance:
+                        continue
+                    ranges.append([max(1, call["line"] - context), min(len(lines) or file["lines"], call["line"] + context)])
+        if wanted or wanted_calls:
+            reasons.append("critical-path-step:" + step["id"])
+    if not ranges:
+        return [[1, file["lines"]]], reasons
+    ranges.sort()
+    merged = []
+    for start, end in ranges:
+        if merged and start <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged, reasons
+
+
+def token_cost_for_ranges(root, file, ranges, cfg):
+    if ranges == [[1, file["lines"]]]:
+        return file["tokens"], file["token_method"], file["approximate"]
+    try:
+        lines = (root / file["path"]).read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+    except OSError:
+        return file["tokens"], file["token_method"], file["approximate"]
+    chunks = ["".join(lines[max(0, start - 1):min(len(lines), end)]) for start, end in ranges]
+    return count_tokens("\n".join(chunks), cfg)
+
+
+HANDOFF_ASSIGNMENTS = ("coordinator", "frontend", "backend", "persistence", "verification")
+# Extension-based role conventions only; no product, framework vendor or repository layout.
+HANDOFF_UI_SUFFIXES = {".tsx", ".jsx", ".vue", ".razor"}
+HANDOFF_STACK_LABELS = {
+    ".cs": "C#/.NET", ".ts": "TypeScript", ".tsx": "TypeScript UI",
+    ".js": "JavaScript", ".jsx": "JavaScript UI", ".vue": "Vue", ".razor": "Razor",
+    ".py": "Python", ".sql": "SQL", ".json": "configuration",
+}
+# Task vocabulary that implies a persistence impact review, independent of stack.
+HANDOFF_DATABASE_TERMS = {
+    "migration", "migrations", "schema", "database", "databases",
+    "persistence", "sql", "orm", "db",
+}
+HANDOFF_EDGE_TYPES = {
+    "CALLS_API_ENDPOINT", "CALLS_TYPED_METHOD", "CALLS_IMPORTED_SYMBOL",
+    "IMPLEMENTS_INTERFACE", "PERSISTS_CHANGES", "RENDERS_COMPONENT",
+}
+
+
+def execution_completeness(task, selected, awareness, dependencies, coverage, execution_flow=None):
+    """Describe generic execution layers supported by selected source evidence."""
+    terms = set(route_terms(task))
+    write_intent = bool(terms & {
+        "create", "update", "save", "submit", "delete", "remove", "persist",
+        "change", "assign", "approve", "cancel",
+    })
+    paths = [item["path"].lower() for item in selected]
+    paths.extend(item["path"].lower() for item in awareness)
+    discoveries = execution_flow or []
+    paths.extend(item["path"].lower() for item in discoveries)
+    relations = {item["relation"] for item in dependencies}
+    layers = {
+        "frontend_entry": any("/features/" in path and path.endswith((".tsx", ".jsx")) for path in paths),
+        "api_client": any("/api/" in path and path.endswith((".ts", ".tsx", ".js")) for path in paths),
+        "http_endpoint": any("controller" in path for path in paths) or "CALLS_API_ENDPOINT" in relations,
+        "service_operation": any("service" in path or "workflow" in path for path in paths),
+        "persistence": any("/persistence/" in path or "/migrations/" in path for path in paths)
+            or bool(relations & {"PERSISTS_CHANGES", "PERSISTS_ENTITY"}),
+    }
+    expected = ["http_endpoint", "service_operation", "persistence"] if write_intent else []
+    if write_intent and layers["frontend_entry"]:
+        expected.insert(0, "api_client")
+    missing = [layer for layer in expected if not layers[layer]]
+    configured_gate_passed = coverage is not None and coverage["gate"]["passed"]
+    if missing or (coverage is not None and not configured_gate_passed):
+        state = "provisional"
+    elif coverage is not None:
+        state = "verified-static-flow"
+    elif expected:
+        state = "provisional"
+    else:
+        state = "unassessed"
+    return {
+        "status": state,
+        "write_intent_detected": write_intent,
+        "required_layers": expected,
+        "observed_layers": [name for name, found in layers.items() if found],
+        "missing_layers": missing,
+        "selected_file_count": len(selected),
+        "discovery_expansion_count": len(discoveries),
+        "confirmed_dependency_count": len(dependencies),
+        "evidence_scope": "selected and dependency-awareness paths",
+        "limitation": "Layer presence is a heuristic and does not prove method-level execution or runtime dependency injection.",
+        "implementation_ready": state == "verified-static-flow",
+    }
+
+
+def configured_module_owner(rel, cfg):
+    """Owning module for a path: configured module_path_rules, else its top-level directory.
+
+    Returns (module, basis); module is None when the file sits at the repository root
+    and no configured rule matches.
+    """
+    lower = rel.lower()
+    best = None
+    for module, patterns in (cfg.get("module_path_rules") or {}).items():
+        for pattern in patterns or []:
+            pattern = str(pattern).lower()
+            if not pattern or not fnmatch.fnmatch(lower, pattern):
+                continue
+            # Prefer the most specific matching pattern when rules overlap.
+            specificity = (len(pattern.replace("*", "").replace("?", "")), -len(pattern))
+            if best is None or specificity > best[0]:
+                best = (specificity, module)
+    if best is not None:
+        return best[1], "configured-path-rule"
+    parts = Path(rel).parts
+    if len(parts) > 1:
+        return parts[0], "top-level-directory"
+    return None, "repository-root"
+
+
+def handoff_stack_labels(selected, limit=4):
+    """Ordered stack labels derived from selected file extensions."""
+    labels = []
+    for file in selected:
+        label = HANDOFF_STACK_LABELS.get(Path(file["path"]).suffix.lower())
+        if label and label not in labels:
+            labels.append(label)
+    return labels[:limit]
+
+
+def handoff_file_owner(file, cfg=None):
+    path = file["path"]
+    if file["role"] == "verification":
+        return "verification"
+    if file["kind"] in {"migration", "persistence"}:
+        return "persistence"
+    if Path(path).suffix.lower() in HANDOFF_UI_SUFFIXES:
+        return "frontend"
+    if file["kind"] == "api":
+        return "backend"
+    module, _basis = configured_module_owner(path, cfg or {})
+    if module:
+        return "module-" + slug(module)
+    return "coordinator"
+
+
+def build_handoff(task, selected, symbols_by_path, edges, awareness, tests, coverage, execution_flow=None, cfg=None):
+    assignments = {}
+
+    def assignment_for(name):
+        return assignments.setdefault(
+            name, {"agent": name, "owned_files": [], "read_only_files": []}
+        )
+
+    for name in HANDOFF_ASSIGNMENTS:
+        assignment_for(name)
+    owners = {}
+    selected_by_path = {file["path"]: file for file in selected}
+    steps = coverage["steps"] if coverage else []
+    matched_critical_paths = {path for step in steps for path in step["matched_files"]}
+    task_terms = set(words(task)) - STOP
+    evidence_terms = set()
+    corroborating_files = 0
+    for item in selected:
+        path = item["path"]
+        critical = any(reason.startswith("critical-path-step:") for reason in item["reasons"])
+        direct = [reason for reason in item["reasons"] if reason.startswith(("filename-match:", "symbol-match:", "exact-"))]
+        dependency = any(reason.startswith(("dependency:", "dependency-")) for reason in item["reasons"])
+        if item["kind"] == "test":
+            item["role"] = "verification"
+        elif (critical or any(reason.startswith(("explicit-symbol-match:", "explicit-symbol-seed:"))
+                              for reason in item["reasons"])
+              or (direct and not dependency)):
+            item["role"] = "primary"
+        else:
+            item["role"] = "supporting"
+        item["confidence"] = "source-evidence" if path in matched_critical_paths or dependency else "lexical" if direct else "low"
+        ranges = item["line_ranges"]
+        overlapping = [
+            symbol for symbol in symbols_by_path.get(path, [])
+            if any(start <= symbol["start_line"] <= end for start, end in ranges)
+        ]
+        overlapping.sort(key=lambda symbol: (-len(set(words(symbol["name"])) & task_terms), symbol["start_line"], symbol["name"]))
+        item["symbols"] = [
+            {"name": symbol["name"], "line": symbol["start_line"]}
+            for symbol in overlapping[:6]
+        ]
+        item["owner"] = handoff_file_owner(item, cfg)
+        bucket = "read_only_files" if item["role"] in {"verification", "supporting"} else "owned_files"
+        assignment_for(item["owner"])[bucket].append(path)
+        owners[path] = item["owner"]
+        if not direct:
+            continue
+        file_terms = set(words(Path(path).stem)) & task_terms
+        for symbol in item["symbols"]:
+            file_terms.update(set(words(symbol["name"])) & task_terms)
+        if file_terms and "module-phrase-match" in item["reasons"]:
+            corroborating_files += 1
+        evidence_terms.update(file_terms)
+
+    dependencies = []
+    seen = set()
+    for edge in edges:
+        source, target = edge["from"], edge["to"]
+        key = (source, target, edge["relation"])
+        if (edge["relation"] not in HANDOFF_EDGE_TYPES or key in seen or
+                source not in owners or target not in owners or source == target):
+            continue
+        evidence_line = re.search(r" at line (\d+)\b", edge["evidence"])
+        if evidence_line and not any(start <= int(evidence_line[1]) <= end
+                                     for start, end in selected_by_path[source]["line_ranges"]):
+            continue
+        seen.add(key)
+        dependencies.append({"from": source, "to": target, "relation": edge["relation"],
+                             "evidence": edge["evidence"], "confidence": edge["confidence"]})
+        if owners[source] != owners[target] and target not in assignment_for(owners[source])["read_only_files"]:
+            assignment_for(owners[source])["read_only_files"].append(target)
+        if len(dependencies) == 20:
+            break
+
+    incomplete = coverage is not None and not coverage["gate"]["passed"]
+    uncertain = coverage is not None and bool(coverage["unconfirmed_relationships"])
+    has_primary = any(item["role"] == "primary" for item in selected)
+    if incomplete:
+        confidence = {"level": "low", "basis": ["Required execution-path evidence is missing."]}
+    elif coverage:
+        confidence = {"level": "medium" if uncertain else "high",
+                      "basis": ["Configured steps and required relationships passed static checks."]}
+        if uncertain:
+            confidence["basis"].append("Some relationships require source or runtime confirmation.")
+    elif has_primary and (len(evidence_terms) >= 2 or corroborating_files >= 2 or dependencies):
+        confidence = {"level": "medium", "basis": ["Selected files have operation-specific terms or source relationships."]}
+    else:
+        confidence = {"level": "low", "basis": ["The route lacks enough evidence to establish the implementation path."]}
+
+    requires_discovery = confidence["level"] == "low"
+    candidates = []
+    security_paths = [
+        file["path"] for file in selected
+        if file["kind"] == "permission" or set(words(Path(file["path"]).stem)) & {"authorization", "permission", "permissions", "policy", "policies"}
+    ]
+    database_paths = [
+        file["path"] for file in selected
+        if file["owner"] == "persistence" or "critical-path-step:persistence" in file["reasons"]
+    ]
+    selected_tests = [file["path"] for file in selected if file["role"] == "verification"]
+    candidate_tests = selected_tests if coverage and selected_tests else list(dict.fromkeys(selected_tests + tests))[:5]
+    discovery_action = (
+        "Verify the missing step or trace the exact call, symbol or HTTP method and route from the selected ranges. Confirm the target in current source."
+        if selected else
+        "Use the architecture index to find one exact entry-point symbol, API operation or source path. Reroute using that anchor and verify the result in current source."
+    )
+    completeness = execution_completeness(task, selected, awareness, dependencies, coverage, execution_flow)
+    requires_discovery = requires_discovery or completeness["status"] == "provisional"
+    if requires_discovery:
+        missing_path_candidates = [path for step in steps if step["status"] == "missing" for path in step["candidate_files"]]
+        linked_candidates = [item["path"] for item in awareness if item["relation"] in HANDOFF_EDGE_TYPES]
+        candidates = list(dict.fromkeys(missing_path_candidates + linked_candidates))[:8]
+    stacks = handoff_stack_labels(selected)
+    return confidence, {
+        "objective": task,
+        "applicable_rules": [
+            "Carry forward the active request restrictions and applicable AGENTS.md instructions.",
+            "Confirm feature rules in selected source and applicable architecture decisions before editing.",
+            "Verify " + (", ".join(stacks) + " " if stacks else "selected ")
+            + "behavior against its authoritative source, contract or configuration in the repository.",
+        ],
+        "security": {
+            "evidence_paths": security_paths,
+            "checks": ["For features and user actions, verify canonical permissions and matching backend and frontend checks.",
+                       "Verify effective resource scope and access boundaries against the authorization source the repository applies."],
+        },
+        "database": {
+            "impact": "review-required" if database_paths or task_terms & HANDOFF_DATABASE_TERMS else "undetermined",
+            "evidence_paths": database_paths,
+            "checks": ["For persistence changes, follow the repository's database and migration guidance: identify the data context or schema owner, the migration location, the runtime configuration and the target database.",
+                       "Follow repository and active request requirements for any database operation."],
+        },
+        "assignments": [
+            assignments[name] for name in
+            list(HANDOFF_ASSIGNMENTS) + sorted(name for name in assignments if name not in HANDOFF_ASSIGNMENTS)
+            if name in assignments and (assignments[name]["owned_files"] or assignments[name]["read_only_files"])
+        ],
+        "integration_dependencies": dependencies,
+        "execution_completeness": completeness,
+        "execution_order": [
+            "Coordinator confirms applicable rules, verifies route evidence and grants exclusive write ownership.",
+            "Agents trace assigned ranges in parallel and agree on shared contract changes before dependent edits.",
+            "Owners implement contract changes before integrating consumers. Coordinator reconciles the edits.",
+            "Run the authorized focused verification against the integrated change.",
+        ],
+        "targeted_discovery": {
+            "required": requires_discovery,
+            "missing_steps": coverage["missing_steps"] if incomplete else [],
+            "missing_relationships": coverage["missing_relationships"] if incomplete else [],
+            "candidate_paths": candidates,
+            "action": discovery_action,
+        },
+        "scope_expansion": {
+            "record": ["source path and symbol", "missing relationship or requirement", "candidate target and evidence", "proposed owner"],
+            "action": "Reroute using the verified identifier or HTTP method and route, then have the coordinator add its justified ranges to the assignment and revise ownership.",
+            "discovered_candidates": [
+                {
+                    "path": item["path"],
+                    "layer": item.get("layer", "unknown"),
+                    "symbols": item.get("symbols", []),
+                    "provenance": item.get("provenance"),
+                }
+                for item in (execution_flow or [])
+            ],
+        },
+        "verification": {
+            "selected_files": selected_tests,
+            "candidate_files": candidate_tests,
+            "acceptance_criteria": [
+                "Trace the task's execution path through the relevant consumers, contracts and implementations.",
+                "Confirm the outcome requested by the task with focused checks allowed by the active request.",
+                "Report unverified requirements, evidence for any scope expansion and focused check results.",
+            ],
+        },
+    }
+
+
+def handoff_markdown(handoff):
+    discovery = handoff["targeted_discovery"]
+    lines = ["", "## Agent handoff", "", *("- " + rule for rule in handoff["applicable_rules"])]
+    for title in ("security", "database"):
+        section = handoff[title]
+        lines += ["", "### " + title.capitalize(), "", *("- " + rule for rule in section["checks"])]
+        if section["evidence_paths"]:
+            lines.append("- Indexed evidence in " + ", ".join(f"`{path}`" for path in section["evidence_paths"]))
+    lines += ["", "### Exclusive ownership and integration", ""]
+    for assignment in handoff["assignments"]:
+        owned = ", ".join(f"`{path}`" for path in assignment["owned_files"]) or "none"
+        shared = ", ".join(f"`{path}`" for path in assignment["read_only_files"]) or "none"
+        lines.append(f"- **{assignment['agent']}** owns {owned}. Read-only handoff includes {shared}.")
+    lines.append("")
+    lines.extend(f"{i}. {step}" for i, step in enumerate(handoff["execution_order"], 1))
+    lines.append("")
+    for dependency in handoff["integration_dependencies"]:
+        lines.append(f"- `{dependency['from']}` → `{dependency['to']}` via {dependency['relation']}")
+    lines += ["", "### Targeted discovery and scope expansion", "",
+              f"Discovery is **{'required before implementation' if discovery['required'] else 'optional'}**. {discovery['action']}"]
+    if discovery["missing_steps"]:
+        lines += ["", "Missing evidence for " + ", ".join(f"`{step}`" for step in discovery["missing_steps"]) + "."]
+    if discovery["missing_relationships"]:
+        lines += ["", "Unresolved relationships include " + ", ".join(f"`{edge}`" for edge in discovery["missing_relationships"]) + "."]
+    if discovery["candidate_paths"]:
+        lines += ["", "Inspect specific relationships in " + ", ".join(f"`{path}`" for path in discovery["candidate_paths"]) + "."]
+    expansion = handoff["scope_expansion"]
+    lines += ["", expansion["action"], "", "Record the " + ", ".join(expansion["record"]) + ".", "",
+              "### Verification and acceptance", "", *("- " + criterion for criterion in handoff["verification"]["acceptance_criteria"])]
+    lines.extend(f"- Focused verification candidate `{path}`" for path in handoff["verification"]["candidate_files"])
+    return lines
+
+
+def fit_ranges_to_budget(root, file, ranges, budget_tokens, cfg):
+    """Shrink line ranges so estimated reading cost fits budget_tokens.
+
+    Returns (ranges, cost, token_method, approximate, truncated) or None when even
+    a minimal prefix cannot fit. Token counts are re-measured on the clipped text,
+    so the estimate loop converges on the real counter rather than per-line math.
+    """
+    if budget_tokens <= 0:
+        return None
+    cost, token_method, approximate = token_cost_for_ranges(root, file, ranges, cfg)
+    if cost <= budget_tokens:
+        return ranges, cost, token_method, approximate, False
+    total_lines = sum(max(0, end - start + 1) for start, end in ranges)
+    if total_lines <= 0:
+        return None
+    allowed = max(1, int(total_lines * budget_tokens / max(1, cost)))
+    for _ in range(10):
+        clipped = []
+        remaining = allowed
+        for start, end in ranges:
+            if remaining <= 0:
+                break
+            span = end - start + 1
+            clipped.append([start, min(end, start + remaining - 1)])
+            remaining -= min(span, remaining)
+        if not clipped:
+            return None
+        cost, token_method, approximate = token_cost_for_ranges(root, file, clipped, cfg)
+        if cost <= budget_tokens:
+            return clipped, cost, token_method, approximate, True
+        # Estimate was optimistic; shrink proportionally and retry.
+        allowed = max(1, int(allowed * budget_tokens / max(1, cost) * 0.9))
+        if allowed <= 1 and cost > budget_tokens:
+            # Last resort: first line only.
+            clipped = [[ranges[0][0], ranges[0][0]]]
+            cost, token_method, approximate = token_cost_for_ranges(root, file, clipped, cfg)
+            if cost <= budget_tokens:
+                return clipped, cost, token_method, approximate, True
+            return None
+    return None
+
+
+def task_focused_ranges(root, file, spans, query_terms, budget_tokens, cfg):
+    """Select task-relevant excerpts inside an explicitly named large symbol.
+
+    Exact user-named symbols must remain routable under the hard source budget.
+    Rank small line windows by task-term rarity within the symbol, then keep as
+    many high-signal excerpts as fit. The symbol declaration is always retained.
+    """
+    if budget_tokens <= 0 or not spans:
+        return None
+    try:
+        lines = (root / file["path"]).read_text(encoding="utf-8", errors="replace").splitlines()
+    except (OSError, UnicodeError):
+        return None
+    normalized_terms = {normalize(term) for term in query_terms if len(normalize(term)) >= 4}
+    if not normalized_terms:
+        return None
+    covered = set()
+    for start, end in spans:
+        covered.update(range(max(1, start), min(len(lines), end) + 1))
+    term_lines = {}
+    line_terms = {}
+    for number in covered:
+        line_words = {normalize(term) for term in words(lines[number - 1])}
+        hits = normalized_terms.intersection(line_words)
+        if hits:
+            line_terms[number] = hits
+            for term in hits:
+                term_lines.setdefault(term, 0)
+                term_lines[term] += 1
+    if not line_terms:
+        return None
+    ranked = []
+    for number, hits in line_terms.items():
+        score = sum(1.0 / (1.0 + term_lines[term]) for term in hits)
+        ranked.append((score, number))
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+
+    def merge(ranges):
+        result = []
+        for start, end in sorted(ranges):
+            if result and start <= result[-1][1] + 1:
+                result[-1][1] = max(result[-1][1], end)
+            else:
+                result.append([start, end])
+        return result
+
+    # Preserve a concise declaration/prop window and add high-signal excerpts.
+    declaration = [[max(1, spans[0][0]), min(spans[0][1], spans[0][0] + 7)]]
+    selected = declaration
+    cost, method, approximate = token_cost_for_ranges(root, file, selected, cfg)
+    if cost > budget_tokens:
+        fitted = fit_ranges_to_budget(root, file, declaration, budget_tokens, cfg)
+        return (fitted[0], fitted[1], fitted[2], fitted[3], True) if fitted else None
+    for _, number in ranked:
+        candidate = merge(selected + [[max(1, number - 3), min(len(lines), number + 3)]])
+        # Keep excerpts inside the explicitly named symbol span.
+        candidate = merge([[max(start, left), min(end, right)]
+                           for left, right in candidate for start, end in spans
+                           if max(start, left) <= min(end, right)])
+        cost, method, approximate = token_cost_for_ranges(root, file, candidate, cfg)
+        if cost <= budget_tokens:
+            selected = candidate
+    cost, method, approximate = token_cost_for_ranges(root, file, selected, cfg)
+    return selected, cost, method, approximate, True
+
+
+def _semantic_symbol_span(record):
+    """Tolerantly extract (name, fqname, start_line, end_line) from a semantic
+    symbol record whose exact schema is owned by the provider contract."""
+    name = record.get("name") or record.get("symbol") or ""
+    fqname = record.get("fqname") or record.get("qualified_name") or record.get("full_name") or ""
+    if not name and fqname:
+        name = re.split(r"[.:]", fqname)[-1]
+    if not name:
+        return None
+    start = record.get("start_line", record.get("line_start", record.get("start")))
+    end = record.get("end_line", record.get("line_end", record.get("end", start)))
+    try:
+        start, end = int(start), int(end)
+    except (TypeError, ValueError):
+        return None
+    if end < start:
+        start, end = end, start
+    return name, fqname or name, start, end
+
+
+def _semantic_symbol_matches(path, records, query_terms, wanted_names, file_meta):
+    """Return pseudo-symbol dicts for semantic records matching task terms or
+    dependency/anchor symbol names. Ranges are clamped to the file."""
+    hits = []
+    total_lines = max(1, int(file_meta.get("lines") or 0))
+    for record in records[:200]:
+        span = _semantic_symbol_span(record)
+        if span is None:
+            continue
+        name, fqname, start, end = span
+        start, end = max(1, start), min(total_lines, end)
+        if end < start:
+            continue
+        record_terms = set(route_terms(name)) | set(route_terms(fqname))
+        if name not in wanted_names and not (record_terms & query_terms):
+            continue
+        estimated = max(1, round(file_meta["tokens"] * (end - start + 1) / max(1, file_meta["lines"])))
+        hits.append({"name": name, "kind": "function", "start_line": start,
+                     "end_line": end, "tokens": estimated, "semantic": True})
+        if len(hits) == 6:
+            break
+    return hits
+
+
+def route(root,cfg,task,budget=16000,write=True,max_files=30):
+    snap,stat,updated=fresh(root,cfg,include_snapshot=True)
+    manifest=snap["manifest"]
+    files=snap["files"]
+    lookup={f["path"]:f for f in files}
+    task_symbol_mentions=explicit_symbol_mentions(task)
+    sem_edges_indexed = snap.get("semantic_edges") or []
+    semantic_confidence_route = {"compiler-confirmed", "statically-extracted", "inferred"}
+    rendered_in_tests=set()
+    rendered_in_production=set()
+    for edge in sem_edges_indexed:
+        if edge.get("relation") != "RENDERS_COMPONENT" or str(edge.get("confidence", "")).lower() not in semantic_confidence_route:
+            continue
+        target_symbol=normalize(edge.get("to_symbol") or "")
+        source=lookup.get(edge.get("from"), {})
+        if not target_symbol:
+            continue
+        if source.get("kind") == "test":
+            rendered_in_tests.add(target_symbol)
+        else:
+            rendered_in_production.add(target_symbol)
+    test_only_render_symbols=rendered_in_tests-rendered_in_production
+    routing_task=task
+    for edge in sem_edges_indexed:
+        symbol=edge.get("to_symbol") or ""
+        if normalize(symbol) in task_symbol_mentions & test_only_render_symbols:
+            routing_task=re.sub(r"(?<![\w$])"+re.escape(symbol)+r"(?![\w$])", " ", routing_task, flags=re.IGNORECASE)
+    sym_by_path={}
+    for s in snap["symbols"]:
+        sym_by_path.setdefault(s["file"],[]).append(s)
+    scored, anchors, module, reason = rank_route_files(routing_task, files, sym_by_path, cfg)
+    flow_id,flow=classify_critical_flow(routing_task,cfg)
+    if flow and (flow.get("module") is None or any(file["module"] == flow.get("module") for file in files)):
+        if flow.get("module") is not None:
+            module, reason = flow["module"], "configured-critical-flow"
+        else:
+            reason = "configured-critical-flow"
+    else:
+        flow_id, flow = None, None
+    # --- Semantic intelligence (optional; degrades to empty when absent) ---
+    semantic_cfg = semantic_settings(cfg)
+    semantic_module_available = _EXEC_GRAPH is not None
+    semantic_enabled = bool(semantic_module_available and semantic_cfg.get("enabled"))
+    route_query_terms = set(route_terms(routing_task)) - STOP
+    sem_symbols_indexed = snap.get("semantic_symbols") or []
+    sem_unresolved_indexed = snap.get("semantic_unresolved") or []
+    # Confidence tiers from the semantic contract. "unresolved" (and any
+    # unknown confidence) never participates in routing expansion.
+    SEMANTIC_CONFIDENCE_ROUTE = {"compiler-confirmed": 13, "statically-extracted": 12, "inferred": 8}
+    usable_sem_edges = []
+    if semantic_enabled:
+        for edge in sem_edges_indexed:
+            confidence = str(edge.get("confidence", "")).lower()
+            if confidence not in SEMANTIC_CONFIDENCE_ROUTE:
+                continue
+            source, target = edge.get("from"), edge.get("to")
+            if not source or not target or source == target or source not in lookup or target not in lookup:
+                continue
+            usable_sem_edges.append(edge)
+    # Merge semantic edges into the routing edge set, deduplicated against the
+    # heuristic graph FIRST so duplicates cannot consume the per-route cap.
+    # Per-relation weights take the maximum confidence tier so
+    # compiler-confirmed/static evidence routes at least like CALLS_TYPED_METHOD.
+    seen_edge_keys = {(e["from"], e["to"], e["relation"], e.get("from_symbol"), e.get("to_symbol")) for e in snap["edges"]}
+    semantic_new_edges = []
+    for edge in usable_sem_edges:
+        key = (edge["from"], edge["to"], edge["relation"], edge.get("from_symbol"), edge.get("to_symbol"))
+        if key in seen_edge_keys:
+            continue
+        seen_edge_keys.add(key)
+        semantic_new_edges.append(edge)
+    max_sem_edges = int(semantic_cfg.get("max_semantic_edges_per_route") or 20000)
+    if len(semantic_new_edges) > max_sem_edges:
+        # The cap must not silently keep an arbitrary alphabetical prefix:
+        # rank candidate edges by endpoint relevance to this task first so the
+        # surviving subset is the one expansion can actually reach.
+        rank_by_path = {item[1]["path"]: item[0] for item in scored}
+        strongest_rank = max((s for s, _, _ in scored), default=1.0) or 1.0
+
+        def _sem_edge_rank(edge):
+            endpoint_rank = max(rank_by_path.get(edge["from"], 0.0),
+                                rank_by_path.get(edge["to"], 0.0))
+            tier = SEMANTIC_CONFIDENCE_ROUTE.get(str(edge.get("confidence", "")).lower(), 0)
+            symbol_bonus = 1 if (edge.get("from_symbol") or edge.get("to_symbol")) else 0
+            exact_symbol_bonus = int(
+                normalize(edge.get("from_symbol") or "") in task_symbol_mentions
+                or normalize(edge.get("to_symbol") or "") in task_symbol_mentions
+            )
+            return (exact_symbol_bonus, endpoint_rank / strongest_rank, tier, symbol_bonus)
+
+        semantic_new_edges.sort(key=lambda e: tuple(-v for v in _sem_edge_rank(e)) + (e["from"], e["to"]))
+        semantic_new_edges = semantic_new_edges[:max_sem_edges]
+    routing_edges = list(snap["edges"]) + semantic_new_edges
+    # Edges that participate in routing weights/layer evidence are the merged
+    # semantic additions (deduplicated, capped).
+    usable_sem_edges = semantic_new_edges
+    route_weights = dict(ROUTE_RELATION_WEIGHT)
+    flow_weights = dict(_flow_module.FLOW_RELATIONS)
+    # Highest confidence tier seen per semantic relation drives its weight.
+    semantic_relation_tier = {}
+    for edge in usable_sem_edges:
+        confidence = str(edge.get("confidence", "")).lower()
+        relation = edge.get("relation")
+        if relation and SEMANTIC_CONFIDENCE_ROUTE[confidence] > semantic_relation_tier.get(relation, 0):
+            semantic_relation_tier[relation] = SEMANTIC_CONFIDENCE_ROUTE[confidence]
+    for relation, tier in semantic_relation_tier.items():
+        route_weights[relation] = max(route_weights.get(relation, 0), tier)
+        flow_weights[relation] = max(flow_weights.get(relation, 0), tier + 2)
+    # Semantic symbol records grouped by file for symbol-level range selection.
+    sem_syms_by_path = {}
+    if semantic_enabled:
+        for record in sem_symbols_indexed:
+            target_path = record.get("file") or record.get("path")
+            if target_path in lookup:
+                bucket = sem_syms_by_path.setdefault(target_path, [])
+                if len(bucket) < 200:
+                    bucket.append(record)
+    explicit_semantic_hits = {}
+    for path, symbols in sym_by_path.items():
+        for symbol in symbols:
+            name = symbol.get("name") or ""
+            if normalize(name) in task_symbol_mentions and normalize(name) not in test_only_render_symbols:
+                explicit_semantic_hits.setdefault(path, set()).add(name)
+    # Semantic seed boost: files whose compiler-resolved symbols (fqnames,
+    # hooks, endpoint actions) match task terms become reachable expansion
+    # seeds even when heuristic filename/symbol ranking missed them. Files
+    # absent from `scored` entirely can still enter via a strong semantic match.
+    semantic_file_hits = {}
+    if semantic_enabled and sem_syms_by_path:
+        scored_paths = {item[1]["path"] for item in scored}
+        for path, records in sem_syms_by_path.items():
+            if path not in lookup:
+                continue
+            best_overlap = 0
+            best_name = None
+            matched_names = set()
+            for record in records[:200]:
+                span = _semantic_symbol_span(record)
+                if span is None:
+                    continue
+                name, fqname = span[0], span[1]
+                fqname_tail = re.split(r"[.:]", fqname)[-1]
+                normalized_name = normalize(name)
+                if (normalized_name in task_symbol_mentions
+                        or normalize(fqname_tail) in task_symbol_mentions):
+                    if normalized_name not in test_only_render_symbols:
+                        explicit_semantic_hits.setdefault(path, set()).add(name)
+                record_terms = set(route_terms(name)) | set(route_terms(fqname))
+                overlap = len(record_terms & route_query_terms)
+                if overlap:
+                    matched_names.add(name)
+                    if overlap > best_overlap:
+                        best_overlap, best_name = overlap, name
+            if best_name is not None:
+                semantic_file_hits[path] = (best_overlap, best_name, matched_names)
+        boosted = []
+        strongest_rank = max((score for score, _, _ in scored), default=1.0) or 1.0
+        exact_anchor_score = max(24.0, strongest_rank * 1.05)
+        for score, file, reasons in scored:
+            hit = semantic_file_hits.get(file["path"])
+            if hit:
+                overlap, name, matched_names = hit
+                bonus = min(18.0, 4.0 * min(4, len(matched_names)) + 2.0 * overlap)
+                reasons = list(reasons) + [f"semantic-symbol-match:{name}"]
+                score = score + bonus
+            exact_hits = explicit_semantic_hits.get(file["path"])
+            if exact_hits:
+                reasons = list(reasons) + ["explicit-symbol-match:" + ",".join(sorted(exact_hits))]
+                score = max(score, exact_anchor_score)
+            boosted.append((score, file, reasons))
+        # Inject semantic-only seeds: require at least two distinct query-term
+        # hits or one hit on a longer (more specific) symbol name to avoid
+        # flooding the seed set with generic matches.
+        for path, (overlap, name, matched_names) in semantic_file_hits.items():
+            if path in scored_paths:
+                continue
+            specificity = max((len(t) for t in route_terms(name)), default=0)
+            if len(matched_names) >= 2 or (overlap >= 2 and specificity >= 6):
+                bonus = min(14.0, 3.0 * min(4, len(matched_names)) + 1.5 * overlap)
+                boosted.append((bonus, lookup[path],
+                                [f"semantic-symbol-seed:{name}"]))
+        for path, names in explicit_semantic_hits.items():
+            if path not in scored_paths:
+                boosted.append((exact_anchor_score, lookup[path],
+                                ["explicit-symbol-seed:" + ",".join(sorted(names))]))
+        boosted.sort(key=lambda item: (-item[0], item[1]["path"]))
+        scored = boosted
+    if not semantic_enabled and explicit_semantic_hits:
+        strongest_rank = max((score for score, _, _ in scored), default=1.0) or 1.0
+        exact_anchor_score = max(24.0, strongest_rank * 1.05)
+        scored_paths = {item[1]["path"] for item in scored}
+        scored = [
+            (max(score, exact_anchor_score), file,
+             list(reasons) + ["explicit-symbol-match:" + ",".join(sorted(explicit_semantic_hits[file["path"]]))]
+             if file["path"] in explicit_semantic_hits else reasons)
+            for score, file, reasons in scored
+        ]
+        for path, names in explicit_semantic_hits.items():
+            if path not in scored_paths:
+                scored.append((exact_anchor_score, lookup[path],
+                               ["explicit-symbol-seed:" + ",".join(sorted(names))]))
+        scored.sort(key=lambda item: (-item[0], item[1]["path"]))
+    coverage=evaluate_critical_flow(flow_id,flow,files,sym_by_path,routing_edges) if flow else None
+    critical_by_path={}
+    critical_order=[]
+    if coverage:
+        for step in coverage["steps"]:
+            candidates=step["matched_files"] or step["candidate_files"]
+            for path in candidates:
+                critical_by_path.setdefault(path,[]).append(step["id"])
+                if path not in critical_order:
+                    critical_order.append(path)
+    dependency_symbols = {}
+    routed_tests = []
+    execution_flow = None
+    if coverage:
+        primary = [
+            (1000, lookup[path], ["critical-path-step:" + step for step in critical_by_path[path]])
+            for path in critical_order if path in lookup
+        ]
+    else:
+        primary, dependency_symbols, routed_tests = expand_route_paths(
+            routing_task, scored, anchors, routing_edges, lookup, max_files, weights=route_weights
+        )
+        execution_flow = discover_execution_flow(
+            routing_task, scored, anchors, files, sym_by_path, routing_edges, max_files=max_files, weights=flow_weights
+        )
+        existing_paths = {item[1]["path"] for item in primary}
+        for candidate in execution_flow["files"]:
+            path = candidate["path"]
+            if path in existing_paths or path not in lookup:
+                continue
+            reasons = [
+                "execution-flow-layer:" + candidate["layer"],
+                "execution-flow-evidence:" + str(candidate["provenance"]),
+            ]
+            primary.append((candidate["score"], lookup[path], reasons))
+            existing_paths.add(path)
+            if candidate["symbols"]:
+                dependency_symbols[path] = {item["name"] for item in candidate["symbols"]}
+        primary.sort(key=lambda item: (-item[0], item[1]["path"]))
+        if not primary:
+            primary = [(0, file, ["low-confidence-module-fallback"])
+                       for file in files if file["module"] == module][:min(3, max_files)]
+    if not coverage:
+        primary.sort(key=lambda item: (
+            0 if explicit_semantic_hits.get(item[1]["path"]) else 1,
+            -item[0], item[1]["path"],
+        ))
+    render_context_lines = {}
+    render_frontier = {
+        edge.get("to") for edge in routing_edges
+        if edge.get("relation") == "RENDERS_COMPONENT"
+        and normalize(edge.get("to_symbol") or "") in task_symbol_mentions
+        and edge.get("to") in lookup
+        and edge.get("from") in lookup
+        and lookup[edge["from"]].get("kind") != "test"
+    }
+    for _ in range(2):
+        next_frontier = set()
+        for edge in routing_edges:
+            if (edge.get("relation") != "RENDERS_COMPONENT"
+                    or edge.get("to") not in render_frontier
+                    or edge.get("from") not in lookup
+                    or lookup[edge["from"]].get("kind") == "test"):
+                continue
+            line = edge.get("line")
+            if isinstance(line, int) and line > 0:
+                render_context_lines.setdefault(edge["from"], set()).add(line)
+            next_frontier.add(edge["from"])
+        render_frontier = next_frontier
+    selected=[]
+    deferred_critical=[]
+    deferred_symbols=[]
+    source_est=0
+    # Hard reading budget: reserve 40% for instructions, tools, reasoning and
+    # follow-up. The cap applies to EVERY selected file, including critical-path
+    # coverage; overflow is resolved by truncating ranges or deferring the file,
+    # never by silently exceeding the budget.
+    source_cap=round(budget*.60)
+    for pts,f,why in primary:
+        is_critical=bool(coverage) and f["path"] in critical_by_path
+        remaining=source_cap-source_est
+        if remaining<=0:
+            if is_critical:
+                deferred_critical.append(f["path"])
+            continue
+        truncated_for_budget=False
+        semantic_hits=[]
+        if is_critical:
+            ranges,_=critical_ranges_for_file(root,f,flow,sym_by_path)
+            cost,token_method,approximate=token_cost_for_ranges(root,f,ranges,cfg)
+            granularity="critical-path"
+        elif f["path"] in render_context_lines:
+            ranges = sorted({(max(1, line - 6), min(f["lines"], line + 6))
+                             for line in render_context_lines[f["path"]]})
+            cost,token_method,approximate=token_cost_for_ranges(root,f,ranges,cfg)
+            granularity="semantic-render-context"
+        else:
+            path = f["path"]
+            names = dependency_symbols.get(path, ())
+            matches = [s for s in sym_by_path.get(path, []) if s["name"] in names]
+            matches.extend(anchors.get(path, []))
+            # Semantic symbol records (fqname-aware) add precise ranges for
+            # symbols matching task terms or routed dependency symbols.
+            semantic_hits = []
+            if semantic_enabled and sem_syms_by_path.get(path):
+                wanted = set(names) | {s["name"] for s in anchors.get(path, [])}
+                wanted.update(explicit_semantic_hits.get(path, set()))
+                semantic_hits = _semantic_symbol_matches(
+                    path, sem_syms_by_path[path], route_query_terms, wanted, f)
+                semantic_hits = [hit for hit in semantic_hits
+                                 if normalize(hit["name"]) not in test_only_render_symbols]
+                known = {s["name"] for s in matches}
+                matches.extend(h for h in semantic_hits if h["name"] not in known)
+            matches = [symbol for symbol in matches
+                       if normalize(symbol.get("name") or "") not in test_only_render_symbols]
+            # Prefer action-level symbols and select non-overlapping spans.
+            chunks = []
+            exact_names = {normalize(name) for name in explicit_semantic_hits.get(f["path"], set())}
+            for symbol in sorted(matches, key=lambda s: (
+                    normalize(s.get("name") or "") not in exact_names,
+                    s["kind"] != "function")):
+                if any(s["start_line"] <= symbol["end_line"] and s["end_line"] >= symbol["start_line"] for s in chunks):
+                    continue
+                chunks.append(symbol)
+                if len(chunks) == 5:
+                    break
+            semantic_chunk_used = any(s.get("semantic") for s in chunks)
+            if chunks and f["tokens"] > sum(s["tokens"] for s in chunks) * 1.3:
+                cost = sum(s["tokens"] for s in chunks)
+                granularity = "semantic-symbols" if semantic_chunk_used else "symbols"
+                ranges = sorted([s["start_line"], s["end_line"]] for s in chunks)
+            else:
+                cost=f["tokens"];granularity="full-file";ranges=[[1,f["lines"]]]
+                semantic_chunk_used = False
+            token_method=f["token_method"];approximate=f["approximate"]
+            if (explicit_semantic_hits.get(path) or semantic_hits) and chunks:
+                excerpt_share = 0.40 if explicit_semantic_hits.get(path) else 0.15
+                excerpt_budget = min(remaining, max(800, int(source_cap * excerpt_share)))
+            else:
+                excerpt_budget = 0
+            if excerpt_budget and cost > excerpt_budget:
+                explicit_spans = [[s["start_line"], s["end_line"]] for s in chunks]
+                focused = task_focused_ranges(
+                    root, f, explicit_spans, route_query_terms,
+                    excerpt_budget, cfg,
+                )
+                if focused:
+                    ranges,cost,token_method,approximate,truncated_for_budget=focused
+                    granularity="semantic-symbol-task-excerpts"
+        if source_est+cost > source_cap:
+            if not is_critical:
+                # Mark overflow; don't silently omit all huge files.
+                if semantic_hits and len(deferred_symbols) < 50:
+                    deferred_symbols.append({"path": f["path"],
+                                             "symbols": [h["name"] for h in semantic_hits[:6]],
+                                             "reason": "source-budget-exceeded"})
+                continue
+            pre_fit_ranges = ranges
+            fitted=fit_ranges_to_budget(root,f,ranges,remaining,cfg)
+            if fitted is None:
+                deferred_critical.append(f["path"])
+                continue
+            ranges,cost,token_method,approximate,truncated_for_budget=fitted
+            granularity+="-budget-truncated" if truncated_for_budget else ""
+            if truncated_for_budget and is_critical:
+                # Critical symbols whose ranges fell outside the fitted budget
+                # are deferred evidence, distinct from whole deferred files.
+                def _inside(sym):
+                    return any(start <= sym["start_line"] and sym["end_line"] <= end
+                               for start, end in ranges)
+                wanted_covered = [s for s in sym_by_path.get(f["path"], [])
+                                  if any(start <= s["start_line"] and s["end_line"] <= end
+                                         for start, end in pre_fit_ranges)]
+                dropped = [s["name"] for s in wanted_covered if not _inside(s)]
+                if dropped and len(deferred_symbols) < 50:
+                    deferred_symbols.append({"path": f["path"], "symbols": dropped[:10],
+                                             "reason": "critical-range-budget-truncated"})
+        selected.append({"path":f["path"],"kind":f["kind"],"module":f["module"],"score":pts,"reasons":why,"read_mode":granularity,"line_ranges":ranges,"reading_tokens":cost,"token_method":token_method,"approximate":approximate,"budget_truncated":truncated_for_budget})
+        source_est+=cost
+    selected_paths={x["path"] for x in selected}
+    reverse=[];cross=[]
+    for e in routing_edges:
+        if route_weights.get(e["relation"], 0) <= 0:
+            continue
+        if e["to"] in selected_paths and e["from"] not in selected_paths:
+            reverse.append(e)
+        if e["from"] in selected_paths and e["to"] not in selected_paths:
+            cross.append(e)
+    # Do not automatically open dependent modules: present relevant edges for awareness.
+    awareness=[]
+    for e in cross[:30]+reverse[:30]:
+        other=e["to"] if e["from"] in selected_paths else e["from"]
+        if other not in selected_paths:
+            awareness.append({"path":other,"module":lookup[other]["module"],"relation":e["relation"],"confidence":e["confidence"],"evidence":e["evidence"]})
+    awareness=list({x["path"]+x["relation"]:x for x in awareness}.values())[:30]
+    render_test_paths = [
+        edge["from"] for edge in routing_edges
+        if edge.get("relation") == "RENDERS_COMPONENT"
+        and (edge.get("to") in selected_paths
+             or normalize(edge.get("to_symbol") or "") in task_symbol_mentions & test_only_render_symbols)
+        and edge.get("from") in lookup
+        and lookup[edge["from"]].get("kind") == "test"
+    ]
+    tests=list(dict.fromkeys(routed_tests + render_test_paths))
+    if coverage:
+        critical_tests=[]
+        for step in coverage["steps"]:
+            if "test" in step["id"]:
+                critical_tests.extend(step["matched_files"] or step["candidate_files"])
+        tests=list(dict.fromkeys(critical_tests+[path for _,file,_ in sorted(scored,key=lambda item:(-item[0],item[1]["path"])) for path in [file["path"]] if file["kind"]=="test" and file["module"]==module]+render_test_paths))
+    tests=tests[:30]
+    excluded=sorted({f["module"] for f in files if f["module"] not in (module,"shared")})
+    symbol_count=sum(1 for symbol in snap["symbols"] if symbol["file"] in selected_paths and any(symbol["start_line"] <= end and symbol["end_line"] >= start for item in selected if item["path"]==symbol["file"] for start,end in item["line_ranges"]))
+    if coverage:
+        coverage.pop("_candidate_paths_by_step",None)
+        coverage["selected_critical_files"]=[item["path"] for item in selected if item["path"] in critical_by_path]
+        coverage["selected_critical_file_count"]=len(coverage["selected_critical_files"])
+        coverage["selected_symbol_count"]=symbol_count
+        coverage["selected_reading_tokens"]=sum(item["reading_tokens"] for item in selected if item["path"] in critical_by_path)
+    confidence, handoff = build_handoff(
+        task, selected, sym_by_path, routing_edges, awareness, tests, coverage,
+        execution_flow["files"] if execution_flow else None, cfg,
+    )
+    # Semantic layer evidence: observe layer_from/layer_to on semantic edges
+    # touching selected files and report canonical execution layers that are
+    # absent (e.g. a frontend→persistence jump with no service/controller hop).
+    semantic_layers_observed = set()
+    semantic_layer_pairs = set()
+    if semantic_enabled:
+        for edge in usable_sem_edges:
+            if edge["from"] not in selected_paths and edge["to"] not in selected_paths:
+                continue
+            layer_from = edge.get("layer_from") or edge.get("from_layer")
+            layer_to = edge.get("layer_to") or edge.get("to_layer")
+            if layer_from:
+                semantic_layers_observed.add(str(layer_from))
+            if layer_to:
+                semantic_layers_observed.add(str(layer_to))
+            if layer_from and layer_to:
+                semantic_layer_pairs.add((str(layer_from), str(layer_to)))
+
+    def _canon_semantic_layer(value):
+        layer = str(value).lower().replace("_", "-")
+        return {
+            "frontend": "frontend", "ui": "frontend",
+            "api-client": "api-client", "apiclient": "api-client", "client": "api-client",
+            "http-endpoint": "controller", "endpoint": "controller", "controller": "controller",
+            "service": "service", "application": "service", "domain": "service",
+            "persistence": "persistence", "repository": "persistence", "data": "persistence",
+            "contract": "contract", "interface": "contract",
+            "verification": "verification", "test": "verification",
+        }.get(layer, layer)
+
+    canonical_observed = {_canon_semantic_layer(v) for v in semantic_layers_observed}
+    heuristic_to_semantic = {
+        "frontend_entry": "frontend", "api_client": "api-client",
+        "http_endpoint": "controller", "service_operation": "service",
+        "persistence": "persistence",
+    }
+    completeness = handoff["execution_completeness"]
+    semantic_missing = set()
+    if canonical_observed:
+        # Only report missing layers when semantic evidence exists to compare
+        # against; with no semantic edges the heuristic fields stand alone.
+        in_scope_layers = {
+            heuristic_to_semantic.get(layer, layer)
+            for layer in (completeness.get("required_layers", []) + completeness.get("observed_layers", []))
+        } & {"frontend", "api-client", "controller", "service", "persistence"}
+        semantic_missing = {layer for layer in in_scope_layers if layer not in canonical_observed}
+        # Chain-gap rule: a confirmed frontend→persistence semantic path with no
+        # intermediate execution layer observed is a missing-layer signal.
+        if {"frontend", "persistence"} <= canonical_observed:
+            semantic_missing.update({"api-client", "controller", "service"} - canonical_observed)
+    completeness["semantic_layers_observed"] = sorted(semantic_layers_observed)
+    completeness["semantic_missing_layers"] = sorted(semantic_missing)
+    completeness["semantic_layer_pairs"] = [
+        {"from": a, "to": b} for a, b in sorted(semantic_layer_pairs)
+    ][:40]
+    if coverage and not coverage["gate"]["passed"]:
+        planning_state="critical-path-incomplete"
+    elif deferred_critical:
+        planning_state="critical-path-budget-limited"
+    elif coverage and coverage["unconfirmed_relationships"]:
+        planning_state="focused-with-uncertainty"
+    elif handoff["execution_completeness"]["status"] == "provisional":
+        planning_state = "needs-targeted-discovery"
+    else:
+        planning_state="needs-targeted-discovery" if handoff["targeted_discovery"]["required"] else "focused"
+    # Semantic intelligence summary for the manifest.
+    sem_unresolved_relevant = []
+    if semantic_enabled and sem_unresolved_indexed:
+        for record in sem_unresolved_indexed:
+            if any(record.get(key) in selected_paths
+                   for key in ("from", "to", "file", "path", "source", "target")):
+                sem_unresolved_relevant.append(record)
+            if len(sem_unresolved_relevant) >= 20:
+                break
+    semantic_providers = [
+        name for name in ("csharp", "typescript")
+        if (semantic_cfg.get(name) or {}).get("enabled", True)
+    ] if semantic_enabled else []
+    manifest_semantic = manifest.get("semantic") or {}
+    reported_providers = manifest_semantic.get("providers_available") if isinstance(manifest_semantic, dict) else None
+    if reported_providers:
+        semantic_providers = sorted(set(semantic_providers) | {p for p in reported_providers if isinstance(p, str)})
+    semantic_intelligence = {
+        "enabled": semantic_enabled,
+        "module_available": semantic_module_available,
+        "providers_available": semantic_providers,
+        "semantic_edges_indexed": len(sem_edges_indexed),
+        "semantic_edges_used": len(usable_sem_edges),
+        "semantic_symbols_indexed": len(sem_symbols_indexed),
+        "unresolved_dependencies": sem_unresolved_relevant,
+        "deferred_symbols": deferred_symbols[:50],
+    }
+    out={"task":task,"created_at":stamp(),"snapshot":snap["manifest"]["snapshot"],"primary_module":module,"module_selection_basis":reason,
+         "selected_files":selected,"dependency_awareness_only":awareness,"related_tests_candidates":tests,"nonprimary_modules_not_read_by_router":excluded,
+         "critical_path_coverage":coverage,
+         "selection_summary":{"files":len(selected),"symbols":symbol_count,"tokens":source_est,"critical_path_coverage_percent":coverage["coverage_percent"] if coverage else None},
+         "deferred_critical_files":deferred_critical,
+         "deferred_symbols":deferred_symbols[:50],
+         "semantic_intelligence":semantic_intelligence,
+         "token_plan":{"source_reading_tokens":source_est,"reserved_non_source_budget":budget-source_cap,"available_source_budget":source_cap,"requested_total_budget":budget,
+                       "hard_budget_enforced":True,
+                       "estimation_order":"Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
+                       "warning":"An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."},
+         "planning_state":planning_state,"route_confidence":confidence,"handoff":handoff,
+         "limits":["Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.","Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.","Unknown/unclassified files may require manual targeted inspection.","Index sources excluded secrets and build outputs."],
+         "refresh":stat,"index_updated":updated}
+    if write:
+        target=kb_root(root)/"task-scopes"/(dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")+"-"+slug(task)[:50]+"-"+uuid.uuid4().hex[:5])
+        out["report_path"]=target.with_suffix(".md").relative_to(root).as_posix()
+        lines=["# UPI Task Context Manifest", "",f"Task: **{task}**",f"Primary module: **{module}** ({reason})",f"Architecture snapshot: `{out['snapshot']}`",
+               f"Routing confidence is **{confidence['level']}**. {' '.join(confidence['basis'])}",
+               "", "## Selected source reading", "", "| File | Role | Range(s) | Tokens | Why |", "|---|---|---|---:|---|"]
+        for x in selected:
+            symbols = ', '.join(s["name"] for s in x["symbols"])
+            ranges = ', '.join(f'{a}-{b}' for a,b in x['line_ranges'])
+            lines.append(f"| `{x['path']}` | {x['role']} | {ranges} | {x['reading_tokens']} | {', '.join(x['reasons'])}{' · ' + symbols if symbols else ''} |")
+        lines.extend(handoff_markdown(handoff))
+        lines += ["", "## Dependency awareness (not automatically read)", ""]
+        for x in awareness:
+            lines.append(f"- `{x['path']}` — {x['relation']} ({x['confidence']}; {x['evidence']})")
+        lines += ["", "## Critical path coverage", ""]
+        if coverage:
+            lines.append(f"- Gate: **{'PASS' if coverage['gate']['passed'] else 'BLOCKED'}**; {coverage['covered_steps']}/{coverage['required_steps']} steps ({coverage['coverage_percent']}%)")
+            for step in coverage["steps"]:
+                lines.append(f"- `{step['id']}`: {step['status']}; {', '.join(step['matched_files'] or step['candidate_files']) or 'no indexed file'}")
+            for relationship in coverage["relationships"]:
+                suffix = " — UNCERTAIN: " + relationship["uncertainty"] if relationship.get("uncertainty") else ""
+                lines.append(f"- Relationship `{relationship['id']}`: {relationship['status']} ({', '.join(relationship['confidence']) or 'no source evidence'}){suffix}")
+        else:
+            lines.append("- Not applicable to this task.")
+        lines += ["", "## Budget", "", f"- Initial selected source: **{source_est}** tokens (method varies per file)",f"- Requested planning budget: **{budget}** tokens",f"- Other-context allowance: **{budget-source_cap}** tokens", "", "The source-reading cap is enforced: selected files never exceed it. Critical-path files that do not fit are range-truncated (`budget_truncated`) or deferred (`deferred_critical_files`). The predicted number is NOT total actual task token consumption; expand scope with documented reasons only.", ""]
+        atomic_write(target.with_suffix(".md"),"\n".join(lines))
+        json_write(target.with_suffix(".json"),out)
+    return out
+
+
+def validate(root,cfg,check_freshness=True):
+    snap=read_snapshot(root, cfg=cfg, with_semantic=False)
+    if snap is None:
+        return {"ok":False,"errors":["No index found; run init"],"warnings":[]}
+    errors=[]; warnings=[]
+    lookup={x["path"]:x for x in snap["files"]}
+    if len(lookup) != len(snap["files"]):
+        errors.append("Duplicate file paths")
+    if snap["manifest"].get("schema_version")!=SCHEMA:
+        errors.append("Invalid schema version")
+    if snap["manifest"].get("config_sha256") != config_hash(cfg):
+        warnings.append("Configuration has changed; refresh required")
+    if snap["manifest"].get("engine_version") != ENGINE_VERSION:
+        warnings.append("Analyzer version changed; refresh required")
+    if snap["manifest"].get("graph_version") != GRAPH_VERSION:
+        warnings.append("Dependency graph version changed; refresh required")
+    for e in snap["edges"]:
+        if e["from"] not in lookup or e["to"] not in lookup:
+            errors.append("Dangling graph edge")
+            break
+    for s in snap["symbols"]:
+        if s["file"] not in lookup:
+            errors.append("Orphaned symbol")
+            break
+    if check_freshness:
+        listed=list_source(root,cfg)
+        for path,f in lookup.items():
+            if path not in listed:
+                warnings.append("Stale (deleted): "+path)
+            elif listed[path]["mtime_ns"]!=f["mtime_ns"] or listed[path]["size_bytes"]!=f["size_bytes"]:
+                warnings.append("Stale (modified): "+path)
+        for path in set(listed)-set(lookup):
+            warnings.append("Stale (new): "+path)
+    return {"ok":not errors,"errors":errors,"warnings":warnings[:100],"files":len(lookup),"symbols":len(snap["symbols"]),"edges":len(snap["edges"]),"snapshot":snap["manifest"]["snapshot"]}
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(prog="upi",description="Universal Project Intelligence — persistent architecture index and token-aware task router")
+    p.add_argument("command",choices=["init","refresh","route","validate","status","watch","explain"])
+    p.add_argument("--root",default=".",help="Repository root")
+    p.add_argument("--task",help="Natural-language task for ROUTE")
+    p.add_argument("--module",help="Module for EXPLAIN")
+    p.add_argument("--budget",type=int,default=16000,help="Illustrative total context token budget")
+    p.add_argument("--max-files",type=int,default=30)
+    p.add_argument("--interval",type=float,default=5.0,help="Watcher polling interval seconds")
+    p.add_argument("--once",action="store_true",help="Watcher: one pass then exit")
+    p.add_argument("--no-write",action="store_true",help="Router: do not save task report")
+    args=p.parse_args(argv)
+    try:
+        root=repo_root(args.root)
+        cfg=load_config(root)
+        if args.command in ("init","refresh"):
+            manifest,stats,updated=scan(root,cfg,force=(args.command=="init")) if args.command=="init" else fresh(root,cfg)
+            print(json.dumps({"updated":updated,"manifest":manifest,"scan":stats},indent=2))
+        elif args.command=="route":
+            if not args.task:
+                p.error("--task is required for route")
+            if args.budget < 100:
+                p.error("--budget must be >=100")
+            # JSON stdout must remain encodable in Windows legacy code pages;
+            # task manifests themselves are written as UTF-8.
+            print(json.dumps(route(root,cfg,args.task,args.budget,write=not args.no_write,max_files=args.max_files),ensure_ascii=True,indent=2))
+        elif args.command=="validate":
+            result=validate(root,cfg)
+            print(json.dumps(result,indent=2))
+            if not result["ok"]:
+                return 2
+            if result["warnings"]:
+                return 3
+        elif args.command=="status":
+            result=validate(root,cfg)
+            print(json.dumps(result,indent=2))
+        elif args.command=="explain":
+            _,_,_=fresh(root,cfg)
+            snap=current_snapshot(root)
+            if not args.module:
+                p.error("--module is required for explain")
+            f=snap/"modules"/(slug(args.module)+".json")
+            if not f.exists():
+                raise ValueError(f"Unknown module: {args.module}")
+            print(f.read_text(encoding="utf-8"))
+            print("Diagram:",snap/"diagrams"/"modules"/(slug(args.module)+".mmd"))
+        elif args.command=="watch":
+            print(f"Watching {root} every {args.interval}s; Ctrl+C to stop. No background daemon is installed.",flush=True)
+            while True:
+                m,stat,updated=fresh(root,cfg)
+                if updated:
+                    print(json.dumps({"time":stamp(),"updated":True,"scan":stat}),flush=True)
+                if args.once:
+                    break
+                time.sleep(max(.5,args.interval))
+    except KeyboardInterrupt:
+        return 0
+    except (RuntimeError,ValueError,OSError, json.JSONDecodeError) as e:
+        print("UPI error:",str(e),file=sys.stderr)
+        return 2
+    return 0
+
+if __name__=="__main__":
+    sys.exit(main())

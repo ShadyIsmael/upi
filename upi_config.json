@@ -1,0 +1,333 @@
+{
+  "schema_version": 2,
+  "source_extensions": [
+    ".cs",
+    ".csproj",
+    ".js",
+    ".jsx",
+    ".json",
+    ".mjs",
+    ".py",
+    ".razor",
+    ".sql",
+    ".ts",
+    ".tsx",
+    ".vue"
+  ],
+  "excluded_directories": [
+    ".agents",
+    ".cache",
+    ".git",
+    ".hg",
+    ".idea",
+    ".next",
+    ".nuxt",
+    ".svn",
+    ".turbo",
+    ".venv",
+    ".vs",
+    ".vscode",
+    "TestResults",
+    "__pycache__",
+    "artifacts",
+    "bin",
+    "build",
+    "coverage",
+    "dist",
+    "docs",
+    "logs",
+    "node_modules",
+    "obj",
+    "temp",
+    "tmp",
+    "vendor",
+    "venv"
+  ],
+  "max_file_bytes": 2097152,
+  "tokenizer": "o200k_base",
+  "module_aliases": {
+    "frontend": [
+      "frontend",
+      "front end",
+      "client",
+      "ui",
+      "web",
+      "spa",
+      "view",
+      "views",
+      "pages",
+      "components",
+      "الواجهة الأمامية"
+    ],
+    "backend-api": [
+      "backend",
+      "back end",
+      "api",
+      "endpoint",
+      "endpoints",
+      "controller",
+      "controllers",
+      "server",
+      "web api",
+      "الواجهة الخلفية"
+    ],
+    "application": [
+      "application",
+      "applications",
+      "usecase",
+      "usecases",
+      "service",
+      "services",
+      "handler",
+      "handlers",
+      "command",
+      "commands",
+      "query",
+      "queries",
+      "orchestration",
+      "التطبيق"
+    ],
+    "domain": [
+      "domain",
+      "domains",
+      "entity",
+      "entities",
+      "aggregate",
+      "aggregates",
+      "value object",
+      "value objects",
+      "domain model",
+      "النطاق"
+    ],
+    "persistence": [
+      "persistence",
+      "repository",
+      "repositories",
+      "database",
+      "db",
+      "db context",
+      "migration",
+      "migrations",
+      "data access",
+      "orm",
+      "sql",
+      "قاعدة البيانات"
+    ],
+    "shared-contracts": [
+      "shared",
+      "common",
+      "contract",
+      "contracts",
+      "shared kernel",
+      "types",
+      "interfaces",
+      "validation",
+      "utils",
+      "utilities",
+      "cross cutting"
+    ],
+    "infrastructure": [
+      "infrastructure",
+      "infra",
+      "platform",
+      "hosting",
+      "deploy",
+      "deployment",
+      "docker",
+      "ops",
+      "البنية التحتية"
+    ],
+    "tests": [
+      "test",
+      "tests",
+      "testing",
+      "spec",
+      "specs",
+      "unit test",
+      "integration test",
+      "e2e"
+    ],
+    "docs": [
+      "docs",
+      "documentation",
+      "readme",
+      "guide",
+      "guides",
+      "adr",
+      "adrs"
+    ],
+    "config": [
+      "config",
+      "configuration",
+      "settings",
+      "options",
+      "environment"
+    ],
+    "tooling": [
+      "tooling",
+      "tools",
+      "scripts",
+      "adapters",
+      "benchmarks",
+      "analyzers",
+      "automation",
+      "ci",
+      "pipeline",
+      "pipelines"
+    ]
+  },
+  "module_path_rules": {
+    "tests": [
+      "tests/**",
+      "test/**",
+      "**/tests/**",
+      "**/test/**",
+      "**/__tests__/**",
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/*.tests.*"
+    ],
+    "tooling": [
+      "tools/**",
+      "tooling/**",
+      "scripts/**",
+      "adapters/**",
+      "benchmarks/**",
+      ".github/**",
+      "ci/**"
+    ],
+    "docs": [
+      "docs/**",
+      "documentation/**",
+      "adr/**",
+      "adrs/**"
+    ],
+    "config": [
+      "config/**",
+      "configs/**",
+      "settings/**",
+      "**/configuration/**"
+    ],
+    "shared-contracts": [
+      "shared/**",
+      "common/**",
+      "src/shared/**",
+      "src/common/**",
+      "src/contracts/**",
+      "src/types/**",
+      "packages/shared/**",
+      "packages/contracts/**",
+      "packages/types/**",
+      "contracts/**",
+      "libs/shared/**",
+      "**/shared/**",
+      "**/common/**"
+    ],
+    "persistence": [
+      "src/persistence/**",
+      "src/data/**",
+      "src/infrastructure/persistence/**",
+      "persistence/**",
+      "**/persistence/**",
+      "data/**",
+      "db/**",
+      "migrations/**",
+      "**/migrations/**",
+      "src/repositories/**",
+      "**/repositories/**"
+    ],
+    "domain": [
+      "src/domain/**",
+      "domain/**",
+      "**/domain/**",
+      "src/entities/**",
+      "**/entities/**",
+      "src/aggregates/**"
+    ],
+    "application": [
+      "src/application/**",
+      "application/**",
+      "**/application/**",
+      "src/usecases/**",
+      "**/usecases/**",
+      "src/services/**",
+      "**/handlers/**",
+      "**/commands/**",
+      "**/queries/**"
+    ],
+    "infrastructure": [
+      "src/infrastructure/**",
+      "infrastructure/**",
+      "**/infrastructure/**",
+      "deploy/**",
+      "deployment/**",
+      "docker/**",
+      "ops/**"
+    ],
+    "frontend": [
+      "frontend/**",
+      "web/**",
+      "apps/web/**",
+      "apps/frontend/**",
+      "client/**",
+      "src/components/**",
+      "src/pages/**",
+      "src/views/**",
+      "src/features/**",
+      "src/hooks/**",
+      "src/styles/**",
+      "src/app/**",
+      "src/routes/**",
+      "**/*.tsx",
+      "**/*.jsx",
+      "**/*.vue",
+      "**/*.razor"
+    ],
+    "backend-api": [
+      "backend/**",
+      "back end/**",
+      "server/**",
+      "apps/api/**",
+      "src/api/**",
+      "**/api/**",
+      "src/controllers/**",
+      "**/controllers/**",
+      "src/endpoints/**",
+      "**/endpoints/**"
+    ]
+  },
+  "shared_path_markers": [
+    "shared",
+    "common",
+    "infrastructure"
+  ],
+  "typescript_aliases": {},
+  "critical_flows": {},
+  "semantic": {
+    "enabled": true,
+    "csharp": {
+      "enabled": true,
+      "dotnet": "dotnet",
+      "project": "semantic/csharp",
+      "configuration": "Release",
+      "cache_dir": "docs/architecture/semantic-cache/csharp",
+      "batch_size": 200,
+      "timeout_seconds": 300,
+      "build_if_missing": true,
+      "project_namespaces": []
+    },
+    "typescript": {
+      "enabled": true,
+      "app_dir": ".",
+      "tsconfig": "",
+      "cache_dir": "docs/architecture/semantic-cache/typescript",
+      "node": "node",
+      "batch_size": 250,
+      "timeout_seconds": 900
+    },
+    "max_semantic_edges_per_route": 20000
+  },
+  "execution_graph": {
+    "layer_rules": []
+  }
+}

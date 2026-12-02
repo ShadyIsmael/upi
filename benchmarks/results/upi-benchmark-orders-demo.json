@@ -1,0 +1,478 @@
+{
+  "aggregate": {
+    "budget_violations": 0,
+    "expected_total": 26,
+    "found_total": 26,
+    "module_accuracy": 5,
+    "precision_macro": 0.6714,
+    "precision_weighted": 0.5417,
+    "recall_macro": 1.0,
+    "recall_weighted": 1.0,
+    "scenarios": 5,
+    "selected_reading_tokens_total": 2609,
+    "selected_total": 48,
+    "zero_recall_routes": 0
+  },
+  "budget": 16000,
+  "engine_sha256": "ad7216e30f887d8e6b49e426b0f08fda5fbfd6bdac26742c7982d3c03149182a",
+  "fixture": "benchmarks/fixtures/orders-demo",
+  "fixture_sha256": "e252444f59bb2822024245231c174bbb916dd15382e00e53b22197e8eb0e2d14",
+  "indexed_files": 27,
+  "runtime": {
+    "generated_at_utc": "2026-12-02T21:09:41Z",
+    "python": "C:/Users/shady/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe",
+    "retrieval_sha256": "fc431d2df91065d383a761e53fceabef67efe49670078eadb7039c6ec685126f",
+    "route_seconds": {
+      "invoice-issue": 0.29707950000010896,
+      "order-placement": 0.20574560000386555,
+      "order-report": 0.1949956999887945,
+      "order-status": 0.2069065999967279,
+      "product-pricing": 0.20393930000136606
+    },
+    "use_ps1": false
+  },
+  "scenarios": [
+    {
+      "available_source_budget": 9600,
+      "budget_respected": true,
+      "critical_flow": null,
+      "expected_files": [
+        "backend/src/Billing.Application/Services/InvoiceService.cs",
+        "backend/src/Billing.Domain/Invoice.cs",
+        "backend/src/Billing.Persistence/Repositories/InvoiceRepository.cs"
+      ],
+      "expected_hop": "InvoiceService -> InvoiceRepository; Invoice domain value",
+      "expected_primary_module": "billing",
+      "found_files": [
+        "backend/src/Billing.Application/Services/InvoiceService.cs",
+        "backend/src/Billing.Domain/Invoice.cs",
+        "backend/src/Billing.Persistence/Repositories/InvoiceRepository.cs"
+      ],
+      "id": "invoice-issue",
+      "missing_files": [],
+      "module_matched": true,
+      "outside_reference": [],
+      "planning_state": "focused",
+      "precision": 1.0,
+      "primary_module": "billing",
+      "recall": 1.0,
+      "route_confidence": "medium",
+      "selected_count": 3,
+      "selected_files": [
+        {
+          "path": "backend/src/Billing.Application/Services/InvoiceService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 30
+        },
+        {
+          "path": "backend/src/Billing.Domain/Invoice.cs",
+          "read_mode": "full-file",
+          "reading_tokens": 36
+        },
+        {
+          "path": "backend/src/Billing.Persistence/Repositories/InvoiceRepository.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 15
+        }
+      ],
+      "source_reading_tokens": 81,
+      "task": "Investigate why invoice issuance totals are wrong during the billing run."
+    },
+    {
+      "available_source_budget": 9600,
+      "budget_respected": true,
+      "critical_flow": null,
+      "expected_files": [
+        "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "frontend/src/features/orders/api/orders.ts",
+        "frontend/src/features/orders/components/OrderPlacementForm.tsx"
+      ],
+      "expected_hop": "OrderPlacementForm -> api/orders -> OrdersController -> OrderPlacementService -> ProductPricingService",
+      "expected_primary_module": "orders",
+      "found_files": [
+        "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "frontend/src/features/orders/api/orders.ts",
+        "frontend/src/features/orders/components/OrderPlacementForm.tsx"
+      ],
+      "id": "order-placement",
+      "missing_files": [],
+      "module_matched": true,
+      "outside_reference": [
+        "backend/src/Catalog.Domain/Product.cs",
+        "backend/src/Catalog.Persistence/Repositories/ProductRepository.cs",
+        "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+        "backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "frontend/src/features/catalog/api/products.ts",
+        "frontend/src/features/catalog/components/ProductPicker.tsx"
+      ],
+      "planning_state": "needs-targeted-discovery",
+      "precision": 0.5385,
+      "primary_module": "orders",
+      "recall": 1.0,
+      "route_confidence": "medium",
+      "selected_count": 13,
+      "selected_files": [
+        {
+          "path": "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 73
+        },
+        {
+          "path": "backend/src/Catalog.Domain/Product.cs",
+          "read_mode": "full-file",
+          "reading_tokens": 50
+        },
+        {
+          "path": "backend/src/Catalog.Persistence/Repositories/ProductRepository.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 20
+        },
+        {
+          "path": "backend/src/Orders.Api/Controllers/OrdersController.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 86
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 13
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 17
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 54
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderStatusService.cs",
+          "read_mode": "full-file",
+          "reading_tokens": 136
+        },
+        {
+          "path": "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 14
+        },
+        {
+          "path": "frontend/src/features/catalog/api/products.ts",
+          "read_mode": "symbols",
+          "reading_tokens": 22
+        },
+        {
+          "path": "frontend/src/features/catalog/components/ProductPicker.tsx",
+          "read_mode": "full-file",
+          "reading_tokens": 62
+        },
+        {
+          "path": "frontend/src/features/orders/api/orders.ts",
+          "read_mode": "full-file",
+          "reading_tokens": 66
+        },
+        {
+          "path": "frontend/src/features/orders/components/OrderPlacementForm.tsx",
+          "read_mode": "symbols",
+          "reading_tokens": 69
+        }
+      ],
+      "source_reading_tokens": 682,
+      "task": "Fix order placement when the product total is not recalculated before submit."
+    },
+    {
+      "available_source_budget": 9600,
+      "budget_respected": true,
+      "critical_flow": null,
+      "expected_files": [
+        "backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+        "backend/src/Orders.Application/Services/IOrderReportService.cs",
+        "backend/src/Orders.Application/Services/OrderReportService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "frontend/src/features/orders/OrderReportPanel.tsx",
+        "frontend/src/features/orders/api/orderReports.ts"
+      ],
+      "expected_hop": "OrderReportPanel -> api/orderReports -> OrderReportsController -> OrderReportService -> OrderRepository",
+      "expected_primary_module": "orders",
+      "found_files": [
+        "backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+        "backend/src/Orders.Application/Services/IOrderReportService.cs",
+        "backend/src/Orders.Application/Services/OrderReportService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "frontend/src/features/orders/OrderReportPanel.tsx",
+        "frontend/src/features/orders/api/orderReports.ts"
+      ],
+      "id": "order-report",
+      "missing_files": [],
+      "module_matched": true,
+      "outside_reference": [
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+        "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "frontend/src/features/orders/api/orders.ts",
+        "frontend/src/features/orders/components/OrderPlacementForm.tsx"
+      ],
+      "planning_state": "needs-targeted-discovery",
+      "precision": 0.4615,
+      "primary_module": "orders",
+      "recall": 1.0,
+      "route_confidence": "low",
+      "selected_count": 13,
+      "selected_files": [
+        {
+          "path": "backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 88
+        },
+        {
+          "path": "backend/src/Orders.Api/Controllers/OrdersController.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 86
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 13
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderReportService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 17
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 17
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 78
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderReportService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 82
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderStatusService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 82
+        },
+        {
+          "path": "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 57
+        },
+        {
+          "path": "frontend/src/features/orders/OrderReportPanel.tsx",
+          "read_mode": "full-file",
+          "reading_tokens": 92
+        },
+        {
+          "path": "frontend/src/features/orders/api/orderReports.ts",
+          "read_mode": "symbols",
+          "reading_tokens": 44
+        },
+        {
+          "path": "frontend/src/features/orders/api/orders.ts",
+          "read_mode": "full-file",
+          "reading_tokens": 66
+        },
+        {
+          "path": "frontend/src/features/orders/components/OrderPlacementForm.tsx",
+          "read_mode": "symbols",
+          "reading_tokens": 69
+        }
+      ],
+      "source_reading_tokens": 791,
+      "task": "Fix order status report update not saving the edited draft."
+    },
+    {
+      "available_source_budget": 9600,
+      "budget_respected": true,
+      "critical_flow": null,
+      "expected_files": [
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+        "backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "frontend/src/features/orders/api/orders.ts"
+      ],
+      "expected_hop": "api/orders -> OrdersController -> OrderStatusService -> OrderRepository",
+      "expected_primary_module": "orders",
+      "found_files": [
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+        "backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "frontend/src/features/orders/api/orders.ts"
+      ],
+      "id": "order-status",
+      "missing_files": [],
+      "module_matched": true,
+      "outside_reference": [
+        "backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+        "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/IOrderReportService.cs",
+        "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/OrderReportService.cs",
+        "frontend/src/features/orders/OrderReportPanel.tsx",
+        "frontend/src/features/orders/OrderStatusPanel.tsx",
+        "frontend/src/features/orders/api/orderReports.ts",
+        "frontend/src/features/orders/components/OrderPlacementForm.tsx"
+      ],
+      "planning_state": "needs-targeted-discovery",
+      "precision": 0.3571,
+      "primary_module": "orders",
+      "recall": 1.0,
+      "route_confidence": "medium",
+      "selected_count": 14,
+      "selected_files": [
+        {
+          "path": "backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 88
+        },
+        {
+          "path": "backend/src/Orders.Api/Controllers/OrdersController.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 86
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 13
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderReportService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 17
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 17
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 78
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderReportService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 82
+        },
+        {
+          "path": "backend/src/Orders.Application/Services/OrderStatusService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 82
+        },
+        {
+          "path": "backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 57
+        },
+        {
+          "path": "frontend/src/features/orders/OrderReportPanel.tsx",
+          "read_mode": "full-file",
+          "reading_tokens": 92
+        },
+        {
+          "path": "frontend/src/features/orders/OrderStatusPanel.tsx",
+          "read_mode": "full-file",
+          "reading_tokens": 78
+        },
+        {
+          "path": "frontend/src/features/orders/api/orderReports.ts",
+          "read_mode": "symbols",
+          "reading_tokens": 44
+        },
+        {
+          "path": "frontend/src/features/orders/api/orders.ts",
+          "read_mode": "full-file",
+          "reading_tokens": 66
+        },
+        {
+          "path": "frontend/src/features/orders/components/OrderPlacementForm.tsx",
+          "read_mode": "symbols",
+          "reading_tokens": 69
+        }
+      ],
+      "source_reading_tokens": 869,
+      "task": "Trace why updating an order status through the API does not persist."
+    },
+    {
+      "available_source_budget": 9600,
+      "budget_respected": true,
+      "critical_flow": null,
+      "expected_files": [
+        "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+        "backend/src/Catalog.Domain/Product.cs",
+        "backend/src/Catalog.Persistence/Repositories/ProductRepository.cs",
+        "frontend/src/features/catalog/api/products.ts",
+        "frontend/src/features/catalog/components/ProductPicker.tsx"
+      ],
+      "expected_hop": "ProductPicker -> products.ts -> ProductPricingService -> ProductRepository",
+      "expected_primary_module": "catalog",
+      "found_files": [
+        "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+        "backend/src/Catalog.Domain/Product.cs",
+        "backend/src/Catalog.Persistence/Repositories/ProductRepository.cs",
+        "frontend/src/features/catalog/api/products.ts",
+        "frontend/src/features/catalog/components/ProductPicker.tsx"
+      ],
+      "id": "product-pricing",
+      "missing_files": [],
+      "module_matched": true,
+      "outside_reference": [],
+      "planning_state": "focused",
+      "precision": 1.0,
+      "primary_module": "catalog",
+      "recall": 1.0,
+      "route_confidence": "medium",
+      "selected_count": 5,
+      "selected_files": [
+        {
+          "path": "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 32
+        },
+        {
+          "path": "backend/src/Catalog.Domain/Product.cs",
+          "read_mode": "full-file",
+          "reading_tokens": 50
+        },
+        {
+          "path": "backend/src/Catalog.Persistence/Repositories/ProductRepository.cs",
+          "read_mode": "symbols",
+          "reading_tokens": 20
+        },
+        {
+          "path": "frontend/src/features/catalog/api/products.ts",
+          "read_mode": "symbols",
+          "reading_tokens": 22
+        },
+        {
+          "path": "frontend/src/features/catalog/components/ProductPicker.tsx",
+          "read_mode": "full-file",
+          "reading_tokens": 62
+        }
+      ],
+      "source_reading_tokens": 186,
+      "task": "Fix product pricing lookup used by the catalog picker."
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "_note": "Regression expectations for the EXPOSED, synthetic orders-demo fixture. They are not acceptance answers and must never be copied into upi_config.json as critical_flows. The engine never reads this file; only run_benchmark.py does. Expected sets were verified against the fixture source by hand.",
+  "fixture": "orders-demo",
+  "budget": 16000,
+  "scenarios": [
+    {
+      "id": "order-placement",
+      "task": "Fix order placement when the product total is not recalculated before submit.",
+      "expected_primary_module": "orders",
+      "expected_hop": "OrderPlacementForm -> api/orders -> OrdersController -> OrderPlacementService -> ProductPricingService",
+      "expected_files": [
+        "frontend/src/features/orders/components/OrderPlacementForm.tsx",
+        "frontend/src/features/orders/api/orders.ts",
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+        "backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+      ]
+    },
+    {
+      "id": "order-status",
+      "task": "Trace why updating an order status through the API does not persist.",
+      "expected_primary_module": "orders",
+      "expected_hop": "api/orders -> OrdersController -> OrderStatusService -> OrderRepository",
+      "expected_files": [
+        "frontend/src/features/orders/api/orders.ts",
+        "backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "backend/src/Orders.Application/Services/IOrderStatusService.cs",
+        "backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+      ]
+    },
+    {
+      "id": "order-report",
+      "task": "Fix order status report update not saving the edited draft.",
+      "expected_primary_module": "orders",
+      "expected_hop": "OrderReportPanel -> api/orderReports -> OrderReportsController -> OrderReportService -> OrderRepository",
+      "expected_files": [
+        "frontend/src/features/orders/OrderReportPanel.tsx",
+        "frontend/src/features/orders/api/orderReports.ts",
+        "backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+        "backend/src/Orders.Application/Services/IOrderReportService.cs",
+        "backend/src/Orders.Application/Services/OrderReportService.cs",
+        "backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+      ]
+    },
+    {
+      "id": "invoice-issue",
+      "task": "Investigate why invoice issuance totals are wrong during the billing run.",
+      "expected_primary_module": "billing",
+      "expected_hop": "InvoiceService -> InvoiceRepository; Invoice domain value",
+      "expected_files": [
+        "backend/src/Billing.Application/Services/InvoiceService.cs",
+        "backend/src/Billing.Persistence/Repositories/InvoiceRepository.cs",
+        "backend/src/Billing.Domain/Invoice.cs"
+      ]
+    },
+    {
+      "id": "product-pricing",
+      "task": "Fix product pricing lookup used by the catalog picker.",
+      "expected_primary_module": "catalog",
+      "expected_hop": "ProductPicker -> products.ts -> ProductPricingService -> ProductRepository",
+      "expected_files": [
+        "frontend/src/features/catalog/components/ProductPicker.tsx",
+        "frontend/src/features/catalog/api/products.ts",
+        "backend/src/Catalog.Application/Services/ProductPricingService.cs",
+        "backend/src/Catalog.Persistence/Repositories/ProductRepository.cs",
+        "backend/src/Catalog.Domain/Product.cs"
+      ]
+    }
+  ]
+}
