@@ -1,7 +1,9 @@
 # UPI Source-to-Feature Traceability
 
-**Date:** 2026-12-02 · **Baseline:** UPI 1.2.0 (`C:\Projects\pmo\tools\upi`, HEAD `29a795a7`)
-**Provenance labels:** `VERBATIM` — byte-identical to the baseline · `MODIFIED` — baseline code with neutralisation only · `NEW` — written for the consolidation · `REWRITTEN` — new implementation of an existing artefact's intent · `EXCLUDED` — deliberately not carried.
+**Date:** 2026-12-03 · **Baseline:** UPI 1.2.0 (`C:\Projects\pmo\tools\upi`, HEAD `29a795a7`) · **Current:** UPI 1.3.0 Phase 2
+**Provenance labels:** `VERBATIM` — byte-identical to the baseline · `MODIFIED` — baseline code with neutralisation and/or Phase-2 changes · `NEW` — written for the consolidation or Phase 2 · `REWRITTEN` — new implementation of an existing artefact's intent · `EXCLUDED` — deliberately not carried.
+
+Phase-2 hashes replace the Phase-1 values for every file touched by semantic integrity work; untouched files keep their Phase-1 hash.
 
 SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pins `eol=lf` so checkouts hash identically.
 
@@ -9,19 +11,20 @@ SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pi
 
 | Feature | File | Provenance | SHA-256 | Notes |
 |---|---|---|---|---|
-| CLI, indexing lifecycle, manifest publish/validate, config hash, parsing, heuristic graph, ranking, budget, critical-flow gate | `upi.py` | MODIFIED | `ad7216e30f887d8e6b49e426b0f08fda5fbfd6bdac26742c7982d3c03149182a` | Handoff owner/rules de-projectised (see §1 note); engine versions, ranking, budget and gate logic unchanged |
-| Execution-flow discovery (relation weights, bounded BFS frontier, test exclusion) | `execution_flow.py` | VERBATIM | `4a5a078b4adaf4e7cb640f03f38e1ed20f5636b86819bcce5d0e4fcd4c2fa7ba` | Generic `/features/` frontend heuristic retained |
+| CLI, indexing lifecycle, manifest publish/validate, config hash, parsing, heuristic graph, ranking, budget, critical-flow gate; Phase 2: provider status/fingerprints, cache audit, unresolved classification, semantic coverage, reachability wiring | `upi.py` | MODIFIED | `e118644adb2d5228d56221c65c4fdec739b8766d42b42e343943ffde23dbfa95` | Handoff rules de-projectised; ranking, budget and gate logic unchanged; engine 1.3.0 / graph 5 |
+| Execution-flow discovery (relation weights, bounded BFS frontier, test exclusion); Phase 2: `production_reachability()` delegation | `execution_flow.py` | MODIFIED | `af066f77435947e09d23de0fb81c2f5c7aff8cd7312f3ed80c5fed39f37fc7e4` | Generic `/features/` frontend heuristic retained |
+| Static production reachability (entry points, routes, active/lazy/test-only/retired/shared, deterministic, non-writing) | `reachability.py` | NEW | `d3250ac36299a1a2e332e2ea23e3f9ec24204b3716708148255e531afd5d25b8` | Generic import/JSX mechanisms only; no application names; `upi-reachability/1` |
 | Windows launcher and interpreter discovery | `upi.ps1` | VERBATIM | `5cfe5d6e2b157f3f450982c3f7b80d5b9224273f63a12da1674f9390f033977d` | UPI_PYTHON → python/python3/py −3 → local runtime; skips `WindowsApps` |
-| Semantic merge, confidence tiers, cross-layer synthesis, snapshot indexes | `execution_graph.py` | MODIFIED | `90c7798fe41ca1d2d1603b73dd7ef6ae2fc3dd913437634f7333784a67cea1d9` | Generic 30-rule layer table + `execution_graph.layer_rules`; extension-based language subset; project-path removal |
-| C# provider driver | `semantic_cs.py` | MODIFIED | `50b22c1699e61941f3c9db2ca20d1387e807f2d90e4448e6a31145dcc6511f69` | `project_namespaces → --namespace-prefixes`; project auto-discovery; cache unchanged |
-| TypeScript provider driver | `semantic_ts.py` | MODIFIED | `b7d7c12ec0fa6a69ce6338638935dafb770abd6fbc03b56a9018f9f7c01094f3` | `app_dir` default `.` + tsconfig discovery; no product app path |
+| Semantic merge, confidence tiers, cross-layer synthesis, snapshot indexes; Phase 2: segment-aware endpoint matching, placeholder normalisation, method matching, endpoint provenance | `execution_graph.py` | MODIFIED | `8bbd1b0e11416f96781102af9d6e4c80847ecb0fec1a7b76a23678895a1d7c01` | Generic 30-rule layer table + `execution_graph.layer_rules`; extension-based language subset; project-path removal |
+| C# provider driver; Phase 2: `provider_status`, version probe, fingerprint, record version stamp | `semantic_cs.py` | MODIFIED | `b6947d6bca7cc58f89f976b4d1bb16c2f72850f63b07ca55ce79f54cf5db34a3` | `project_namespaces → --namespace-prefixes`; project auto-discovery; `PROVIDER_VERSION 1.3.0` |
+| TypeScript provider driver; Phase 2: `provider_status`, node probe, fingerprint, degradation kinds | `semantic_ts.py` | MODIFIED | `7da16efa20bd405846cf4e622e2b603929d2cacc431a7f0e5814af2870181e5d` | `app_dir` default `.` + tsconfig discovery; no product app path; `PROVIDER_VERSION 1.3.0` |
 | C# analyser — shared models | `semantic/csharp/Analyzer.cs` | VERBATIM | `2fccde65b8bcfc19f62a5ac22217d0bde9eb2c41e6fa7a33ce639fae5f6e7648` | — |
-| C# analyser — CLI/orchestration | `semantic/csharp/Program.cs` | MODIFIED | `17b7efe0ce04acff1b3213a1969d6dceaa603646fa3665b855ca0bbb80e04975` | `NEXUS.Api` +1000 preference removed; `--namespace-prefixes`; deterministic bin ranking |
+| C# analyser — CLI/orchestration | `semantic/csharp/Program.cs` | MODIFIED | `05783e1a70da1daea148523233aff262d40e593a2c4051f901a3dfd780121191` | `NEXUS.Api` +1000 preference removed; `--namespace-prefixes`; deterministic bin ranking; Phase-2 provider version/diagnostic output |
 | C# analyser — Roslyn semantics | `semantic/csharp/SemanticAnalyzer.cs` | MODIFIED | `2461a46fbde9b7f2a174ad76265af104d81f15003a1a0cfc8bf2bded3f86ce0a` | Optional namespace prefixes; empty = no constraint |
 | C# analyser project | `semantic/csharp/UpiSemantic.csproj` | VERBATIM | `e9a6be01efbf9336d956bd9b521e1ce4604c626785f763cbe7e8b7c56837971d` | net10.0, Microsoft.CodeAnalysis.CSharp 4.14.0 |
-| TypeScript analyser | `semantic/typescript/analyze.mjs` | MODIFIED | `a9729fb01f951f6b21d689722ad1a731154219eeec19a9d3d08eed2a291e665c` | `appDir` default `.` + discovery; fetch records resolve the analysing/api-client file, not a fixed path |
-| Neutral default configuration | `upi_config.json` | NEW | `5b4d14f04fe87b626707fdb3b65d22dbb06951c50bffd4e6bd40dc6d96bdf454` | 11 generic modules, `critical_flows {}`, no project paths/aliases |
-| Configuration JSON Schema | `config/upi_config.schema.json` | NEW | — | Draft-07, `x-upi.configHashKeys`, validation notes |
+| TypeScript analyser | `semantic/typescript/analyze.mjs` | MODIFIED | `8fffb9cd565e2a42fa11f5e5df70e42c9f9be7452ac6783e0f9d16f310f2156c` | `appDir` default `.` + discovery; fetch records resolve the analysing/api-client file, not a fixed path; Phase-2 version/diagnostic output |
+| Neutral default configuration | `upi_config.json` | NEW | `25d71b99861bcf4ee36fc92db281e11150997d787a847675e5d0ce06c1ca73c5` | 11 generic modules, `critical_flows {}`, no project paths/aliases; Phase 2 adds `.tmp` exclusion and semantic fingerprint documentation |
+| Configuration JSON Schema | `config/upi_config.schema.json` | NEW | `ccca69482fd89b9ee2f55ac1290772999b6dd46a31bcd101ca36b82490fc50a9` | Draft-07, `x-upi.configHashKeys`, validation notes; Phase-2 semantic fingerprint description |
 
 **Removed literals (upi.py):** `apps/web-react/`, `apps/api/`, `/nexus.persistence/`, React/EF-specific handoff rules, task term `ef` → generic stack/extension-derived ownership and checks (see `UPI-CANONICAL-BASELINE-REPORT.md` §7).
 
@@ -42,7 +45,13 @@ SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pi
 | Artefact | File(s) | Provenance | Notes |
 |---|---|---|---|
 | Portable test toolkit | `tests/upi_testkit.py` | NEW | Temp-workspace builder, config installer, CLI runner |
-| Unit/regression suite | `tests/test_upi.py` (19), `tests/test_regression.py` (8) | REWRITTEN | Neutral `orders` fixtures; equivalent coverage of the 18 baseline tests plus contamination/neutrality/degradation/determinism/exit-code regressions |
+| Unit/regression suite | `tests/test_upi.py` (18), `tests/test_regression.py` (9) | REWRITTEN | Neutral `orders` fixtures; equivalent coverage of the baseline tests plus contamination/neutrality/degradation/determinism/exit-code regressions |
+| Phase-2 provider tests | `tests/test_phase2_providers.py` (13) | NEW | Lifecycle metadata, degradation kinds, fingerprint stability, record classification, TS package-version handling |
+| Phase-2 execution-graph tests | `tests/test_phase2_execution_graph.py` (12) | NEW | Endpoint matching, placeholder normalisation, method rejection, direction, ambiguity guards, full cross-layer chain |
+| Phase-2 reachability tests | `tests/test_phase2_reachability.py` (15) | NEW | Entry/route discovery, active/lazy/test-only/orphan/shared classification, determinism, non-writing, degradation |
+| Phase-2 freshness tests | `tests/test_phase2_index_integrity.py` (10) | NEW | Fingerprints, provider-scoped invalidation, cache purge/backfill, unresolved classification, structural-vs-semantic |
+| Phase-2 independent verification | `tests/test_phase2_verification.py` (12) | NEW | Fail-on-old-defect regressions: providers_available, INDEX wording, deletion purge, full-vs-incremental, router consumption, neutrality, reachability contract |
+| Phase-2 machine-readable results | `docs/UPI-PHASE2-VERIFICATION-RESULTS.json` | NEW | Engine/host/index/provider/test/routing/benchmark metrics with explicit `not_verified` list |
 | Test-only configuration | `tests/fixtures/upi_config.test.json` | NEW | Complete neutral config; two test-only flows (`order_status_update`, `order_report_update`); never installed into a project |
 | Suite documentation | `tests/README.md` | NEW | Run instructions and non-acceptance caveat |
 | Neutral benchmark fixture | `benchmarks/fixtures/orders-demo/**` (27 source files + fixture config) | NEW | Synthetic C#/TS repository, heuristic-only config, `critical_flows {}` |

@@ -99,11 +99,11 @@ The hash is stored as `config_sha256` in every snapshot manifest. Consequences:
 | Change | Snapshot effect | Work performed on next command |
 |---|---|---|
 | Any of the eight index keys | incompatible manifest (`config_sha256` differs) → `fresh()` forces `scan(force=True)` | full re-parse of all indexed files, edge rebuild, new snapshot |
-| `engine_version` differs from `1.2.0` | incompatible → forced rescan | full re-parse |
+| `engine_version` differs from `1.3.0` | incompatible → forced rescan | full re-parse |
 | `manifest.schema_version` differs from `2` | incompatible → forced rescan | full re-parse |
-| `graph_version` differs from `4` | graph-refresh path | dependency edges rebuilt from existing file/symbol metadata; source files are **not** re-read (`parsed: 0`) |
+| `graph_version` differs from `5` | graph-refresh path | dependency edges rebuilt from existing file/symbol metadata; source files are **not** re-read (`parsed: 0`) |
 | `critical_flows` edited | none | routing reads the new flows immediately; the incremental index is untouched (covered by the engine test `test_route_only_critical_flow_config_change_keeps_incremental_index`) |
-| `semantic` edited | none | providers refresh/disable on the next scan or publish; semantic indexes appear in the next snapshot |
+| `semantic` analysis fields edited (enablement, project, app_dir, tsconfig, namespace prefixes) | none at manifest level | that provider's content fingerprint changes, its cached records are invalidated and re-analysed on the next scan; the other provider is untouched. Runtime fields (`dotnet`, `node`, cache paths, batch size, timeouts) are excluded from the fingerprint and never invalidate |
 | `execution_graph` edited | none | nothing (unused) |
 
 Practical rule: **routing/governance edits are cheap; index-affecting edits cost a full reparse.** This is
@@ -190,8 +190,14 @@ Example (illustrative only, not approved vocabulary):
 
 ## 8. Semantic provider keys
 
-`semantic` is not part of `config_hash`. Every provider failure is reported in scan/route output and
-degrades to heuristic-only analysis.
+`semantic` is not part of `config_hash`. Every provider failure is reported in scan/route/validate
+output with a degradation kind (`dotnet-missing`, `typescript-missing`, `build-failed`, …) and a
+remediation string, and degrades to heuristic-only analysis. Each provider carries a content
+fingerprint over its driver/analyser bytes, the analysis-relevant configuration subset and its
+`PROVIDER_VERSION`; a change to that fingerprint invalidates only that provider's cached records.
+Cache records whose source file was deleted, whose SHA no longer matches, whose provider version is
+incompatible or whose schema is legacy are purged by the post-scan cache audit, and `INDEX.md` reports
+`providers_available` from loaded fresh records plus reported provider status.
 
 ### C# (`semantic.csharp`)
 
@@ -205,9 +211,10 @@ degrades to heuristic-only analysis.
 | `batch_size` | `200` | Files per analyzer invocation. |
 | `timeout_seconds` | `300` | Per invocation. |
 | `build_if_missing` | `true` | Build the analyzer when the assembly is absent. |
-| `project_namespaces` | `[]` | **Not read by engine 1.2.0** (documentation/forward compatibility). |
+| `project_namespaces` | `[]` | Namespace prefixes passed to the analyser as `--namespace-prefixes` (empty = no constraint). |
 
-Requires .NET SDK 10 and a one-time NuGet restore.
+Requires a .NET SDK that can target `net10.0` (SDK 10 or newer) and a one-time NuGet restore. Verified
+in Phase 2 with SDK 11.0.100.
 
 ### TypeScript (`semantic.typescript`)
 
@@ -226,10 +233,10 @@ Requires Node and the analysed app's own `typescript` package.
 
 Known engine limitations for the neutral default (configuration cannot fix them):
 
-- `execution_graph._language_subset()` still filters TypeScript refresh paths to `apps/web-react/`, and
-  `semantic_ts.py` enumerates sources under `<app_dir>/src`. With `app_dir: "."` no TS candidates are
-  produced, so TypeScript semantic edges stay absent until a project sets a real `app_dir` and the
-  engine's hard-coded prefix is addressed in the engine track.
+- `semantic_ts.py` enumerates sources under `<app_dir>/src`; with `app_dir: "."` and this repository's
+  layout no TS candidates are produced. The language subset is extension-based (no hardcoded app
+  path), so a project that sets a real `app_dir` and installs the app's `typescript` package gets TS
+  edges. Until then the provider reports `typescript-missing` rather than pretending to be operational.
 - `max_semantic_edges_per_route` caps routing work only; it does not cap cache size.
 
 ## 9. Validation and governance

@@ -147,14 +147,22 @@ engine or configuration, then refresh, instead of editing them.
 - `watch` is a foreground convenience while running; no background daemon is installed. Pre-task refresh
   is the safety net.
 
-## Phase-1 status
+## Status (Phase 1 consolidation, Phase 2 semantic integrity)
 
-This is the canonical UPI consolidation: engine 1.2.0, manifest schema 2, graph version 4, consolidated
-from the two reference application repositories and deliberately stripped of their project vocabulary,
-configuration templates and benchmark-derived critical flows.
+Phase 1 consolidated the engine from the two reference application repositories and deliberately
+stripped their project vocabulary, configuration templates and benchmark-derived critical flows.
 
-No production or release version is assigned in Phase 1. Semantic acceptance targets are not met and are
-tracked in `docs/UPI-ENGINE-ISSUE-REGISTER.md`; internal benchmark scores are not release evidence. The
-adapters under `adapters/` are thin pointers installed by copying one directory into a runtime's skill or
-rules path; no deployment is performed by this repository. Repository-specific configuration, indexes,
-critical-flow definitions and architecture policy stay in the consuming repository.
+Phase 2 (engine **1.3.0**, manifest schema 2, graph version 5) adds: verified build/execution and
+lifecycle metadata for the semantic providers (installed / available / operational /
+previously-executed, fingerprints, degradation and remediation), classified unresolved facts,
+content-fingerprint cache invalidation with orphaned/stale-record purging, full-vs-incremental
+equivalence guarantees, separate structural-integrity and semantic-coverage reporting in `validate`,
+and static production-reachability evidence (`upi-reachability/1`, never runtime-proven) in route
+manifests. Evidence: `docs/UPI-PHASE2-SEMANTIC-INTEGRITY-REPORT.md` and `docs/UPI-PHASE2-VERIFICATION-RESULTS.json`.
+
+No production or release version is assigned; Phase-2 results are pending Product Owner acceptance.
+Semantic acceptance targets are not met and are tracked in `docs/UPI-ENGINE-ISSUE-REGISTER.md`; internal
+benchmark scores are not release evidence. The adapters under `adapters/` are thin pointers installed by
+copying one directory into a runtime's skill or rules path; no deployment is performed by this
+repository. Repository-specific configuration, indexes, critical-flow definitions and architecture
+policy stay in the consuming repository.

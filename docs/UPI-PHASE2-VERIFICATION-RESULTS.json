@@ -1,0 +1,179 @@
+{
+  "schema": "upi-phase2-results/1",
+  "generated_at_utc": "2026-12-02T22:30:00Z",
+  "engine": {
+    "engine_version": "1.3.0",
+    "manifest_schema": 2,
+    "graph_version": 5,
+    "analyzer": "UPI-v1.3-semantic-heuristic",
+    "canonical_snapshot": "20261202T220510-28c1c3a",
+    "git_head_at_measurement": "efdb0fe59be8d2d0596e999f921ef171f69c3c2a"
+  },
+  "host": {
+    "os": "Windows 10.0.26300",
+    "python": "3.12.14",
+    "python_path": "C:/Users/shady/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe",
+    "node": "24.18.0",
+    "dotnet_sdk": "11.0.100",
+    "tiktoken": false,
+    "token_counts": "estimated:chars/3.5"
+  },
+  "canonical_index": {
+    "indexed_files": 53,
+    "indexed_symbols": 532,
+    "graph_edges": 172,
+    "graph_edges_after_semantic_merge": 263,
+    "semantic_edges": 69,
+    "semantic_edges_by_confidence": {"compiler-confirmed": 66, "inferred": 3},
+    "semantic_edges_by_provider": {"csharp": 69},
+    "semantic_coverage_percent": 70.0,
+    "eligible_files": 30,
+    "recorded_files": 21,
+    "unresolved_total": 18,
+    "unresolved_by_class": {
+      "external-dependency": 18,
+      "dynamic-reference": 0,
+      "unsupported-syntax": 0,
+      "analyzer-limitation": 0,
+      "missing-symbol": 0,
+      "stale-data": 0,
+      "genuine-defect": 0,
+      "unclassified": 0
+    },
+    "semantic_complete": false,
+    "execution_path_complete": false,
+    "validate_exit_code": 0
+  },
+  "providers": {
+    "csharp": {
+      "installed": true,
+      "available": true,
+      "operational": true,
+      "previously_executed": true,
+      "provider_version": "1.3.0",
+      "status": "operational",
+      "last_executed": "2026-12-02T22:03:26+00:00",
+      "records_cached": 21,
+      "records_fresh": 21,
+      "records_stale": 0,
+      "records_orphaned": 0,
+      "records_incompatible": 0,
+      "coverage_percent": 100.0,
+      "degradation_kind": null,
+      "evidence": "real Roslyn build and execution; independent verification agent measured 69 edges / 66 compiler-confirmed, and recovery to the same 69 after an absent-dotnet run"
+    },
+    "typescript": {
+      "installed": true,
+      "available": false,
+      "operational": false,
+      "previously_executed": false,
+      "provider_version": "1.3.0",
+      "status": "installed",
+      "reason": "typescript package not installed under the app dir or repo root",
+      "degradation_kind": "typescript-missing",
+      "remediation": "install the app's own typescript 5.x dependency",
+      "coverage_percent": 0.0
+    }
+  },
+  "tests": {
+    "command": "python -m unittest discover -s tests",
+    "result": "OK",
+    "count": 89,
+    "duration_seconds": 17.153,
+    "modules": {
+      "tests/test_upi.py": 18,
+      "tests/test_regression.py": 9,
+      "tests/test_phase2_providers.py": 13,
+      "tests/test_phase2_execution_graph.py": 12,
+      "tests/test_phase2_reachability.py": 15,
+      "tests/test_phase2_index_integrity.py": 10,
+      "tests/test_phase2_verification.py": 12
+    },
+    "pre_phase2_baseline": 27
+  },
+  "routing": {
+    "task": "Inspect semantic provider cache audit",
+    "budget": 16000,
+    "source_budget": 9600,
+    "route_seconds": [0.335, 0.286, 0.301],
+    "median_seconds": 0.301,
+    "planning_state": "focused",
+    "selected_files": 5,
+    "source_reading_tokens": 7606,
+    "hard_budget_enforced": true,
+    "budget_violation": false,
+    "semantic_edges_indexed": 263,
+    "semantic_edges_used": 31,
+    "reachability": {
+      "schema": "upi-reachability/1",
+      "evidence_tier": "statically-extracted",
+      "runtime_proven": false,
+      "summary": {
+        "entry_points": 9,
+        "route_registrations": 1,
+        "active_components": 0,
+        "inactive_candidates": 27,
+        "lazy_loaded": 0,
+        "test_only": 0,
+        "retired_or_duplicate": 0,
+        "shared_dependencies": 0
+      }
+    }
+  },
+  "benchmark": {
+    "harness": "benchmarks/run_benchmark.py",
+    "command": "python benchmarks/run_benchmark.py --output-prefix .tmp/bench-phase2",
+    "aggregate": {
+      "scenarios": 5,
+      "expected_total": 26,
+      "selected_total": 48,
+      "found_total": 26,
+      "recall_weighted": 1.0,
+      "precision_weighted": 0.5417,
+      "recall_macro": 1.0,
+      "precision_macro": 0.6714,
+      "module_accuracy": 5,
+      "budget_violations": 0,
+      "zero_recall_routes": 0,
+      "selected_reading_tokens_total": 2609
+    },
+    "baseline_phase1_aggregate": {
+      "recall_weighted": 1.0,
+      "precision_weighted": 0.5417,
+      "selected_reading_tokens_total": 2609,
+      "budget_violations": 0
+    },
+    "per_scenario_rows_identical_to_baseline": true,
+    "raw_retrieval_sha256_phase2": "c0e90f30fdbde777291f4cfc2010401c270ef74c471e0fd82369f6b90002f570",
+    "raw_retrieval_sha256_phase1": "fc431d2df91065d383a761e53fceabef67efe49670078eadb7039c6ec685126f",
+    "hash_note": "the retrieval payload includes engine_sha256, so the raw hash necessarily changes with any engine edit; scenario rows are identical"
+  },
+  "neutrality": {
+    "graphify_references_in_runtime_tree": 0,
+    "benchmark_task_or_expected_path_leaks_in_engine_or_default_config": 0,
+    "shipped_default_critical_flows": {},
+    "reference_repositories_modified_by_this_work": false
+  },
+  "clean_clone": {
+    "engine_commit": "6474b55",
+    "init_exit_code": 0,
+    "init_seconds_cold": 17.3,
+    "validate_exit_code": 0,
+    "route_exit_code": 0,
+    "route_planning_state": "focused",
+    "route_source_reading_tokens": 7467,
+    "route_source_budget": 9600,
+    "route_hard_budget_enforced": true,
+    "providers_available": ["csharp"],
+    "reachability_schema": "upi-reachability/1",
+    "reachability_runtime_proven": false,
+    "tests": "89 OK in 15.8 s",
+    "note": "scratch local clone checked out at 6474b55, no shared index or cache; deleted after verification"
+  },
+  "not_verified": [
+    "Phase-3 sealed acceptance scenarios were not re-run; no new recall/precision target is claimed.",
+    "The reference repositories were not re-indexed or routed by this integration; prior read-only agent checks are reported, not reproduced.",
+    "TypeScript semantic edges remain absent on this host because the analysed tree has no local typescript package.",
+    "Runtime dependency-injection wiring and runtime rendering are not proven; reachability is a labelled static hypothesis."
+  ]
+}

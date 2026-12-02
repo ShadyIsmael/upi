@@ -2,7 +2,7 @@
 
 UPI indexes a repository and routes a natural-language task to the smallest set of files (and, when available, symbols) that execution evidence supports — inside a hard token budget. It is stdlib-first Python, writes its index into the target project's `docs/architecture/`, and never sends source code anywhere.
 
-**This repository is the canonical Phase 1 consolidation** of UPI 1.2.0: one engine, one neutral default configuration, one skill definition, a reproducible test suite and a neutral benchmark baseline. No production version was assigned in Phase 1.
+**This repository is the canonical UPI engine**, consolidated in Phase 1 (1.2.0) and hardened in Phase 2 (**1.3.0**, manifest schema 2, graph version 5): one engine, one neutral default configuration, one skill definition, a reproducible test suite (89 tests) and a neutral benchmark baseline. Phase 2 adds verified semantic-provider execution and lifecycle metadata, classified unresolved facts, static production-reachability evidence, and index-freshness guarantees. No production or release version is assigned; Phase-2 results await Product Owner acceptance.
 
 ## Quick start
 
@@ -20,7 +20,7 @@ python3 upi.py validate --root .
 python3 upi.py route --root . --task "add pagination to the orders endpoint" --budget 16000
 ```
 
-Requires Python ≥ 3.10. Optional semantic providers: .NET SDK 10 (C#) and Node + the project's `typescript` package (TypeScript). Without them, routing degrades to heuristic-only edges.
+Requires Python ≥ 3.10. Optional semantic providers: .NET SDK 10+ (C#) and Node + the project's `typescript` package (TypeScript). Without them, routing degrades to heuristic-only edges, and `validate` reports the degradation kind and remediation instead of claiming semantic coverage.
 
 ## Commands
 
