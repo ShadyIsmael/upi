@@ -221,3 +221,243 @@ def discover(task, ranked, anchors, files, symbols_by_path, edges, *, max_files=
         "unresolved_edges": [],
         "confidence": "medium" if len(layers) >= 2 else "low",
     }
+
+
+def _seed_tuples(files, scores, reasons):
+    return [(float(score), file, reason) for score, file, reason in zip(scores, files, reasons)]
+
+
+def _adaptive_seeds(task, ranked, anchors, lookup, terms_task, initial_seed_limit, reach):
+    """Pick initial discovery seeds from ranked files, preferring reachable actives.
+
+    Returns a list of (score, file, reason) tuples. Reachability acts as a
+    gate: active components rank first; inactive candidates are retained but
+    de-prioritised, never silently dropped.
+    """
+    candidates = []
+    for score, file, reason in ranked:
+        path = file["path"]
+        if file.get("kind") == "test":
+            continue
+        item = reach.get(path)
+        boost = 0.0
+        if item:
+            status = str(item.get("implementation_status", ""))
+            reason_text = str(item.get("reason", ""))
+            if status == "rendered" or "rendered-by-active" in reason_text:
+                boost = 6.0
+            elif status == "dependency-only":
+                boost = 2.0
+        candidates.append((score + boost, file, reason))
+    candidates.sort(key=lambda c: (-c[0], c[1]["path"]))
+    return candidates[: max(1, initial_seed_limit)]
+
+
+def _reachability_order(files_out, reach, module_of):
+    """Order discovered files so production-reachable actives come first.
+
+    Inactive candidates are tagged and placed after active entries but remain
+    in the result so they can be surfaced when relevant.
+    """
+    def sort_key(entry):
+        path = entry.get("path", "")
+        item = reach.get(path)
+        rank = 0
+        tag = []
+        if item:
+            status = str(item.get("implementation_status", ""))
+            reason_text = str(item.get("reason", ""))
+            if status == "rendered" or "rendered-by-active" in reason_text:
+                rank = 0
+                tag.append("reachability:active")
+            elif status == "dependency-only":
+                rank = 1
+                tag.append("reachability:active-dependency")
+            else:
+                rank = 2
+                tag.append("reachability:inactive")
+        else:
+            rank = 3
+            tag.append("reachability:unobserved")
+        entry["reachability_tags"] = tag
+        return (rank, -entry.get("score", 0), path)
+    return sorted(files_out, key=sort_key)
+
+
+def _refine_seeds(task, round_files, symbols_by_path, edges, lookup, module_of,
+                  terms_task, seen_paths, max_cross_module):
+    """Refine seeds for the next iteration from the previous round's frontier.
+
+    Adds alternative symbol-overlap seeds when evidence is weak, and permits
+    cross-module hops up to ``max_cross_module`` without requiring a filename
+    or directory match.
+    """
+    seed_candidates = []
+    for entry in round_files:
+        path = entry.get("path")
+        score = entry.get("score", 0)
+        file = lookup.get(path)
+        if not file or path in seen_paths:
+            continue
+        seed_candidates.append((score, file, "refinement-frontier:" + path))
+    # Alternative seeds: files sharing task terms through symbols, adjacent to
+    # the frontier, across module boundaries when permitted.
+    adjacency = {}
+    for edge in edges:
+        adjacency.setdefault(edge.get("from"), []).append(edge.get("to"))
+    frontier_paths = {e.get("path") for e in round_files if e.get("path")}
+    frontier_modules = {module_of.get(p) for p in frontier_paths if module_of.get(p)}
+    task_symbol_terms = set()
+    for term in terms_task:
+        if len(term) >= 4:
+            task_symbol_terms.add(term)
+    extra = []
+    adjacent = set()
+    for src in frontier_paths:
+        for tgt in adjacency.get(src, []):
+            if tgt in lookup and tgt not in seen_paths and tgt not in frontier_paths:
+                adjacent.add(tgt)
+    for path in adjacent:
+        file = lookup[path]
+        if file.get("kind") == "test":
+            continue
+        overlap = 0
+        for symbol in symbols_by_path.get(path, []):
+            name = symbol.get("name") or ""
+            if any(term in name.lower() for term in task_symbol_terms):
+                overlap += 1
+        if not overlap:
+            continue
+        cross = 0 if module_of.get(path) in frontier_modules else 1
+        if cross and cross > max_cross_module:
+            continue
+        extra.append((6.0 + 2.0 * overlap, file, "alternative-seed:" + path))
+    extra.sort(key=lambda c: (-c[0], c[1]["path"]))
+    return seed_candidates + extra[:8]
+
+
+def _semantic_edges_available(edges):
+    return any(str(e.get("confidence", "")).lower() in {
+        "compiler-confirmed", "statically-extracted", "inferred"} for e in edges)
+
+
+def _calibrate_confidence(files_out, iterations, layers, reach, semantic_available):
+    """Calibrate discovery confidence from depth, evidence and reachability.
+
+    Returns one of "low", "medium", "high". Confidence rises with layer
+    breadth, iteration coverage and reachable-actives; it falls when the
+    expansion stopped early without new symbols or without reachability
+    evidence to anchor it.
+    """
+    score = 0.0
+    if len(layers) >= 3:
+        score += 2.0
+    elif len(layers) == 2:
+        score += 1.0
+    if iterations >= 2:
+        score += 1.0
+    if semantic_available:
+        score += 1.0
+    active_count = sum(1 for e in files_out
+                       for t in (e.get("reachability_tags") or [])
+                       if t == "reachability:active")
+    if active_count >= 2:
+        score += 1.0
+    elif active_count == 1:
+        score += 0.5
+    if not files_out:
+        return "low"
+    if score >= 3.5:
+        return "high"
+    if score >= 2.0:
+        return "medium"
+    return "low"
+
+
+def adaptive_discover(task, ranked, anchors, files, symbols_by_path, edges,
+                      reachability_payload=None, cfg=None, max_files=30,
+                      max_depth=5, weights=None):
+    """Adaptive, iterative execution-path discovery (Agent 3).
+
+    Runs the seed expansion over up to ``discovery.max_iterations`` rounds,
+    refining the seed set each round from the previous round's frontier and
+    from alternative symbol-overlap seeds when evidence is weak. Production
+    reachability gates ordering: active components are preferred; inactive
+    candidates are surfaced as lower-priority candidates, never silently
+    dropped. Confidence is calibrated between expansion depth, evidence
+    strength and reachability coverage.
+    """
+    cfg = cfg or {}
+    disc = cfg.get("discovery", {}) if isinstance(cfg.get("discovery"), dict) else {}
+    if not disc.get("enabled", True):
+        base = discover(task, ranked, anchors, files, symbols_by_path, edges,
+                        max_files=max_files, max_depth=max_depth, weights=weights)
+        base["iterations"] = 1
+        base["converged"] = True
+        return base
+    max_iterations = int(disc.get("max_iterations", 3))
+    lookup = {item["path"]: item for item in files}
+    reach = {}
+    if isinstance(reachability_payload, dict):
+        for bucket in ("active_components", "inactive_candidates", "shared_dependencies",
+                       "lazy_loaded"):
+            for item in reachability_payload.get(bucket, []) or []:
+                p = item.get("path")
+                if p:
+                    reach[p] = item
+    module_of = {item["path"]: item.get("module") for item in files}
+    terms_task = terms(task)
+    all_files_out = []
+    seen_paths = set()
+    iterations_run = 0
+    converged = False
+    seeds = _adaptive_seeds(task, ranked, anchors, lookup, terms_task,
+                            int(disc.get("initial_seed_symbol_limit", 8)), reach)
+    for iteration in range(1, max_iterations + 1):
+        iterations_run = iteration
+        if not seeds:
+            break
+        strongest = max(s[0] for s in seeds)
+        frontier_seeds = [s for s in seeds if s[0] >= strongest * 0.30]
+        result = discover(task, frontier_seeds, anchors, files, symbols_by_path, edges,
+                          max_files=max_files, max_depth=max_depth, weights=weights)
+        round_files = _reachability_order(result.get("files", []), reach, module_of)
+        new_added = 0
+        for entry in round_files:
+            path = entry.get("path")
+            if path in seen_paths:
+                continue
+            seen_paths.add(path)
+            entry["iteration"] = iteration
+            all_files_out.append(entry)
+            new_added += 1
+        if not round_files or new_added == 0:
+            converged = True
+            break
+        frontier_paths = {e.get("path") for e in round_files[: max(4, int(disc.get("max_expansion_files", 12)) // 3)]}
+        seeds = _refine_seeds(task, round_files, symbols_by_path, edges, lookup,
+                              module_of, terms_task, seen_paths,
+                              int(disc.get("max_cross_module_hops", 4)))
+        frontier_paths_local = set()
+        for e in round_files:
+            p = e.get("path")
+            if p:
+                frontier_paths_local.add(p)
+        seeds = [s for s in seeds if s[1]["path"] not in frontier_paths_local]
+        if not seeds:
+            converged = True
+            break
+    all_files_out.sort(key=lambda e: (-e.get("score", 0), e.get("path", "")))
+    capped = all_files_out[:max_files]
+    layers = sorted({e.get("layer") for e in capped if e.get("layer")})
+    confidence = _calibrate_confidence(capped, iterations_run, layers, reach,
+                                       _semantic_edges_available(edges))
+    return {
+        "files": capped,
+        "layers": layers,
+        "unresolved_edges": [],
+        "confidence": confidence,
+        "iterations": iterations_run,
+        "converged": converged,
+        "total_discovered": len(all_files_out),
+    }

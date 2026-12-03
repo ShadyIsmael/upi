@@ -330,5 +330,62 @@
   },
   "execution_graph": {
     "layer_rules": []
+  },
+  "ranking": {
+    "enabled": true,
+    "exact_symbol_match_weight": 40.0,
+    "semantic_relation_weight": 24.0,
+    "compiler_confirmed_weight": 18.0,
+    "statically_extracted_weight": 14.0,
+    "inferred_weight": 9.0,
+    "reachability_active_bonus": 20.0,
+    "reachability_inactive_penalty": 16.0,
+    "reachability_rendered_bonus": 10.0,
+    "module_ownership_bonus": 12.0,
+    "cross_module_penalty": 8.0,
+    "dependency_distance_decay": 6.0,
+    "shared_infrastructure_bonus": 7.0,
+    "generated_artefact_penalty": 14.0,
+    "test_file_penalty": 8.0,
+    "action_verb_bonus": 10.0,
+    "filename_similarity_cap": 22.0,
+    "max_semantic_edges_per_route": 20000,
+    "semantic_edge_cap_tier": "compiler-confirmed"
+  },
+  "discovery": {
+    "enabled": true,
+    "adaptive_enabled": true,
+    "max_iterations": 3,
+    "max_expansion_files": 12,
+    "max_cross_module_hops": 4,
+    "interface_to_implementation": true,
+    "http_boundary_traversal": true,
+    "worker_async_discovery": true,
+    "targeted_symbol_retrieval": true,
+    "alternative_seed_expansion": true,
+    "missing_layer_detection": true,
+    "stopping_conditions": [
+      "critical_path_complete",
+      "budget_exhausted",
+      "max_iterations_reached",
+      "no_new_symbols",
+      "converged_ranking"
+    ],
+    "initial_seed_symbol_limit": 8,
+    "symbol_evidence_min_overlap": 2
+  },
+  "confidence": {
+    "retrieval_high_threshold": 0.72,
+    "retrieval_medium_threshold": 0.45,
+    "execution_path_complete_threshold": 0.80,
+    "implementation_ready_threshold": 0.75,
+    "verification_ready_threshold": 0.70,
+    "seed_evidence_weight": 0.30,
+    "provider_operational_weight": 0.15,
+    "execution_hop_weight": 0.25,
+    "reachability_weight": 0.15,
+    "unresolved_penalty": 0.20,
+    "budget_exclusion_penalty": 0.15,
+    "conflicting_candidate_penalty": 0.10
   }
 }

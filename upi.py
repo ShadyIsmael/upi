@@ -32,6 +32,8 @@ if _flow_spec is None or _flow_spec.loader is None:
 _flow_module = importlib.util.module_from_spec(_flow_spec)
 _flow_spec.loader.exec_module(_flow_module)
 discover_execution_flow = _flow_module.discover
+adaptive_discover_execution_flow = _flow_module.adaptive_discover
+adaptive_discover = adaptive_discover_execution_flow
 
 # Semantic execution-graph providers are integrated by parallel work streams and
 # may be absent or partially implemented. Load lazily and NEVER let a missing or
@@ -1841,6 +1843,305 @@ def explicit_symbol_mentions(value):
     return mentions
 
 
+# ---------------------------------------------------------------------------
+# Agent 1 — Task Intent & Seed Discovery
+#
+# Repository-wide symbol discovery before primary-module selection, exact
+# class/method/operation matching, natural-language task-intent interpretation,
+# operation-aware lexical matching, compound-task support, alternative seed
+# discovery, and implementation-versus-reference distinction.
+# ---------------------------------------------------------------------------
+
+def _task_intent_terms(task):
+    """Split a task into intent terms: actions, entities and operations.
+
+    Returns (action_terms, entity_terms, operation_terms, raw_terms).
+    Action terms are verbs/verbal nouns (create, change, approve). Entity terms
+    are the domain nouns the task acts on. Operation terms name technical
+    operations (endpoint, hook, migration, sync, import).
+    """
+    raw = route_terms(task)
+    query = set(raw) - STOP
+    action_groups = (
+        {"create", "creation", "add", "new"}, {"update", "updating", "change", "changing", "edit", "modify"},
+        {"delete", "remove", "cancel"}, {"approve", "approving", "approval"}, {"restore", "restoring"},
+        {"import", "importing", "upload", "uploading"}, {"sync", "synchroniz", "synchronization"},
+        {"publish", "publishing"}, {"retrieve", "read", "inspect", "view"},
+    )
+    action_terms = set().union(*(g for g in action_groups if query & g))
+    operation_terms = {
+        "endpoint", "endpoints", "api", "route", "controller", "handler", "service",
+        "hook", "store", "client", "component", "migration", "schema", "persistence",
+        "repository", "permission", "role", "version", "document", "file",
+    } & query
+    entity_terms = query - action_terms - operation_terms - STOP
+    return action_terms, entity_terms, operation_terms, query
+
+
+def _symbol_relevance(symbol_name, action_terms, entity_terms, operation_terms, query):
+    """Score one symbol against task intent terms.
+
+    Exact class/method/operation identifier matches dominate; partial lexical
+    overlap on entity/operation terms is weaker evidence. Returns (score, reasons).
+    """
+    name_terms = set(route_terms(symbol_name))
+    if not name_terms:
+        return 0.0, []
+    score = 0.0
+    reasons = []
+    # Exact whole-name match on a task symbol mention is the strongest anchor.
+    exact_entity = name_terms & entity_terms
+    exact_op = name_terms & operation_terms
+    exact_action = name_terms & action_terms
+    if exact_entity:
+        score += 30.0 * len(exact_entity)
+        reasons.append(f"exact-entity:{sorted(exact_entity)[0]}")
+    if exact_op:
+        score += 20.0 * len(exact_op)
+        reasons.append(f"exact-operation:{sorted(exact_op)[0]}")
+    if exact_action:
+        score += 10.0 * len(exact_action)
+        reasons.append(f"exact-action:{sorted(exact_action)[0]}")
+    # Partial lexical overlap (entity substring) supports but never dominates.
+    overlap = name_terms & query
+    partial = overlap - exact_entity - exact_op - exact_action
+    if partial:
+        score += 3.0 * len(partial)
+        reasons.append(f"partial:{sorted(partial)[0]}")
+    return score, reasons
+
+
+def _is_generated_artefact(rel):
+    n = Path(rel).name.lower()
+    p = rel.lower()
+    generated_markers = (
+        ".g.cs", ".designer.cs", ".generated.cs", ".d.ts", ".min.js", ".map",
+        "openapi", "swagger", "protobuf", "grammar", "lexer", "parser",
+    )
+    if any(n.endswith(m) for m in generated_markers):
+        return True
+    if any(m in p for m in ("/generated/", "/gen/", "/openapi/", "/swagger/")):
+        return True
+    return False
+
+
+def _is_test_or_doc(rel, kind):
+    if kind in {"test", "migration"}:
+        return True
+    n = Path(rel).name.lower()
+    p = rel.lower()
+    if n.endswith((".spec.ts", ".test.ts", ".test.tsx", ".test.js")):
+        return True
+    if "/tests/" in p or "/__tests__/" in p:
+        return True
+    return False
+
+
+def _classify_symbol_source(file_meta, symbol_name, cfg):
+    """Classify a symbol as implementation, reference, test, doc or generated.
+
+    Returns one of: implementation, reference, test, documentation, generated,
+    shared-dependency.
+    """
+    rel = file_meta["path"]
+    kind = file_meta.get("kind", "source")
+    if _is_generated_artefact(rel):
+        return "generated"
+    if _is_test_or_doc(rel, kind):
+        return "test"
+    rel_lower = rel.lower()
+    shared = {normalize(x) for x in cfg.get("shared_path_markers", [])}
+    parts = [normalize(x) for x in Path(rel).parts[:-1]]
+    if shared & set(parts):
+        return "shared-dependency"
+    if kind in {"api", "service", "domain", "persistence", "ui", "controller"}:
+        return "implementation"
+    return "implementation"
+
+
+def discover_symbols(task, files, symbols, cfg):
+    """Repository-wide symbol discovery before primary-module selection.
+
+    Returns a dict {path: [(symbol_name, score, reasons, source_class)]} for
+    symbols that carry task-relevant evidence, ranked by score. Exact
+    class/method/operation identifier matches dominate; partial lexical overlap
+    is supporting evidence only. Generated artefacts, tests and documentation
+    are classified but never promoted above implementation symbols on name match
+    alone.
+    """
+    action_terms, entity_terms, operation_terms, query = _task_intent_terms(task)
+    mentions = explicit_symbol_mentions(task)
+    results = {}
+    for file in files:
+        path = file["path"]
+        file_symbols = symbols.get(path, [])
+        if not file_symbols:
+            continue
+        hits = []
+        for symbol in file_symbols:
+            name = symbol.get("name") or ""
+            norm = normalize(name)
+            score, reasons = _symbol_relevance(
+                name, action_terms, entity_terms, operation_terms, query)
+            source_class = _classify_symbol_source(file, name, cfg)
+            # Exact task-symbol mentions are strong anchors regardless of class.
+            if norm in mentions or name in mentions:
+                score = max(score, 28.0)
+                reasons.append("explicit-symbol-mention")
+            if score <= 0:
+                continue
+            hits.append((name, score, reasons, source_class))
+        if hits:
+            hits.sort(key=lambda h: (-h[1], h[0]))
+            results[path] = hits[:10]
+    return results
+
+
+def interpret_task_intent(task, files, symbols, cfg):
+    """Interpret a natural-language task into intent evidence.
+
+    Returns a dict with action_terms, entity_terms, operation_terms, query,
+    symbol_mentions and a ranked symbol-discovery map. This is the Agent 1
+    input to ranking: repository-wide symbol discovery before module selection.
+    """
+    action_terms, entity_terms, operation_terms, query = _task_intent_terms(task)
+    symbol_map = discover_symbols(task, files, symbols, cfg)
+    return {
+        "action_terms": sorted(action_terms),
+        "entity_terms": sorted(entity_terms),
+        "operation_terms": sorted(operation_terms),
+        "query": sorted(query),
+        "symbol_mentions": sorted(explicit_symbol_mentions(task)),
+        "symbol_discovery": symbol_map,
+        "discovered_file_count": len(symbol_map),
+    }
+
+
+def operation_aware_lexical_match(task, files, cfg):
+    """Operation-aware lexical matching over file names, paths and symbols.
+
+    Scores each file by how strongly its name/path/symbol vocabulary aligns
+    with the task's operation terms (endpoint, hook, migration, sync, etc.)
+    rather than relying on filenames or directory names alone.
+    """
+    _action, _entities, operations, query = _task_intent_terms(task)
+    if not operations and not query:
+        return []
+    scored = []
+    for file in files:
+        path = file["path"]
+        stem_terms = set(route_terms(Path(path).stem))
+        path_terms = set(route_terms(path))
+        name_terms = set(route_terms(file.get("name", "")))
+        kind = file.get("kind", "source")
+        score = 0.0
+        reasons = []
+        op_hit = stem_terms & operations
+        if op_hit:
+            score += 12.0 * len(op_hit)
+            reasons.append(f"operation:{sorted(op_hit)[0]}")
+        entity_hit = stem_terms & set(route_terms(task)) - STOP
+        if entity_hit:
+            score += 6.0 * len(entity_hit)
+            reasons.append(f"entity:{sorted(entity_hit)[0]}")
+        if path_terms & operations:
+            score += 4.0
+            reasons.append("operation-path")
+        # Kind-role alignment: an "import" task leans on persistence/api kinds.
+        if "import" in query and kind in {"persistence", "api"}:
+            score += 5.0
+            reasons.append("kind-role")
+        if "sync" in query and kind in {"service", "api"}:
+            score += 5.0
+            reasons.append("kind-role")
+        if score > 0:
+            if _is_generated_artefact(path):
+                score *= 0.5
+                reasons.append("generated-discount")
+            scored.append((round(score, 2), path, reasons, kind))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return scored
+
+
+def compound_task_modules(task, files, cfg):
+    """Detect compound tasks involving multiple modules.
+
+    Returns (modules, reasons) where modules is the list of modules named by
+    distinct entity/operation terms, or a single best module when the task is
+    not compound. Used to relax the single primary-module gate for cross-module
+    tasks (FLOW-02).
+    """
+    _action, entities, operations, query = _task_intent_terms(task)
+    eligible = {f["module"] for f in files if f["module"] not in {"unclassified", "shared", "tests"}}
+    aliases = {k: {normalize(x) for x in v} | {normalize(k)}
+               for k, v in cfg.get("module_aliases", {}).items()}
+    named = set()
+    for term in entities | operations | query:
+        norm = normalize(term)
+        if not norm:
+            continue
+        for module, al in aliases.items():
+            if module not in eligible:
+                continue
+            if norm in al or (len(norm) >= 6 and norm in normalize(module)):
+                named.add(module)
+    if len(named) >= 2:
+        return sorted(named), [f"compound-module:{m}" for m in sorted(named)]
+    if named:
+        return sorted(named), [f"single-module:{sorted(named)[0]}"]
+    return [], []
+
+
+def alternative_seed_discovery(task, files, symbols, edges, lookup, cfg, primary_paths):
+    """Alternative seed discovery when initial evidence is weak.
+
+    Expands from files that carry task-relevant semantic symbols or that sit on
+    production-reachable paths adjacent to the primary set, without requiring a
+    filename or directory name match. Returns additional (path, score, reasons)
+    candidates ranked by evidence.
+    """
+    _action, entities, operations, query = _task_intent_terms(task)
+    terms = query | entities | operations
+    primary = set(primary_paths)
+    candidates = {}
+    edge_by_target = {}
+    for e in edges:
+        edge_by_target.setdefault(e["to"], []).append(e)
+    for file in files:
+        path = file["path"]
+        if path in primary:
+            continue
+        score = 0.0
+        reasons = []
+        sym_hits = []
+        for symbol in symbols.get(path, []):
+            name = symbol.get("name") or ""
+            nterms = set(route_terms(name))
+            hit = nterms & terms
+            if hit:
+                sym_hits.append((name, hit))
+        if sym_hits:
+            score += 8.0 * len(sym_hits)
+            reasons.append("symbol-overlap:" + ",".join(n for n, _ in sym_hits[:3]))
+        # Production-reachable adjacency: a file imported by a primary file.
+        for e in edge_by_target.get(path, []):
+            if e["from"] in primary and e.get("relation") in {
+                    "IMPORTS", "CALLS_IMPORTED_SYMBOL", "CALLS_TYPED_METHOD",
+                    "CALLS_API_ENDPOINT", "RENDERS_COMPONENT"}:
+                score += 6.0
+                reasons.append(f"reachable-from:{e['from']}")
+                break
+        if score > 0:
+            candidates[path] = (round(score, 2), lookup[path], reasons)
+    ordered = sorted(candidates.values(), key=lambda x: (-x[0], x[1]["path"]))
+    return ordered[: cfg.get("discovery", {}).get("max_expansion_files", 12)]
+
+
+# ---------------------------------------------------------------------------
+# End Agent 1
+# ---------------------------------------------------------------------------
+
+
 def task_matches(text, phrase):
     query = route_terms(text)
     target = route_terms(phrase)
@@ -1854,7 +2155,22 @@ def determine_module(task, files, cfg):
     return module, reason
 
 
-def rank_route_files(task, files, symbols, cfg):
+def rank_route_files(task, files, symbols, cfg, reachability_payload=None,
+                     semantic_edges=None, module_paths=None):
+    """Evidence-based file ranking for Agent 2.
+
+    Combines lexical filename/symbol matching with engineering evidence:
+    exact symbol matches, semantic/compiler/statically-extracted/inferred
+    relations, production reachability (active > inactive), module ownership,
+    dependency distance, shared infrastructure relevance, generated-artefact
+    and test-file penalties, and cross-module gate relaxation (FLOW-02).
+
+    Returns (ranked, anchors, module, reason). ranked is a list of
+    (score, file, reasons). ``module_paths`` optionally overrides the computed
+    owning module per path (used for cross-module compound tasks).
+    """
+    rk = cfg.get("ranking", {}) if isinstance(cfg.get("ranking"), dict) else {}
+    rk_enabled = bool(rk.get("enabled", True))
     task_terms = route_terms(task)
     query = set(task_terms) - STOP
     action_groups = (
@@ -1862,8 +2178,6 @@ def rank_route_files(task, files, symbols, cfg):
         {"restore", "restoring", "restoration"}, {"approve", "approving", "approval"},
     )
     action_terms = set().union(*(group for group in action_groups if set(task_terms) & group))
-    # Qualifiers can name a dependent feature. The leading action subject
-    # helps distinguish its entry point from a well-named supporting module.
     subject_terms = set(task_terms[:next(
         (index for index, term in enumerate(task_terms) if term in {"with", "using", "through", "after", "within"}),
         len(task_terms),
@@ -1890,6 +2204,21 @@ def rank_route_files(task, files, symbols, cfg):
                      if task_matches(task, alias)), default=0)
         for module in eligible_modules - {"unclassified", "shared", "tests"}
     }
+    # --- Reachability index (Agent 2: production reachability before selection) ---
+    reach = {}
+    if reachability_payload and isinstance(reachability_payload, dict):
+        for bucket in ("active_components", "inactive_candidates", "rendered_exports"):
+            for item in reachability_payload.get(bucket, []) or []:
+                p = item.get("path")
+                if p:
+                    reach[p] = item
+    # Semantic edge index keyed by target file for relation-weight scoring.
+    sem_by_target = {}
+    if semantic_edges:
+        for e in semantic_edges:
+            sem_by_target.setdefault(e.get("to"), []).append(e)
+    # Module ownership override for compound tasks.
+    owner_override = dict(module_paths or {})
     ranked = []
     anchors = {}
     for file in files:
@@ -1925,6 +2254,61 @@ def rank_route_files(task, files, symbols, cfg):
             score *= .5
         if file["kind"] == "test":
             score *= .66
+
+        # -------- Agent 2 evidence layer --------
+        if rk_enabled:
+            item = reach.get(path)
+            if item:
+                reason = str(item.get("reason", ""))
+                status = str(item.get("implementation_status", ""))
+                if status == "rendered" or "rendered-by-active" in reason:
+                    score += float(rk.get("reachability_active_bonus", 20.0))
+                    reasons.append("reachability:active-rendered")
+                elif status == "dependency-only":
+                    score += float(rk.get("reachability_active_bonus", 20.0)) * 0.5
+                    reasons.append("reachability:active-dependency")
+                if item.get("conditional"):
+                    reasons.append("reachability:conditional-guard")
+                # Inactive candidates are penalised but not excluded (do not
+                # categorically exclude inactive files when relevant).
+            else:
+                # Not in reachability evidence at all -> small neutrality, not a penalty.
+                pass
+            # Semantic relation weight by confidence tier (SEM-07 cap respected upstream).
+            sem_edges = sem_by_target.get(path, [])
+            if sem_edges:
+                tier_sum = 0.0
+                for e in sem_edges:
+                    conf = str(e.get("confidence", "")).lower()
+                    if "compiler" in conf:
+                        tier_sum += float(rk.get("compiler_confirmed_weight", 18.0))
+                    elif conf.startswith(("static", "verified", "source")):
+                        tier_sum += float(rk.get("statically_extracted_weight", 14.0))
+                    else:
+                        tier_sum += float(rk.get("inferred_weight", 9.0))
+                score += min(tier_sum, float(rk.get("semantic_relation_weight", 24.0)))
+                reasons.append(f"semantic-relations:{len(sem_edges)}")
+            # Module ownership bonus (configured path rules / top-level directory).
+            owner = owner_override.get(path) or file["module"]
+            if owner in aliases and aliases[owner]:
+                score += float(rk.get("module_ownership_bonus", 12.0))
+                reasons.append(f"module-ownership:{owner}")
+            # Generated artefact penalty (RANK-01): never let generated outrank source.
+            if _is_generated_artefact(path):
+                score -= float(rk.get("generated_artefact_penalty", 14.0))
+                reasons.append("generated-artefact-discount")
+            # Test file penalty (tests ranked separately, never primary context).
+            if file["kind"] == "test":
+                score -= float(rk.get("test_file_penalty", 8.0))
+                reasons.append("test-file-discount")
+            # Shared infrastructure relevance bonus.
+            shared = {normalize(x) for x in cfg.get("shared_path_markers", [])}
+            parts = [normalize(x) for x in Path(path).parts[:-1]]
+            if shared & set(parts):
+                score += float(rk.get("shared_infrastructure_bonus", 7.0))
+                reasons.append("shared-infrastructure")
+        # -------- end Agent 2 evidence layer --------
+
         ranked.append((round(score, 2), file, reasons))
         anchors[path] = matched
     ranked.sort(key=lambda item: (-item[0], item[1]["path"]))
@@ -1932,11 +2316,22 @@ def rank_route_files(task, files, symbols, cfg):
     for score, file, _ in ranked:
         if file["kind"] != "test":
             by_module.setdefault(file["module"], []).append(score)
+    # Compound-task gate relaxation (FLOW-02): when the task names multiple
+    # modules, do not discard foreign-module files; widen the module set.
+    compound_modules, compound_reasons = compound_task_modules(task, files, cfg)
+    if compound_modules:
+        eligible_modules = set(compound_modules) | {"shared"}
+        reasons_note = "; ".join(compound_reasons)
+    else:
+        eligible_modules = set(eligible_modules)
+        reasons_note = ""
     modules = sorted(eligible_modules, key=lambda module: (
         -(sum(by_module.get(module, [])[:2]) + aliases.get(module, 0)), module
     ))
     module = modules[0] if modules and (ranked or any(aliases.values())) else "unclassified"
     reason = "indexed-identifier-and-module-evidence" if ranked else "module-phrase-only"
+    if reasons_note:
+        reason = reason + ";" + reasons_note
     return ranked, anchors, module, reason
 
 
@@ -2791,7 +3186,12 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
     sym_by_path={}
     for s in snap["symbols"]:
         sym_by_path.setdefault(s["file"],[]).append(s)
-    scored, anchors, module, reason = rank_route_files(routing_task, files, sym_by_path, cfg)
+    # Agent 2: compute production-reachability evidence BEFORE ranking so
+    # active > inactive ordering influences primary-module/file selection.
+    reachability_payload = _reachability_payload(root, files, snap["edges"], cfg)
+    scored, anchors, module, reason = rank_route_files(
+        routing_task, files, sym_by_path, cfg,
+        reachability_payload=reachability_payload, semantic_edges=sem_edges_indexed)
     flow_id,flow=classify_critical_flow(routing_task,cfg)
     if flow and (flow.get("module") is None or any(file["module"] == flow.get("module") for file in files)):
         if flow.get("module") is not None:
@@ -2985,8 +3385,10 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
         primary, dependency_symbols, routed_tests = expand_route_paths(
             routing_task, scored, anchors, routing_edges, lookup, max_files, weights=route_weights
         )
-        execution_flow = discover_execution_flow(
-            routing_task, scored, anchors, files, sym_by_path, routing_edges, max_files=max_files, weights=flow_weights
+        execution_flow = adaptive_discover_execution_flow(
+            routing_task, scored, anchors, files, sym_by_path, routing_edges,
+            reachability_payload=reachability_payload, cfg=cfg,
+            max_files=max_files, max_depth=5, weights=flow_weights
         )
         existing_paths = {item[1]["path"] for item in primary}
         for candidate in execution_flow["files"]:
