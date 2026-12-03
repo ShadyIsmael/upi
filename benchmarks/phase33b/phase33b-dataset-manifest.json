@@ -1,0 +1,73 @@
+{
+  "schema": "upi-phase33b-manifest/1",
+  "generated_at": "2026-12-03T21:17:44Z",
+  "status": "INDEPENDENT ACCEPTANCE DATASET READY — PENDING PO REVIEW",
+  "baseline_engine": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+  "candidate_engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+  "benchmark_infrastructure_commit": "0dad279",
+  "scenario_count": 40,
+  "distribution": {
+    "orders-demo-fixture": {
+      "count": 10,
+      "ids": [
+        "GEN-01",
+        "GEN-02",
+        "GEN-03",
+        "GEN-04",
+        "GEN-05",
+        "GEN-06",
+        "GEN-07",
+        "GEN-08",
+        "GEN-09",
+        "GEN-10"
+      ]
+    },
+    "pmo": {
+      "count": 15,
+      "ids": [
+        "PMO-01",
+        "PMO-02",
+        "PMO-03",
+        "PMO-04",
+        "PMO-05",
+        "PMO-06",
+        "PMO-07",
+        "PMO-08",
+        "PMO-09",
+        "PMO-10",
+        "PMO-11",
+        "PMO-12",
+        "PMO-13",
+        "PMO-14",
+        "PMO-15"
+      ]
+    },
+    "strategic-game": {
+      "count": 15,
+      "ids": [
+        "SG-01",
+        "SG-02",
+        "SG-03",
+        "SG-04",
+        "SG-05",
+        "SG-06",
+        "SG-07",
+        "SG-08",
+        "SG-09",
+        "SG-10",
+        "SG-11",
+        "SG-12",
+        "SG-13",
+        "SG-14",
+        "SG-15"
+      ]
+    }
+  },
+  "runner_sha256": "5dcbc3d00d1554df9e1b13d3285ccab0491c2cd0ca2f42672c3a5e209ab54b5d",
+  "reference_sha256": "329f3bd637223df919086b66a51a5d256d11c7eb6afed297101339a988223ffd",
+  "validation_ok": true,
+  "validation_warnings": [],
+  "private_reference_location": "C:\\p33a\\phase33b-sealed\\references\\phase33b-private-reference.json",
+  "private_provenance_location": "C:\\p33a\\phase33b-sealed\\provenance",
+  "runner_safe_path": "benchmarks/phase33b/phase33b-runner-safe-scenarios.json"
+}

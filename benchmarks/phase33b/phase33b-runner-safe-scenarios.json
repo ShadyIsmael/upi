@@ -1,0 +1,582 @@
+{
+  "schema": "upi-phase33b-runner/1",
+  "description": "Runner-safe Phase 3.3-B acceptance tasks; no reference answers.",
+  "frozen_baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+  "frozen_candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+  "scenarios": [
+    {
+      "id": "GEN-01",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Fix the order status screen so the operator can submit a selected status instead of always confirming the order.",
+      "budget": 16000,
+      "task_intent": "frontend-bug-fix",
+      "complexity": "low",
+      "architectural_layers": [
+        "frontend-ui",
+        "frontend-api-client"
+      ]
+    },
+    {
+      "id": "GEN-02",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Order write requests fail because the shared API client does not send JSON content type headers.",
+      "budget": 16000,
+      "task_intent": "shared-infrastructure-bug-fix",
+      "complexity": "low",
+      "architectural_layers": [
+        "frontend-shared-infrastructure",
+        "frontend-api-client"
+      ]
+    },
+    {
+      "id": "GEN-03",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Investigate why the order status service accepts a new status but never applies it to the order domain object.",
+      "budget": 16000,
+      "task_intent": "backend-bug-fix",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend-controller",
+        "backend-service-contract",
+        "backend-service",
+        "backend-domain",
+        "backend-persistence"
+      ]
+    },
+    {
+      "id": "GEN-04",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Add persistence mapping support so order lines are associated with their parent order instead of being stored as detached records.",
+      "budget": 16000,
+      "task_intent": "persistence-model-fix",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend-persistence",
+        "backend-domain"
+      ]
+    },
+    {
+      "id": "GEN-05",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Fix the catalog product picker so it selects a specific product rather than treating products as a count-only list.",
+      "budget": 16000,
+      "task_intent": "frontend-bug-fix",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend-ui",
+        "frontend-api-client",
+        "backend-domain"
+      ]
+    },
+    {
+      "id": "GEN-06",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Expose a repository method for listing catalog products so the frontend product picker can load available items.",
+      "budget": 16000,
+      "task_intent": "backend-feature-gap",
+      "complexity": "low",
+      "architectural_layers": [
+        "backend-persistence",
+        "backend-domain",
+        "frontend-api-client"
+      ]
+    },
+    {
+      "id": "GEN-07",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "The place-order API client sends an empty body, so the backend cannot receive customer or order details.",
+      "budget": 16000,
+      "task_intent": "frontend-api-contract-fix",
+      "complexity": "low",
+      "architectural_layers": [
+        "frontend-api-client",
+        "backend-controller",
+        "backend-service-contract"
+      ]
+    },
+    {
+      "id": "GEN-08",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Define a shared order summary contract that includes the fields needed by order UI and API clients.",
+      "budget": 16000,
+      "task_intent": "shared-contract-fix",
+      "complexity": "low",
+      "architectural_layers": [
+        "frontend-shared-contract",
+        "frontend-ui"
+      ]
+    },
+    {
+      "id": "GEN-09",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "The order repository stubs prevent loading and persisting real orders during status updates.",
+      "budget": 16000,
+      "task_intent": "persistence-bug-fix",
+      "complexity": "low",
+      "architectural_layers": [
+        "backend-persistence",
+        "backend-service",
+        "backend-domain"
+      ]
+    },
+    {
+      "id": "GEN-10",
+      "repository": "orders-demo-fixture",
+      "snapshot_id": "orders-demo-fixture@workspace",
+      "task": "Fix the place-order contract so the frontend, API client, and controller agree on how the customer identifier is submitted.",
+      "budget": 16000,
+      "task_intent": "cross-layer-contract-fix",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend-ui",
+        "frontend-api-client",
+        "backend-controller",
+        "backend-service-contract"
+      ]
+    },
+    {
+      "id": "PMO-01",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "When a user hits a screen they are not allowed to access, the permission gate should show a clearer access-denied message that includes which permission was missing, while keeping the existing loading and redirect behavior intact.",
+      "budget": 16000,
+      "task_intent": "Improve frontend permission gate messaging without changing authorization semantics.",
+      "complexity": "low",
+      "architectural_layers": [
+        "frontend"
+      ]
+    },
+    {
+      "id": "PMO-02",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Portfolio managers need to filter the portfolio management list by portfolio status in addition to the existing search. Add an optional status filter through the API and apply it in the portfolio list query.",
+      "budget": 16000,
+      "task_intent": "Extend backend portfolio list endpoint and service query with status filtering.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend"
+      ]
+    },
+    {
+      "id": "PMO-03",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "On the portfolio detail page, the Financials tab should load the selected portfolio's financial rollup for the chosen fiscal year and show a clear restricted-access state when the API denies permission. Use the existing portfolio financial rollup endpoint and keep the management scope key in the frontend query.",
+      "budget": 16000,
+      "task_intent": "Verify and adjust cross-layer portfolio financial rollup flow from React page to API endpoint.",
+      "complexity": "high",
+      "architectural_layers": [
+        "frontend",
+        "backend",
+        "cross-layer"
+      ]
+    },
+    {
+      "id": "PMO-04",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Add a persistent optional PortfolioCategory field to portfolios so it can be stored and queried like other portfolio metadata. Update the domain model and EF Core mapping; include any persistence migration work needed for the schema change.",
+      "budget": 16000,
+      "task_intent": "Introduce a new persisted portfolio field across domain and EF Core persistence layers.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend",
+        "persistence"
+      ]
+    },
+    {
+      "id": "PMO-05",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Security wants portfolio archive and reactivate actions to be consistently permission-gated across backend and web. Confirm the existing portfolio policies and frontend permission constants cover both actions, and identify where a new portfolio lifecycle permission should be added if the product introduces a separate 'Portfolio.Unarchive' action.",
+      "budget": 16000,
+      "task_intent": "Assess and align authorization/permission coverage for portfolio lifecycle actions across API and frontend.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend",
+        "frontend",
+        "auth/permissions"
+      ]
+    },
+    {
+      "id": "PMO-06",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Frontend developers are confused by the shared portfolio TypeScript contract because it does not match the portfolio fields the web app currently consumes. Review and update the shared portfolio types so they reflect the actual portfolio data shape used by the delivery screens, or clearly document the intended contract boundary.",
+      "budget": 16000,
+      "task_intent": "Align shared TypeScript portfolio contracts with actual frontend delivery usage.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend",
+        "shared contracts"
+      ]
+    },
+    {
+      "id": "PMO-07",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Add an Excel export button to the portfolio cash-flow view so portfolio managers can download the currently filtered cash-flow report.",
+      "budget": 16000,
+      "task_intent": "Add export capability for portfolio cash-flow data from the web UI.",
+      "complexity": "high",
+      "architectural_layers": [
+        "frontend",
+        "backend",
+        "cross-layer"
+      ]
+    },
+    {
+      "id": "PMO-08",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Migrate the portfolio management data path from the current EF Core SQL Server model to Cosmos DB this sprint, while keeping the same API routes and DTOs unchanged.",
+      "budget": 16000,
+      "task_intent": "Assess feasibility of replacing portfolio persistence technology under unchanged API contracts.",
+      "complexity": "high",
+      "architectural_layers": [
+        "backend",
+        "persistence",
+        "architecture"
+      ]
+    },
+    {
+      "id": "PMO-09",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Update the meeting reminder delivery workflow so reminders are dispatched only to invitees whose response is Accepted or Tentative. Pending invitees should be excluded from reminder delivery, while cancelled-meeting suppression, dispatch reconciliation, and idempotent reminder queueing behavior remain unchanged.",
+      "budget": 16000,
+      "task_intent": "Change reminder recipient eligibility in the background meeting reminder workflow without regressing idempotent dispatch behavior.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "background-worker",
+        "persistence",
+        "domain",
+        "notifications"
+      ]
+    },
+    {
+      "id": "PMO-10",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Add a dedicated `Risk.Export` permission so future risk-register exports can be authorized separately from `Risk.View`. Update the backend permission catalog and the React permissions map so the backend and frontend authorization contracts stay aligned.",
+      "budget": 16000,
+      "task_intent": "Extend the permission/role authorization contract consistently across backend catalog and frontend permission map.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend-application",
+        "frontend-lib",
+        "authorization"
+      ]
+    },
+    {
+      "id": "PMO-11",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Expose `PaymentObligation` and `PaymentSettlement` TypeScript API contracts in the shared-types package so package consumers have canonical payment obligation shapes. Add the missing interfaces to the shared-types cost types and export them from the shared-types package index.",
+      "budget": 16000,
+      "task_intent": "Add missing API type contracts to the shared-types package and make them available through its public exports.",
+      "complexity": "low",
+      "architectural_layers": [
+        "shared-contracts",
+        "typescript-types"
+      ]
+    },
+    {
+      "id": "PMO-12",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "A finance user reports that planned payments are available under the Costs area but cannot find the screen. Identify the active production route, shell and permission guard, page component, and backend permission contract that make the Planned Payments screen reachable.",
+      "budget": 16000,
+      "task_intent": "Trace a production-reachable UI path from route to permission guard to page component and relevant backend permission contract.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend-routing",
+        "frontend-auth",
+        "frontend-feature",
+        "backend-authorization"
+      ]
+    },
+    {
+      "id": "PMO-13",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Extend the planned payments workflow so the Planned Payments screen can display project code alongside project name. Update the backend payment obligation DTO/mapping, the web-react finance API contract, and the Planned Payments UI to carry and render the new field end-to-end.",
+      "budget": 16000,
+      "task_intent": "Deliver a compound cross-layer change spanning backend DTO mapping, frontend API contract, and UI rendering for planned payments.",
+      "complexity": "high",
+      "architectural_layers": [
+        "backend-application",
+        "backend-dto",
+        "frontend-api-contract",
+        "frontend-ui"
+      ]
+    },
+    {
+      "id": "PMO-14",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "Change the payment due notification scheduler to run every 5 minutes during tenant business hours in the tenant's local timezone and send SMS escalations for overdue payments using the production SMS gateway already configured for the tenant.",
+      "budget": 16000,
+      "task_intent": "Assess whether a requested scheduler/SMS escalation change can be implemented safely from repository evidence alone.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "background-worker",
+        "notifications",
+        "configuration",
+        "infrastructure"
+      ]
+    },
+    {
+      "id": "PMO-15",
+      "repository": "pmo",
+      "snapshot_id": "pmo@4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "task": "A user with resource viewing access can open the Cost & Utilization page, but export should only be available when `CostUtilization.Export` is granted. Confirm the active UI route and frontend export gating, then align the UI behavior with the backend export authorization policy.",
+      "budget": 16000,
+      "task_intent": "Verify and align production-reachable UI permission gating with backend authorization for Cost & Utilization export.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend-routing",
+        "frontend-feature",
+        "backend-authorization",
+        "permissions"
+      ]
+    },
+    {
+      "id": "SG-01",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Investigate and harden the web auth session restore and explicit logout flow so a page reload restores a valid session only once and an explicit logout cannot be bypassed by concurrent restore logic.",
+      "budget": 16000,
+      "task_intent": "Frontend implementation change in the web auth API client around session restore single-flight behavior and explicit logout clearing.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend",
+        "web-auth",
+        "client-storage"
+      ]
+    },
+    {
+      "id": "SG-02",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Audit and fix the backend refresh-token rotation flow so a refresh token is single-use, revoked sessions cannot mint new credentials, and authority-unavailable conditions are reported distinctly from invalid credentials.",
+      "budget": 16000,
+      "task_intent": "Backend service/auth change across API, application handler, token generation, and session revocation authority.",
+      "complexity": "high",
+      "architectural_layers": [
+        "backend-api",
+        "application",
+        "infrastructure-auth",
+        "domain-auth"
+      ]
+    },
+    {
+      "id": "SG-03",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Trace and fix the country economic buildings read path so the web client, API endpoint, and backend query agree on authorization, query parameters, and response shape.",
+      "budget": 16000,
+      "task_intent": "Cross-layer HTTP execution change spanning web API client, ASP.NET controller, MediatR query handler, and persistence-backed read model.",
+      "complexity": "high",
+      "architectural_layers": [
+        "frontend",
+        "backend-api",
+        "application",
+        "persistence"
+      ]
+    },
+    {
+      "id": "SG-04",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Refactor the country economy snapshot query to reduce cross-module coupling while preserving settlement, configuration, and ownership rules.",
+      "budget": 16000,
+      "task_intent": "Backend refactor touching cross-module dependencies among economy application handlers, configuration, settlement, game clock, world ownership, and repositories.",
+      "complexity": "high",
+      "architectural_layers": [
+        "application",
+        "domain",
+        "infrastructure",
+        "cross-module"
+      ]
+    },
+    {
+      "id": "SG-05",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Add or adjust persistence for session revocation records so revoked sessions and refresh-token reuse events remain durable, queryable, and bounded by retention rules.",
+      "budget": 16000,
+      "task_intent": "Persistence/EF Core modeling and configuration task for identity session revocation authority.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "persistence",
+        "domain",
+        "infrastructure"
+      ]
+    },
+    {
+      "id": "SG-06",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Review and tighten authorization for country-scoped economy endpoints so only the authenticated owner of the requested world-country can read private economic data.",
+      "budget": 16000,
+      "task_intent": "Auth/authorization review and backend hardening across API attributes, fallback policy, and server-side ownership checks.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend-api",
+        "application",
+        "security",
+        "configuration"
+      ]
+    },
+    {
+      "id": "SG-07",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Implement guest-to-registered account upgrade so a player who started as guest can register email/password without losing world progress or country ownership.",
+      "budget": 16000,
+      "task_intent": "Ambiguous feature request spanning identity frontend/backend/contracts and player/world ownership data; source evidence is incomplete for a safe implementation decision.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "frontend",
+        "backend-api",
+        "application",
+        "domain",
+        "persistence",
+        "shared-contracts"
+      ]
+    },
+    {
+      "id": "SG-08",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Implement real-time treasury settlement delta push to the web HUD over SignalR so clients update immediately after server settlement without polling.",
+      "budget": 16000,
+      "task_intent": "Readiness-negative cross-layer feature request; current source has hubs and settlement/read models but no verified treasury-delta push contract or client subscription path.",
+      "complexity": "high",
+      "architectural_layers": [
+        "frontend",
+        "backend-api",
+        "application",
+        "infrastructure-realtime",
+        "domain"
+      ]
+    },
+    {
+      "id": "SG-09",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Adjust the session revocation retention sweep so maintenance runs every 10 minutes instead of 5, while preserving the guarded startup delay and shutdown behavior.",
+      "budget": 16000,
+      "task_intent": "Change background session-revocation maintenance cadence without altering its guarded execution semantics or identity-module registration.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "infrastructure",
+        "background-processing",
+        "identity-module",
+        "composition-root-di"
+      ]
+    },
+    {
+      "id": "SG-10",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "After changing the backend OpenAPI contract, update the workflow so the shared TypeScript API schema is regenerated and stale generated types are caught by the contract check.",
+      "budget": 16000,
+      "task_intent": "Keep generated shared API types and OpenAPI contract workflow aligned by using the existing export/generate/check path.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "api-contract",
+        "code-generation",
+        "shared-contracts",
+        "tooling"
+      ]
+    },
+    {
+      "id": "SG-11",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "When a player confirms logout from the active game shell, trace the mounted UI path that disconnects realtime connections, clears auth state, and returns the user to onboarding.",
+      "budget": 16000,
+      "task_intent": "Identify the production-reachable frontend logout flow from app mount through active game shell confirmation and return to onboarding.",
+      "complexity": "low",
+      "architectural_layers": [
+        "frontend",
+        "ui-shell",
+        "auth-flow",
+        "realtime-cleanup"
+      ]
+    },
+    {
+      "id": "SG-12",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Move the treasury read endpoint into the Countries module because its route lives under `/api/countries`.",
+      "budget": 16000,
+      "task_intent": "Assess whether the treasury read endpoint should be relocated based on route prefix ownership.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend-api",
+        "module-ownership",
+        "routing",
+        "architecture-governance"
+      ]
+    },
+    {
+      "id": "SG-13",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "Update the global API exception handling so unexpected failures are logged with request context while production responses remain sanitized and development responses keep diagnostics.",
+      "budget": 16000,
+      "task_intent": "Harden shared API exception middleware behavior without changing its cross-cutting pipeline role.",
+      "complexity": "medium",
+      "architectural_layers": [
+        "backend-api",
+        "shared-infrastructure",
+        "middleware",
+        "observability"
+      ]
+    },
+    {
+      "id": "SG-14",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "When loading country economic buildings fails, preserve the backend error code through the web API client so the UI can distinguish authorization failures from other request errors, keeping the shared contract and backend response shape aligned.",
+      "budget": 16000,
+      "task_intent": "Propagate structured economic-buildings error codes end-to-end from backend response through shared contract awareness to the web client.",
+      "complexity": "high",
+      "architectural_layers": [
+        "frontend",
+        "shared-contracts",
+        "backend-api",
+        "error-handling"
+      ]
+    },
+    {
+      "id": "SG-15",
+      "repository": "strategic-game",
+      "snapshot_id": "strategic-game@8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "task": "When a player opens the domestic Buildings module, trace how the active game shell loads persisted economic buildings, scopes refreshes to the current world and country, and passes the data into the construction screen.",
+      "budget": 16000,
+      "task_intent": "Identify the active UI path and data flow for domestic construction/buildings from GameLayout through API client to ConstructionScreen.",
+      "complexity": "high",
+      "architectural_layers": [
+        "frontend",
+        "ui-shell",
+        "feature-module",
+        "api-client",
+        "state-management"
+      ]
+    }
+  ]
+}
