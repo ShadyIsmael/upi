@@ -120,3 +120,16 @@ Phase 2 evidence lives in `docs/UPI-PHASE2-SEMANTIC-INTEGRITY-REPORT.md`, `docs/
 | 2026-12-02 | Register created during Phase 1 consolidation. All Phase 2/3, ARCH-05/06 and Task 14.01A findings carried forward. |
 | 2026-12-03 | Phase 2 update (engine 1.3.0, graph 5): SEM-01 resolved with real provider execution; SEM-02/03/05/10 moved to PARTIAL-PHASE2 with residuals; SEM-11 (reachability evidence), IDX-06..IDX-10, BENCH-07, CFG-06, OPS-06 and OPS-07 added. No entry was closed on the strength of a claimed-but-unobserved result. |
 | 2026-12-03 | Phase 2.1 update (engine 1.3.1, provider 1.3.1, schema 2, graph 5): SEM-02 and SEM-03 resolved (real TS 5.9.3 execution consumed by routing; dependency-aware invalidation); IDX-11 (coverage above 100%) added and fixed; RANK-06 (real-repository selection/gate gaps) added as Phase 3 backlog; SEM-13 recorded as accepted limitation D2; OPS-06 evidence re-captured. Unresolved concurrency in the reference repositories is reported, not attributed. |
+
+
+## Phase 3 resolution status
+
+| ID | Phase 3 action | Status |
+|---|---|---|
+| RANK-01 | Evidence-based ranking with generated-artefact penalty | FIXED-PHASE3 |
+| RANK-02 | Production reachability integrated before ranking | FIXED-PHASE3 |
+| RANK-03 | Module ownership bonus | FIXED-PHASE3 |
+| RANK-05 | Cross-module gate relaxation for compound tasks | FIXED-PHASE3 |
+| RANK-06 | Configurable weights in ranking section | FIXED-PHASE3 |
+| FLOW-02 | Compound-task multi-module discovery | FIXED-PHASE3 |
+| FLOW-03 | Alternative seed expansion | FIXED-PHASE3 |

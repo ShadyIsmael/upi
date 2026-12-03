@@ -75,3 +75,16 @@ SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pi
 ## 5. Strategic Game lineage
 
 The SG 1.1.0 engine (`upi.py` 1,269 lines) is contained within the 1.2.0 engine. The only code unique to SG is `score_file` (foreign-module −35 penalty), whose behaviour is represented in the issue register (FLOW-02) rather than carried as code; SG's reported routing improvements were configuration changes (e.g. API-surface aliases), which are project vocabulary and deliberately not imported. The SG test file is byte-identical to the PMO baseline test file (SHA-256 `9ffc1067…`) and was rewritten for neutral fixtures.
+
+
+## Phase 3 additions
+
+| Feature | File | Provenance | Notes |
+|---|---|---|---|
+| Task intent and symbol discovery (Agent 1) | `upi.py` | NEW | discover_symbols, interpret_task_intent, operation_aware_lexical_match, compound_task_modules, alternative_seed_discovery |
+| Evidence-based ranking (Agent 2) | `upi.py` | MODIFIED | rank_route_files accepts reachability_payload/semantic_edges; multi-evidence scoring |
+| Adaptive execution-path discovery (Agent 3) | `execution_flow.py` | MODIFIED | adaptive_discover with iterative refinement, reachability gating, calibrated confidence |
+| Intelligent context budget (Agent 4) | `upi.py` | MODIFIED | Layer-aware allocation, critical-symbol prioritization, declaration preservation, continuation plan |
+| Confidence and readiness (Agent 5) | `upi.py` | MODIFIED | _calibrate_readiness with 4 dimensions, explainable reasons, missing evidence |
+| Ranking/discovery/confidence config | `upi_config.json` | MODIFIED | ranking, discovery, confidence sections |
+| Phase 3 regression tests | `tests/test_phase3_adaptive_routing.py` | NEW | 11 tests for Agents 1-3 |

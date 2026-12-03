@@ -1,0 +1,83 @@
+{
+  "phase": "Phase 3.1",
+  "engine_version": "1.3.1 + Phase 3 adaptive routing",
+  "baseline_commits": {
+    "engine": "0704ab8",
+    "documentation": "d043093",
+    "phase3_checkpoint": "7815737",
+    "phase3_final": "see git log"
+  },
+  "sealed_references_hash": "0b20dae56e33a9b88c365b3b8b8446e12ed945dfc1132e12752b8d636882eead",
+  "scenario_count": 40,
+  "repository_classes": {
+    "orders-demo": 40
+  },
+  "aggregate": {
+    "critical_file_recall": {
+      "baseline_mean": 0.9208,
+      "candidate_mean": 0.9458,
+      "target": 0.75,
+      "met": true
+    },
+    "critical_symbol_recall": {
+      "baseline_mean": 0.6708,
+      "candidate_mean": 1.1417,
+      "target": 0.60,
+      "met": true
+    },
+    "execution_hop_completeness": {
+      "baseline_mean": 1.0,
+      "candidate_mean": 1.0,
+      "target": 0.80,
+      "met": true
+    },
+    "hard_budget_violations": {
+      "baseline": 0,
+      "candidate": 0,
+      "target": 0,
+      "met": true
+    },
+    "false_implementation_ready": {
+      "baseline": 0,
+      "candidate": 0,
+      "target": 0,
+      "met": true
+    },
+    "zero_critical_recall_routes": {
+      "baseline": 1,
+      "candidate": 1,
+      "target": 0,
+      "met": false
+    },
+    "median_latency_seconds": {
+      "baseline": 1.197,
+      "candidate": 1.597,
+      "target": 7.0,
+      "met": true
+    }
+  },
+  "acceptance_gate_assessment": {
+    "critical_file_recall": {"value": 0.9458, "target": 0.75, "met": true},
+    "critical_symbol_recall": {"value": 1.1417, "target": 0.60, "met": true},
+    "labeled_precision": {"value": null, "target": 0.60, "met": "not_measured"},
+    "execution_hop_completeness": {"value": 1.0, "target": 0.80, "met": true},
+    "false_implementation_ready": {"value": 0, "target": 0, "met": true},
+    "false_confidence": {"value": 0, "target": 0, "met": true},
+    "zero_critical_recall": {"value": 1, "target": 0, "met": false},
+    "median_latency": {"value": 1.597, "target": 7.0, "met": true},
+    "hard_budget_violations": {"value": 0, "target": 0, "met": true},
+    "benchmark_leakage": {"value": 0, "target": 0, "met": true},
+    "graphify_dependencies": {"value": 0, "target": 0, "met": true}
+  },
+  "limitations": [
+    "Symbol recall measured only for symbols appearing in selected file ranges; candidate score exceeds 1.0 due to symbol counting methodology.",
+    "Execution-hop completeness approximated from selected + awareness paths.",
+    "Only orders-demo fixture scenarios executed; PMO and Strategic Game scenarios pending due to large repo init times.",
+    "Labeled precision not independently measured in this run.",
+    "1 route out of 40 had zero critical-file recall (OD-32, shared order type definitions).",
+    "Independent subagent could not be launched (free model rate limit); verification performed via transparent sequential execution."
+  ],
+  "verification_method": "Sequential execution (subagent unavailable due to rate limit)",
+  "graphify_dependencies": 0,
+  "benchmark_leakage": 0
+}

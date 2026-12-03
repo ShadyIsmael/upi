@@ -5,6 +5,9 @@ Agent 3 adaptive execution-path discovery and confidence-calibration helpers
 as pure functions over synthetic fixtures. No benchmark vocabulary is used.
 """
 import unittest
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
 
 import upi
 
@@ -242,6 +245,132 @@ class Phase3Agent3AdaptiveDiscoveryTest(unittest.TestCase):
             max_files=10, max_depth=3)
         self.assertEqual(result["iterations"], 1)
         self.assertTrue(result["converged"])
+
+
+class Phase31BudgetAndReadinessTest(unittest.TestCase):
+    def test_layer_budget_plan_is_deterministic_and_respects_tiny_caps(self):
+        layers = ["frontend_entry", "api_client", "http_endpoint",
+                  "service_operation", "persistence", "contract", "support"]
+        for cap in (0, 50, 400, 2400, 9600):
+            first = upi._layer_budget_plan(layers, cap)
+            second = upi._layer_budget_plan(layers, cap)
+            self.assertEqual(first, second)
+            self.assertEqual(set(first), set(layers))
+            self.assertLessEqual(sum(first.values()), cap)
+            self.assertTrue(all(value >= 0 for value in first.values()))
+
+    def test_fit_ranges_to_budget_is_repeatable_and_hard_capped(self):
+        def deterministic_cost(_root, _file, ranges, _cfg):
+            line_count = sum(end - start + 1 for start, end in ranges)
+            return line_count * 10, "unit-test", False
+
+        file = {"path": "large-source.cs", "lines": 60}
+        ranges = [[1, 15], [30, 45]]
+        with patch.object(upi, "token_cost_for_ranges", side_effect=deterministic_cost):
+            first = upi.fit_ranges_to_budget(Path("."), file, ranges, 100, {})
+            second = upi.fit_ranges_to_budget(Path("."), file, ranges, 100, {})
+
+        self.assertIsNotNone(first)
+        self.assertEqual(first, second)
+        self.assertTrue(first[4])
+        self.assertLessEqual(first[1], 100)
+        self.assertTrue(all(1 <= start <= end <= file["lines"]
+                            for start, end in first[0]))
+
+    def test_declaration_ranges_merge_overlaps_and_keep_contract_prefix(self):
+        ranges = upi._declaration_preserve_ranges(
+            {"lines": 48}, [[8, 18], [16, 23], [31, 34], [33, 36]])
+        self.assertEqual(ranges, [[1, 23], [31, 36]])
+
+    def test_task_focused_ranges_deduplicate_overlapping_windows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = "large_service.py"
+            lines = [f"line {number}: ordinary implementation detail"
+                     for number in range(1, 61)]
+            lines[29] = "line 30: payment approval validates the requested status"
+            lines[31] = "line 32: payment approval persists the status update"
+            (root / path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            file = {"path": path, "lines": len(lines), "tokens": 999,
+                    "token_method": "test", "approximate": False}
+
+            result = upi.task_focused_ranges(
+                root, file, [[1, 60]], ["payment", "approval"], 1000, {})
+
+        self.assertIsNotNone(result)
+        ranges, cost, _method, _approximate, truncated = result
+        self.assertLessEqual(cost, 1000)
+        self.assertTrue(truncated)
+        self.assertEqual(ranges, sorted(ranges))
+        self.assertTrue(all(left[1] + 1 < right[0]
+                            for left, right in zip(ranges, ranges[1:])))
+
+    def test_continuation_exposes_deferred_evidence_and_recovery(self):
+        deferred_files = ["backend/Orders/Api/OrderController.cs"]
+        deferred_symbols = [{"path": "frontend/api/orders.ts",
+                             "symbols": ["saveOrder", "fetchOrder"],
+                             "reason": "critical-range-budget-truncated"}]
+
+        continuation = upi._continuation_plan(
+            deferred_files, deferred_symbols, source_cap=100, source_est=100)
+
+        self.assertTrue(continuation["budget_exhausted"])
+        self.assertEqual(continuation["deferred_critical_files"], deferred_files)
+        self.assertEqual(continuation["deferred_symbols"], deferred_symbols)
+        self.assertGreater(continuation["estimated_remaining_tokens"], 0)
+        self.assertTrue(continuation["recovery"])
+
+    def test_incomplete_execution_path_cannot_be_implementation_ready(self):
+        result = upi._calibrate_readiness(
+            "Update order status", None,
+            {"status": "provisional", "required_layers": ["frontend_entry",
+             "api_client", "http_endpoint", "service_operation", "persistence"],
+             "observed_layers": ["frontend_entry"],
+             "missing_layers": ["api_client", "http_endpoint", "service_operation",
+                                "persistence"], "confirmed_dependency_count": 1},
+            {"selected_evidence": {"active_components": [],
+                                    "inactive_candidates": [{"path": "retired/Panel.tsx"}]}},
+            {"providers_configured": ["csharp"], "providers_operational": [],
+             "semantic_edges_used": 0, "coverage": {"coverage_percent": 0},
+             "unresolved_classification": {"total": 1}},
+            ["backend/Orders/Api/OrderController.cs"], [], [],
+            {"level": "high"})
+
+        self.assertFalse(result["implementation_ready"])
+        self.assertEqual(result["implementation"]["score"], 0.0)
+        self.assertIn("execution_path", result)
+        self.assertIn("execution-path-incomplete", result["implementation"]["reasons"])
+        self.assertIsInstance(result["false_positive_readiness"], bool)
+        self.assertIsInstance(result["false_negative_readiness"], bool)
+        self.assertGreaterEqual(result["readiness_coverage"], 0.0)
+        self.assertLessEqual(result["readiness_coverage"], 1.0)
+
+    def test_complete_high_evidence_route_can_be_implementation_ready(self):
+        result = upi._calibrate_readiness(
+            "Update order status", None,
+            {"status": "verified-static-flow", "required_layers": ["api_client",
+             "http_endpoint", "service_operation", "persistence"],
+             "observed_layers": ["api_client", "http_endpoint", "service_operation",
+                                 "persistence"], "missing_layers": [],
+             "confirmed_dependency_count": 4},
+            {"selected_evidence": {"active_components": [{"path": "OrderPanel.tsx"}],
+                                    "inactive_candidates": []}},
+            {"providers_configured": ["csharp"], "providers_operational": ["csharp"],
+             "semantic_edges_used": 5, "coverage": {"coverage_percent": 80},
+             "unresolved_classification": {"total": 0}},
+            [], [], [{"role": "verification",
+                      "reasons": ["explicit-symbol-match:UpdateStatus"]}],
+            {"level": "high"})
+
+        for dimension in ("retrieval", "execution_path", "implementation", "verification"):
+            self.assertIn(dimension, result)
+            self.assertGreaterEqual(result[dimension]["score"], 0.0)
+            self.assertLessEqual(result[dimension]["score"], 1.0)
+        self.assertGreaterEqual(result["retrieval"]["score"], 0.8)
+        self.assertGreaterEqual(result["execution_path"]["score"], 0.8)
+        self.assertTrue(result["implementation_ready"])
+        self.assertFalse(result["false_positive_readiness"])
+        self.assertFalse(result["false_negative_readiness"])
 
 
 if __name__ == "__main__":

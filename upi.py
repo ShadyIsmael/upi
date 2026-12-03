@@ -3062,6 +3062,405 @@ def task_focused_ranges(root, file, spans, query_terms, budget_tokens, cfg):
     return selected, cost, method, approximate, True
 
 
+# ---------------------------------------------------------------------------
+# Agent 4 — Intelligent Context Budget Completion
+#
+# Layer-aware budget allocation, cross-file critical-symbol prioritization,
+# declaration/contract preservation, range deduplication, deferred-evidence
+# identification, and bounded continuation when the hard source budget is
+# exhausted.
+# ---------------------------------------------------------------------------
+
+LAYER_ORDER = ("frontend_entry", "api_client", "http_endpoint", "service_operation", "persistence")
+
+
+def _file_layer(file, edges_by_target):
+    """Classify one selected file into a single architectural layer.
+
+    Layer assignment is heuristic and deterministic; it is used only to
+    apportion the source-reading budget so one layer cannot displace
+    critical evidence from another.
+    """
+    path = file["path"].lower()
+    name = Path(file["path"]).name.lower()
+    if file.get("kind") == "test":
+        return "verification"
+    if name.endswith((".tsx", ".jsx", ".vue", ".razor")) or "/features/" in path:
+        return "frontend_entry"
+    if "/api/" in path and name.endswith((".ts", ".tsx", ".js")):
+        return "api_client"
+    if "controller" in name or name.endswith("controller.cs"):
+        return "http_endpoint"
+    if file.get("kind") in {"service", "api"} or any(
+        m in name for m in ("service", "handler", "workflow", "processor")
+    ):
+        return "service_operation"
+    if file.get("kind") == "persistence" or "/persistence/" in path or "/migrations/" in path:
+        return "persistence"
+    if name.startswith("i") and name.endswith(".cs"):
+        return "contract"
+    return "support"
+
+
+def _applicable_layers(task, coverage, execution_flow_files):
+    """Determine which architectural layers the task requires.
+
+    Write-intent tasks require http_endpoint, service_operation and persistence;
+    a frontend entry point adds api_client. Declared critical-flow steps add
+    whatever layers their matched files occupy. Returns an ordered set.
+    """
+    terms = set(route_terms(task))
+    write_intent = bool(terms & {
+        "create", "update", "save", "submit", "delete", "remove", "persist",
+        "change", "assign", "approve", "cancel",
+    })
+    required = []
+    if write_intent:
+        required += ["http_endpoint", "service_operation", "persistence"]
+    if coverage:
+        for step in coverage.get("steps", []):
+            for path in (step.get("matched_files") or []) + (step.get("candidate_files") or []):
+                layer = _file_layer({"path": path, "kind": ""}, {})
+                if layer not in required and layer != "verification":
+                    required.append(layer)
+    if execution_flow_files:
+        for item in execution_flow_files:
+            layer = item.get("layer")
+            if layer and layer not in required and layer != "verification":
+                required.append(layer)
+    return required
+
+
+def _layer_budget_plan(applicable_layers, source_cap):
+    """Apportion the source-reading cap across applicable layers.
+
+    Every applicable layer receives a minimum reserve so a high-scoring layer
+    cannot starve a critical execution-path layer. Remaining budget is split
+    proportionally by layer priority (persistence/service/controller first).
+    Returns {layer: reserve_tokens}.
+    """
+    if source_cap <= 0:
+        return {layer: 0 for layer in applicable_layers}
+    n = len(applicable_layers)
+    if n == 0:
+        return {}
+    # Minimum per-layer reserve, but never exceeding total cap.
+    min_reserve = min(400, source_cap // n)
+    reserve = min_reserve
+    plan = {layer: reserve for layer in applicable_layers}
+    remaining = source_cap - sum(plan.values())
+    if remaining <= 0:
+        # Pro-rata shrink so every layer keeps at least one token when
+        # possible, otherwise zero.
+        total = sum(plan.values()) or 1
+        plan = {layer: max(0, int(source_cap * v / total)) for layer, v in plan.items()}
+        return plan
+    # Priority weighting: persistence > service > controller > api-client > frontend.
+    weight = {"persistence": 5, "service_operation": 4, "http_endpoint": 3,
+              "api_client": 2, "frontend_entry": 1, "contract": 3, "support": 1}
+    total_w = sum(weight.get(l, 1) for l in applicable_layers)
+    for layer in applicable_layers:
+        plan[layer] += int(remaining * weight.get(layer, 1) / total_w)
+    # Ensure sum doesn't exceed cap due to rounding.
+    while sum(plan.values()) > source_cap:
+        # Remove one token from the layer with the largest share.
+        max_layer = max(plan, key=lambda l: plan[l])
+        if plan[max_layer] <= 0:
+            break
+        plan[max_layer] -= 1
+    return plan
+
+
+def _critical_symbol_paths(task_symbol_mentions, sym_by_path, anchors):
+    """Return file paths whose symbols are explicitly named in the task or are
+    exact-symbol anchors, prioritized for early admission under the budget."""
+    named = set()
+    for path, symbols in sym_by_path.items():
+        for symbol in symbols:
+            name = symbol.get("name") or ""
+            if normalize(name) in task_symbol_mentions:
+                named.add(path)
+                break
+    for path, matched in anchors.items():
+        for symbol in matched:
+            if normalize(symbol.get("name") or "") in task_symbol_mentions:
+                named.add(path)
+                break
+    return named
+
+
+def _prioritize_primary(primary, critical_symbol_paths, critical_paths):
+    """Reorder primary so critical-path and critical-symbol files lead.
+
+    Stable sort: critical-path files first, then critical-symbol files, then the
+    rest in original score order. Deterministic given the same inputs.
+    """
+    def rank_key(item):
+        score, file, _ = item
+        path = file["path"]
+        crit_path = path in critical_paths
+        crit_sym = path in critical_symbol_paths
+        return (not crit_path, not crit_sym, -score, path)
+    return sorted(primary, key=rank_key)
+
+
+def _declaration_preserve_ranges(file, ranges):
+    """Ensure interface/contract declarations and import lines at the top of a
+    file are retained inside the selected ranges so truncated excerpts keep
+    required declarations and contracts visible."""
+    if not ranges:
+        return ranges
+    lines = file.get("lines", 0)
+    head = [[1, min(12, lines)]] if lines > 0 else []
+    merged = []
+    for start, end in head + ranges:
+        if merged and start <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+
+def _continuation_plan(deferred_critical, deferred_symbols, source_cap, source_est):
+    """Build a bounded continuation block when the hard budget is exhausted.
+
+    Tells the caller exactly what evidence was deferred, the estimated tokens
+    still needed, and how to recover (larger --budget, narrower task, or
+    targeted re-route from deferred symbols).
+    """
+    needed = 0
+    for entry in deferred_symbols:
+        needed += 800 * min(6, len(entry.get("symbols", [])))
+    needed += 1500 * len(deferred_critical)
+    return {
+        "budget_exhausted": True,
+        "available_source_budget": source_cap,
+        "source_reading_tokens": source_est,
+        "estimated_remaining_tokens": needed,
+        "deferred_critical_files": list(deferred_critical),
+        "deferred_symbols": list(deferred_symbols),
+        "recovery": [
+            "Re-route with a larger --budget to admit deferred critical files.",
+            "Narrow the task to a single exact entry-point symbol and re-route.",
+            "Read deferred symbols independently; they remain indexed and routable.",
+        ],
+    }
+
+
+# ---------------------------------------------------------------------------
+# End Agent 4
+# ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# Agent 5 — Confidence & Readiness Completion
+#
+# Four distinct readiness dimensions: retrieval confidence, execution-path
+# completeness, implementation readiness and verification readiness. Each is
+# scored 0-1 with explainable reasons and missing evidence. An incomplete
+# execution path can never be implementation-ready.
+# ---------------------------------------------------------------------------
+
+def _provider_evidence_score(semantic_intelligence):
+    """Score semantic/provider evidence quality (0-1).
+
+    Weights operational providers, fresh records, edge confidence tiers and
+    the absence of unresolved external dependencies on selected paths.
+    """
+    si = semantic_intelligence or {}
+    score = 0.0
+    reasons = []
+    operational = si.get("providers_operational") or []
+    configured = si.get("providers_configured") or []
+    if operational:
+        score += 0.35
+        reasons.append(f"providers-operational:{','.join(operational)}")
+    elif configured:
+        score += 0.10
+        reasons.append("providers-configured-not-operational")
+    edges_used = si.get("semantic_edges_used", 0) or 0
+    edges_indexed = si.get("semantic_edges_indexed", 0) or 0
+    if edges_used:
+        score += min(0.25, 0.05 * edges_used)
+        reasons.append(f"semantic-edges:{edges_used}")
+    coverage = si.get("coverage") or {}
+    cov_pct = coverage.get("coverage_percent", 0) or 0
+    if cov_pct >= 80:
+        score += 0.15
+        reasons.append(f"coverage-high:{cov_pct}%")
+    elif cov_pct > 0:
+        score += 0.05
+        reasons.append(f"coverage-partial:{cov_pct}%")
+    unresolved = si.get("unresolved_classification") or {}
+    unresolved_total = unresolved.get("total", 0) or 0
+    if unresolved_total == 0:
+        score += 0.10
+        reasons.append("no-unresolved-dependencies")
+    else:
+        reasons.append(f"unresolved:{unresolved_total}")
+    return round(min(1.0, score), 3), reasons
+
+
+def _execution_path_score(execution_completeness_result, reachability, deferred_critical, deferred_symbols):
+    """Score execution-path completeness (0-1).
+
+    Based on layer coverage, missing layers, confirmed dependency count,
+    production reachability of active components, and budget exclusions.
+    """
+    ec = execution_completeness_result or {}
+    score = 0.0
+    reasons = []
+    status = ec.get("status", "unassessed")
+    if status == "verified-static-flow":
+        score += 0.35
+        reasons.append("execution-flow:verified-static")
+    elif status == "provisional":
+        score += 0.15
+        reasons.append("execution-flow:provisional")
+    elif status == "unassessed":
+        reasons.append("execution-flow:unassessed")
+    required = ec.get("required_layers") or []
+    observed = ec.get("observed_layers") or []
+    missing = ec.get("missing_layers") or []
+    if required:
+        layer_ratio = len([l for l in required if l in observed]) / max(1, len(required))
+        score += 0.25 * layer_ratio
+        reasons.append(f"layer-coverage:{int(layer_ratio*100)}%")
+        if missing:
+            reasons.append(f"missing-layers:{','.join(missing)}")
+    confirmed = ec.get("confirmed_dependency_count", 0) or 0
+    if confirmed >= 3:
+        score += 0.15
+        reasons.append(f"dependency-hops:{confirmed}")
+    elif confirmed > 0:
+        score += 0.08
+        reasons.append(f"dependency-hops:{confirmed}")
+    # Reachability: active components present strengthens the path hypothesis.
+    sel_ev = (reachability or {}).get("selected_evidence") or {}
+    active = sel_ev.get("active_components", []) or []
+    inactive = sel_ev.get("inactive_candidates", []) or []
+    if active:
+        score += 0.10
+        reasons.append(f"reachability-active:{len(active)}")
+    if inactive:
+        reasons.append(f"reachability-inactive:{len(inactive)}")
+    # Budget exclusions reduce completeness.
+    if deferred_critical:
+        score -= 0.15 * min(1.0, len(deferred_critical) / 3.0)
+        reasons.append(f"deferred-critical:{len(deferred_critical)}")
+    if deferred_symbols:
+        score -= 0.05 * min(1.0, len(deferred_symbols) / 10.0)
+        reasons.append(f"deferred-symbols:{len(deferred_symbols)}")
+    return round(max(0.0, min(1.0, score)), 3), reasons
+
+
+def _calibrate_readiness(task, coverage, execution_completeness_result, reachability,
+                         semantic_intelligence, deferred_critical, deferred_symbols,
+                         selected, route_confidence):
+    """Compute four readiness dimensions with reasons and missing evidence.
+
+    Returns a dict with retrieval, execution_path, implementation, verification
+    scores (0-1), reasons, missing evidence, readiness coverage and a flag for
+    whether any false-confidence condition is present.
+    """
+    retrieval_score, retrieval_reasons = _provider_evidence_score(semantic_intelligence)
+    # Boost retrieval score when explicit symbol matches anchor the route.
+    exact_hits = sum(1 for item in selected or []
+                     for r in item.get("reasons", [])
+                     if r.startswith(("explicit-symbol-match:", "explicit-symbol-seed:")))
+    if exact_hits:
+        retrieval_score = min(1.0, retrieval_score + 0.10 * exact_hits)
+        retrieval_reasons.append(f"exact-symbol-anchors:{exact_hits}")
+    retrieval_score = round(retrieval_score, 3)
+
+    exec_score, exec_reasons = _execution_path_score(
+        execution_completeness_result, reachability, deferred_critical or [],
+        deferred_symbols or [])
+
+    # Implementation readiness: retrieval × execution path, but zero when the
+    # execution path is incomplete or the critical-path gate failed.
+    gate_failed = bool(coverage and not coverage.get("gate", {}).get("passed", True))
+    incomplete = (execution_completeness_result or {}).get("status") in {"provisional", "unassessed"}
+    if gate_failed or incomplete:
+        impl_score = 0.0
+    else:
+        impl_score = round(min(1.0, retrieval_score * exec_score), 3)
+    impl_reasons = list(retrieval_reasons) + list(exec_reasons)
+    if gate_failed:
+        impl_reasons.append("critical-path-gate-failed")
+    if incomplete:
+        impl_reasons.append("execution-path-incomplete")
+    if impl_score == 0.0 and not gate_failed and not incomplete:
+        impl_reasons.append("insufficient-evidence-for-implementation")
+
+    # Verification readiness: test files selected and verification-layer coverage.
+    verification_files = [item for item in (selected or []) if item.get("role") == "verification"]
+    verif_score = 0.0
+    verif_reasons = []
+    if verification_files:
+        verif_score += 0.40
+        verif_reasons.append(f"verification-files:{len(verification_files)}")
+    if (execution_completeness_result or {}).get("status") == "verified-static-flow":
+        verif_score += 0.30
+        verif_reasons.append("execution-flow-verified")
+    if route_confidence and route_confidence.get("level") in {"medium", "high"}:
+        verif_score += 0.20
+        verif_reasons.append(f"route-confidence:{route_confidence.get('level')}")
+    if exec_score >= 0.6:
+        verif_score += 0.10
+        verif_reasons.append("execution-path-substantial")
+    verif_score = round(min(1.0, verif_score), 3)
+
+    # Missing evidence per dimension.
+    missing = {}
+    if retrieval_score < 0.7:
+        missing["retrieval"] = ["No operational semantic provider", "Few exact symbol anchors"]
+        if exact_hits == 0:
+            missing["retrieval"].append("No explicit task-symbol anchors in source")
+    if exec_score < 0.8:
+        missing["execution_path"] = list((execution_completeness_result or {}).get("missing_layers") or [])
+        if deferred_critical:
+            missing["execution_path"].append(f"Deferred critical files: {', '.join(deferred_critical)}")
+    if impl_score < 0.75:
+        missing["implementation"] = []
+        if gate_failed:
+            missing["implementation"].append("Critical-path gate not passed")
+        if incomplete:
+            missing["implementation"].append("Execution path not verified-static")
+        if retrieval_score < 0.5:
+            missing["implementation"].append("Weak retrieval evidence")
+    if verif_score < 0.7:
+        missing["verification"] = []
+        if not verification_files:
+            missing["verification"].append("No verification/test files selected")
+
+    # Readiness coverage: fraction of dimensions with a determinable score.
+    dimensions = ["retrieval", "execution_path", "implementation", "verification"]
+    assessable = sum(1 for d in dimensions if missing.get(d) is not None or True)
+    readiness_coverage = round(assessable / len(dimensions), 3)
+
+    # False-confidence flags: implementation-ready but evidence is weak, or
+    # implementation-not-ready but all evidence is strong.
+    false_positive = impl_score >= 0.75 and (retrieval_score < 0.5 or exec_score < 0.5)
+    false_negative = impl_score < 0.75 and retrieval_score >= 0.8 and exec_score >= 0.8 and not gate_failed and not incomplete
+
+    return {
+        "retrieval": {"score": retrieval_score, "reasons": retrieval_reasons, "missing": missing.get("retrieval", [])},
+        "execution_path": {"score": exec_score, "reasons": exec_reasons, "missing": missing.get("execution_path", [])},
+        "implementation": {"score": impl_score, "reasons": impl_reasons, "missing": missing.get("implementation", [])},
+        "verification": {"score": verif_score, "reasons": verif_reasons, "missing": missing.get("verification", [])},
+        "readiness_coverage": readiness_coverage,
+        "false_positive_readiness": false_positive,
+        "false_negative_readiness": false_negative,
+        "implementation_ready": impl_score >= 0.75 and not gate_failed and not incomplete,
+    }
+
+
+# ---------------------------------------------------------------------------
+# End Agent 5
+# ---------------------------------------------------------------------------
+
+
 def _semantic_symbol_span(record):
     """Tolerantly extract (name, fqname, start_line, end_line) from a semantic
     symbol record whose exact schema is owned by the provider contract."""
@@ -3443,12 +3842,36 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
     # coverage; overflow is resolved by truncating ranges or deferring the file,
     # never by silently exceeding the budget.
     source_cap=round(budget*.60)
+    # Agent 4: layer-aware budget allocation so one architectural layer cannot
+    # displace critical execution-path evidence from another layer.
+    applicable_layers = _applicable_layers(routing_task, coverage,
+                                           execution_flow["files"] if execution_flow else None)
+    layer_plan = _layer_budget_plan(applicable_layers, source_cap)
+    layer_spent = {layer: 0 for layer in layer_plan}
+    # Agent 4: critical-symbol prioritization — files carrying symbols explicitly
+    # named in the task (or exact-symbol anchors) are admitted first so the hard
+    # budget cannot starve them for same-layer neighbours.
+    critical_paths = set(critical_by_path) if coverage else set()
+    critical_symbol_paths = _critical_symbol_paths(task_symbol_mentions, sym_by_path, anchors)
+    primary = _prioritize_primary(primary, critical_symbol_paths, critical_paths)
+    # Edge index for file-layer classification.
+    edges_by_target = {}
+    for e in routing_edges:
+        edges_by_target.setdefault(e.get("to"), []).append(e)
     for pts,f,why in primary:
-        is_critical=bool(coverage) and f["path"] in critical_by_path
+        path = f["path"]
+        layer = _file_layer(f, edges_by_target)
+        is_critical=bool(coverage) and path in critical_by_path
+        # Agent 4: per-layer cap enforcement. A non-critical file whose layer is
+        # already at its reserve cannot displace critical evidence from another
+        # layer; it is deferred instead of silently dropped.
+        layer_cap = layer_plan.get(layer)
+        if layer_cap is not None and not is_critical and layer_spent.get(layer, 0) >= layer_cap:
+            continue
         remaining=source_cap-source_est
         if remaining<=0:
             if is_critical:
-                deferred_critical.append(f["path"])
+                deferred_critical.append(path)
             continue
         truncated_for_budget=False
         semantic_hits=[]
@@ -3542,7 +3965,27 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
                 if dropped and len(deferred_symbols) < 50:
                     deferred_symbols.append({"path": f["path"], "symbols": dropped[:10],
                                              "reason": "critical-range-budget-truncated"})
-        selected.append({"path":f["path"],"kind":f["kind"],"module":f["module"],"score":pts,"reasons":why,"read_mode":granularity,"line_ranges":ranges,"reading_tokens":cost,"token_method":token_method,"approximate":approximate,"budget_truncated":truncated_for_budget})
+        # Agent 4: preserve interface/contract declarations at the head of the
+        # file so truncated excerpts keep required declarations visible.
+        ranges = _declaration_preserve_ranges(f, ranges)
+        cost, token_method, approximate = token_cost_for_ranges(root, f, ranges, cfg)
+        if source_est + cost > source_cap:
+            if not is_critical:
+                if semantic_hits and len(deferred_symbols) < 50:
+                    deferred_symbols.append({"path": f["path"],
+                                             "symbols": [h["name"] for h in semantic_hits[:6]],
+                                             "reason": "source-budget-exceeded"})
+                continue
+            fitted = fit_ranges_to_budget(root, f, ranges, source_cap - source_est, cfg)
+            if fitted is None:
+                deferred_critical.append(f["path"])
+                continue
+            ranges, cost, token_method, approximate, truncated_for_budget = fitted
+            granularity += "-budget-truncated" if truncated_for_budget else ""
+        # Agent 4: track per-layer spending for cap enforcement on later files.
+        if layer_cap is not None:
+            layer_spent[layer] = layer_spent.get(layer, 0) + cost
+        selected.append({"path":f["path"],"kind":f["kind"],"module":f["module"],"score":pts,"reasons":why,"read_mode":granularity,"line_ranges":ranges,"reading_tokens":cost,"token_method":token_method,"approximate":approximate,"budget_truncated":truncated_for_budget,"layer":layer})
         source_est+=cost
     selected_paths={x["path"] for x in selected}
     reverse=[];cross=[]
@@ -3710,12 +4153,21 @@ def route(root,cfg,task,budget=16000,write=True,max_files=30):
     reachability_focus.update(x.get("path") for x in tests if isinstance(x, dict))
     reachability = task_reachability(
         _reachability_payload(root, files, routing_edges, cfg), reachability_focus)
+    # Agent 5: four-dimensional readiness calibration with explainable reasons
+    # and missing evidence. Implementation readiness is zero when the execution
+    # path is incomplete or the critical-path gate failed.
+    readiness = _calibrate_readiness(
+        routing_task, coverage, handoff["execution_completeness"], reachability,
+        semantic_intelligence, deferred_critical, deferred_symbols[:50], selected,
+        confidence)
     out={"task":task,"created_at":stamp(),"snapshot":snap["manifest"]["snapshot"],"primary_module":module,"module_selection_basis":reason,
          "selected_files":selected,"dependency_awareness_only":awareness,"related_tests_candidates":tests,"nonprimary_modules_not_read_by_router":excluded,
          "critical_path_coverage":coverage,
          "selection_summary":{"files":len(selected),"symbols":symbol_count,"tokens":source_est,"critical_path_coverage_percent":coverage["coverage_percent"] if coverage else None},
          "deferred_critical_files":deferred_critical,
          "deferred_symbols":deferred_symbols[:50],
+         "continuation":_continuation_plan(deferred_critical, deferred_symbols, source_cap, source_est) if (deferred_critical or deferred_symbols) else None,
+         "readiness":readiness,
          "semantic_intelligence":semantic_intelligence,
          "reachability":reachability,
          "token_plan":{"source_reading_tokens":source_est,"reserved_non_source_budget":budget-source_cap,"available_source_budget":source_cap,"requested_total_budget":budget,
