@@ -12,8 +12,8 @@ repository.
 ```
 
 On hosts where bare `python` is a Microsoft Store stub, pass the real
-interpreter path (or use `.\upi.ps1` for the CLI). The suite is fast: 89 tests,
-typically 17–25 seconds on Windows here.
+interpreter path (or use `.\upi.ps1` for the CLI). The suite is fast: 101 tests,
+typically 17–40 seconds on Windows here.
 
 ## Files
 
@@ -26,6 +26,7 @@ typically 17–25 seconds on Windows here.
 | `test_phase2_reachability.py` (15) | Static production reachability: entry points, route registrations, rendered vs exported-but-unrendered vs test-only imports, lazy, retired/duplicate, shared dependencies, determinism, no writes. |
 | `test_phase2_index_integrity.py` (10) | Freshness: provider fingerprints ignore runtime paths, config changes invalidate only that provider, cache purge/backfill, incompatible versions, unresolved classification, structural-vs-semantic reporting, route reachability surface. |
 | `test_phase2_verification.py` (12) | Independent Phase-2 regressions: `providers_available` from real records, INDEX wording, deletion purge, full-vs-incremental equivalence, router consumption, source-budget respect, Graphify/benchmark neutrality, reachability evidence contract. |
+| `test_phase21_semantic_invalidation.py` (12) | Phase 2.1 dependency-aware invalidation (SEM-03): changed/removed declarations reanalyse unchanged dependents transitively, build-config changes force a reported conservative reanalysis, partial records stay scoped, full-vs-incremental edge equality, coverage capped at 100%, TypeScript whole-program invalidation. Analyzer entry points are stubbed; no provider binary runs. |
 | `upi_testkit.py` | Shared helpers: engine loader, fixture source maps, config installer. |
 | `fixtures/upi_config.test.json` | **Complete test-only config document.** Copied to `<temp>/tools/upi/upi_config.json`; replacement semantics, not merge. |
 

@@ -63,7 +63,7 @@ from collections import Counter
 from pathlib import Path, PurePosixPath
 
 PROVIDER = "csharp"
-PROVIDER_VERSION = "1.3.0"
+PROVIDER_VERSION = "1.3.1"
 SCHEMA = "upi-semantic/1"
 DEFAULT_CACHE_DIR = "docs/architecture/semantic-cache/csharp"
 DEFAULT_PROJECT = "semantic/csharp"
@@ -79,6 +79,13 @@ EXCLUDED_PARTS = {
 }
 FRESH_STATUSES = {"ok", "partial", "skipped"}
 LOADABLE_STATES = {"fresh", "legacy"}
+# Configuration that can change compilation/resolution for every source file in
+# a project: a change here forces a conservative full reanalysis.
+BUILD_CONFIG_SUFFIXES = {".csproj", ".props", ".targets", ".sln"}
+BUILD_CONFIG_NAMES = {
+    "global.json", "nuget.config", "directory.build.props",
+    "directory.build.targets", "directory.packages.props", "packages.lock.json",
+}
 
 _DOTNET_VERSION_CACHE = {}
 
@@ -225,6 +232,117 @@ def _fresh(rec_path, rel, sha, fingerprint):
         and rec.get("file") == rel
         and _classify(rec, fingerprint) == "fresh"
     )
+
+
+def _build_config_paths(root):
+    """Every build configuration file that can change C# resolution.
+
+    Walked from the filesystem, not the engine's indexed source list, because
+    ``.csproj`` is only indexed when a repository opts into that extension.
+    Vendor/output trees are pruned; they never contain project configuration
+    that the analyzer reads.
+    """
+    found = set()
+    prune = EXCLUDED_PARTS | {"node_modules", ".git", ".venv", "venv", "dist",
+                              "coverage", ".tmp", ".idea"}
+    for current, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d.lower() not in prune)
+        for name in files:
+            lowered = name.lower()
+            if lowered in BUILD_CONFIG_NAMES or \
+                    PurePosixPath(lowered).suffix in BUILD_CONFIG_SUFFIXES:
+                found.add(Path(current) / name)
+    return sorted(found)
+
+
+def _eligible_sources(root):
+    """Every analyzable C# source, repo-relative and excluding vendor trees."""
+    out = []
+    prune = EXCLUDED_PARTS | {"node_modules", ".git", ".venv", "venv", "dist",
+                              "coverage", ".tmp", ".idea"}
+    for current, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d.lower() not in prune)
+        for name in files:
+            if not name.lower().endswith(".cs"):
+                continue
+            rel = (Path(current) / name).relative_to(root).as_posix()
+            if _is_cs_source(rel):
+                out.append(rel)
+    return sorted(out)
+
+
+def _config_signature(paths):
+    digest = hashlib.sha256()
+    for path in paths:
+        try:
+            relative = path.as_posix().encode("utf-8")
+            payload = path.read_bytes()
+        except OSError:
+            continue
+        digest.update(relative)
+        digest.update(b"\0")
+        digest.update(payload)
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _remember_build_signature(path, signature):
+    """Persist the build-config signature inside the provider cache only."""
+    if not signature:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(signature + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _prior_edges(cache_dir, fingerprint):
+    """``{dependent_file: {declaration_file, ...}}`` from loadable records."""
+    edges = {}
+    try:
+        files = sorted(cache_dir.glob("*.json"))
+    except OSError:
+        return edges
+    for path in files:
+        if path.name.startswith("_") or path.name.startswith("."):
+            continue
+        rec = _read_record(path)
+        if not rec or rec.get("provider") != PROVIDER:
+            continue
+        if _classify(rec, fingerprint) not in LOADABLE_STATES:
+            continue
+        target = rec.get("file")
+        if not target:
+            continue
+        for rel in rec.get("relations") or []:
+            declared = rel.get("to_file")
+            if declared and declared != target:
+                edges.setdefault(declared, set()).add(target)
+    return edges
+
+
+def _dependency_closure(cache_dir, fingerprint, seeds):
+    """Transitive reverse dependency closure of the changed declarations.
+
+    A signature, overload or namespace change alters resolution in every file
+    that previously resolved a relation into the changed file, even though the
+    consumer's own bytes are unchanged. Consumers whose relations are reported
+    unresolved force a whole-project reanalysis instead (see ``refresh``).
+    """
+    edges = _prior_edges(cache_dir, fingerprint)
+    closure = set()
+    frontier = set(seeds)
+    while frontier:
+        dependents = set()
+        for declared in frontier:
+            dependents |= edges.get(declared, set())
+        dependents -= closure | set(seeds)
+        if not dependents:
+            break
+        closure |= dependents
+        frontier = dependents
+    return closure
 
 
 def _analyzer_dll(root, c):
@@ -483,30 +601,81 @@ def refresh(root, cfg, changed_files):
         return _finish({**stats, "available": False,
                         "reason": f"root not found: {root}"})
 
-    # Collect existing .cs files needing (re)analysis.
-    todo = []  # (rel, sha)
-    already = 0
+    # Seeds: changed .cs files (present) and removed/renamed .cs paths. A
+    # removed declaration is still a seed: its previous consumers must be
+    # recompiled even though the declaration's bytes no longer exist.
+    seeds = set()
+    removed = set()
     for raw in changed_files or []:
         rel = str(raw).replace("\\", "/").lstrip("/")
         if not _is_cs_source(rel):
             continue
+        if (root_p / rel).is_file():
+            seeds.add(rel)
+        else:
+            removed.add(rel)
+
+    # A build-configuration change (csproj, Directory.Build.*, global.json,
+    # NuGet files) can alter resolution for every compilation unit. The exact
+    # impact is not derivable from prior relations, so the reanalysis is
+    # conservative and explicitly reported.
+    build_configs = _build_config_paths(root_p)
+    build_sig_file = cache_dir / "_build-config.sha256"
+    build_signature = _config_signature(build_configs) if build_configs else ""
+    previous_build = ""
+    try:
+        if build_sig_file.is_file():
+            previous_build = build_sig_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        previous_build = ""
+    # The first observation only records a baseline (init/backfill already
+    # analyses everything); a later difference means the build graph moved.
+    build_changed = bool(build_signature) and bool(previous_build) \
+        and build_signature != previous_build
+
+    closure = set()
+    if changed_files is None:
+        stats["reason"] = "no-changed-files"
+    elif build_changed:
+        stats["reason"] = "build-config-changed"
+        stats["conservative_reanalysis"] = True
+        closure = set(_eligible_sources(root_p))
+    elif seeds or removed:
+        # Per-file analysis means a previously partial record does not corrupt
+        # its dependents' stored facts; partial coverage stays reported through
+        # `semantic_coverage` (SEM-04) and never widens the incremental scope.
+        closure = _dependency_closure(cache_dir, fingerprint, seeds | removed)
+        closure = {rel for rel in closure if _is_cs_source(rel)
+                   and (root_p / rel).is_file()}
+        if closure:
+            stats["reason"] = "dependency-closure"
+        else:
+            stats["reason"] = "content-changed"
+    else:
+        stats["reason"] = "no-changed-files"
+
+    todo = []  # (rel, sha)
+    already = 0
+    for rel in sorted(seeds | closure):
         abs_path = root_p / rel
-        try:
-            if not abs_path.is_file():
-                continue
-        except OSError:
-            continue
         try:
             sha = _sha256_file(abs_path)
         except OSError:
             continue
-        if _fresh(_record_path(cache_dir, sha), rel, sha, fingerprint):
+        # A dependent is forced even when its own bytes (and cache record) are
+        # unchanged: the declaration it resolved against moved.
+        if rel not in closure and _fresh(_record_path(cache_dir, sha), rel, sha, fingerprint):
             already += 1
             continue
         todo.append((rel, sha))
 
     stats["cached"] = already
+    stats["dependency_closure"] = len(closure)
+    stats["removed_seeds"] = len(removed)
+    if build_signature:
+        stats["build_signature"] = build_signature[:16]
     if not todo:
+        _remember_build_signature(build_sig_file, build_signature)
         prev = _read_run_meta(cache_dir)
         success_fp = str(prev.get("last_success_fingerprint") or "")
         if not success_fp and prev.get("last_outcome") == "success":
@@ -590,6 +759,7 @@ def refresh(root, cfg, changed_files):
         "errors": stats["errors"][-20:],
         "previous_outcome": prev.get("last_outcome"),
     })
+    _remember_build_signature(build_sig_file, build_signature)
     return _finish(stats)
 
 

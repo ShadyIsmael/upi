@@ -14,20 +14,20 @@
     "zero_recall_routes": 0
   },
   "budget": 16000,
-  "engine_sha256": "ad7216e30f887d8e6b49e426b0f08fda5fbfd6bdac26742c7982d3c03149182a",
+  "engine_sha256": "666f3c5fa43a3c8001be77115d35350efd87b6181fcd13cb01e52ff36422293f",
   "fixture": "benchmarks/fixtures/orders-demo",
   "fixture_sha256": "e252444f59bb2822024245231c174bbb916dd15382e00e53b22197e8eb0e2d14",
   "indexed_files": 27,
   "runtime": {
-    "generated_at_utc": "2026-12-02T21:09:41Z",
-    "python": "C:/Users/shady/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe",
-    "retrieval_sha256": "fc431d2df91065d383a761e53fceabef67efe49670078eadb7039c6ec685126f",
+    "generated_at_utc": "2026-12-03T00:39:16Z",
+    "python": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "retrieval_sha256": "c6225842e43a87fe55f502c71490a4ac361383c80e608464da2c8b58666aec90",
     "route_seconds": {
-      "invoice-issue": 0.29707950000010896,
-      "order-placement": 0.20574560000386555,
-      "order-report": 0.1949956999887945,
-      "order-status": 0.2069065999967279,
-      "product-pricing": 0.20393930000136606
+      "invoice-issue": 0.4366803000011714,
+      "order-placement": 0.5001705000031507,
+      "order-report": 0.5857381999958307,
+      "order-status": 0.5996868000074755,
+      "product-pricing": 0.5892806999909226
     },
     "use_ps1": false
   },

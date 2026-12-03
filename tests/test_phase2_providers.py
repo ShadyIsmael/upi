@@ -154,7 +154,7 @@ class CSharpProviderStatusTest(_TempRoot):
         _write(self.root / "e.cs", incompatible_text)
         _write(self.root / "f.cs", drifted_text)
 
-        def record(rel, sha, fingerprint_value=None, status="ok", version="1.3.0"):
+        def record(rel, sha, fingerprint_value=None, status="ok", version=semantic_cs.PROVIDER_VERSION):
             rec = {
                 "schema": "upi-semantic/1", "provider": "csharp", "file": rel,
                 "sha256": sha, "status": status, "language": "csharp",
@@ -346,7 +346,7 @@ class TypeScriptProviderStatusTest(_TempRoot):
                            ("f.ts", drifted_text)):
             _write(app / "src" / name, text)
 
-        def record(rel, sha, fingerprint_value=None, version="1.3.0"):
+        def record(rel, sha, fingerprint_value=None, version=semantic_ts.PROVIDER_VERSION):
             rec = {"schema": "upi-semantic/1", "provider": "typescript", "file": rel,
                    "sha256": sha, "status": "ok", "language": "typescript",
                    "symbols": [], "relations": [], "endpoints": [], "unresolved": []}

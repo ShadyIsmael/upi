@@ -49,7 +49,7 @@ except Exception:
     _EXEC_GRAPH = None
 
 SCHEMA = 2
-ENGINE_VERSION = "1.3.0"
+ENGINE_VERSION = "1.3.1"
 GRAPH_VERSION = 5
 NAME = "universal-project-intelligence"
 DEFAULT_EXTS = {".cs", ".ts", ".tsx", ".js", ".jsx", ".py", ".sql", ".json"}
@@ -504,7 +504,10 @@ def audit_semantic_cache(root, cfg, listed, invalidate=(), *, purge=True, hashes
             elif record.get("schema") != SEMANTIC_RECORD_SCHEMA or not rel:
                 stats["stale"] += 1
                 stale = True
-            elif rel not in listed:
+            elif not (root / rel).is_file():
+                # A file that exists but is intentionally unindexed (.d.ts,
+                # generated, minified) still supports its cached facts; only a
+                # vanished source is an orphan.
                 stats["orphaned"] += 1
                 stale = True
             elif str(record.get("sha256") or "").lower() != str(_sha(rel) or "").lower():
@@ -800,6 +803,12 @@ def semantic_publication(root, cfg, snapshot_dir, semantic_info, semantic_active
         }
         if reported.get("last_executed"):
             providers[provider]["last_executed"] = reported["last_executed"]
+        refresh_summary = {key: refresh.get(key) for key in
+                           ("reason", "analyzed", "dependency_closure", "removed_seeds",
+                            "conservative_reanalysis", "full_reindex_reason")
+                           if refresh.get(key) is not None}
+        if refresh_summary:
+            providers[provider]["refresh"] = refresh_summary
         if isinstance(reported.get("degradation"), dict):
             providers[provider]["degradation"] = reported["degradation"]
         if isinstance(reported.get("errors"), list):
@@ -820,9 +829,15 @@ def semantic_publication(root, cfg, snapshot_dir, semantic_info, semantic_active
     previously = sorted(p for p, data in providers.items() if data["previously_executed"])
 
     coverage = {}
+    indexed_paths = ({entry.get("path") for entry in files if isinstance(entry, dict)}
+                     if isinstance(files, (list, tuple)) else set(files or ()))
     for provider in SEMANTIC_PROVIDERS:
         eligible = _provider_coverage(files, provider, semantic_cfg)
-        delivered = int((providers[provider] or {}).get("records_fresh") or 0)
+        # A cached record can exist for a file the index intentionally excludes
+        # (generated, minified, .d.ts); coverage counts only indexed sources so
+        # it can never exceed 100%. ``status_by_file`` lists fresh records only.
+        fresh_map = (audit_providers.get(provider) or {}).get("status_by_file") or {}
+        delivered = sum(1 for rel in fresh_map if rel in indexed_paths)
         coverage[provider] = {
             "eligible_files": eligible,
             "recorded_files": delivered,
@@ -1693,6 +1708,10 @@ def scan(root, cfg, force=False, *, previous=None):
         cache_audit = audit_semantic_cache(root, cfg, listed, invalidate=invalidated,
                                            hashes=source_hashes)
         semantic_paths = set(p for p in changed if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
+        # Removed/renamed semantic sources are still inputs: the providers must
+        # reanalyse their previous consumers and drop their records.
+        semantic_paths.update(p for p in removed
+                              if Path(p).suffix.lower() in SEMANTIC_SOURCE_EXTENSIONS)
         # Per-provider backfill: snapshots published before semantic support (or
         # with an unavailable provider) have no coverage marker, an invalidated
         # provider has no records at all, and an externally changed cache may be

@@ -41,6 +41,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -49,7 +50,7 @@ from collections import Counter
 from pathlib import Path
 
 PROVIDER = "typescript"
-PROVIDER_VERSION = "1.3.0"
+PROVIDER_VERSION = "1.3.1"
 SCHEMA = "upi-semantic/1"
 DEFAULT_EXTENSIONS = (".ts", ".tsx", ".js", ".jsx")
 DEFAULT_APP_DIR = "."
@@ -383,15 +384,135 @@ def _iter_source_files(root: Path, cfg):
     return out
 
 
+def _strip_json_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"(^|[^:])//[^\n]*", r"\1", text)
+    return re.sub(r",(\s*[}\]])", r"\1", text)
+
+
+def _read_tsconfig(path: Path) -> dict:
+    try:
+        data = json.loads(_strip_json_comments(path.read_text(encoding="utf-8")))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _tsconfig_target(base: Path, spec: str) -> Path | None:
+    """Resolve an ``extends``/``references`` path to a local tsconfig.
+
+    Package presets under ``node_modules`` are excluded: they cannot change
+    without a dependency install, which the provider fingerprint already covers.
+    """
+    raw = str(spec or "").replace("\\", "/").strip()
+    if not raw:
+        return None
+    candidate = base / raw
+    options = [candidate, candidate.with_name(candidate.name + ".json"),
+               candidate / "tsconfig.json"]
+    for option in options:
+        try:
+            if not option.is_file():
+                continue
+            resolved = option.resolve()
+        except OSError:
+            continue
+        if "node_modules" in resolved.parts:
+            return None
+        return resolved
+    return None
+
+
+def _program_sources(base: Path) -> list[tuple[str, str]]:
+    out = []
+    try:
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            if any(part in _SKIP_DIRS for part in path.parts):
+                continue
+            if path.name.lower().endswith((".ts", ".tsx", ".js", ".jsx", ".mts", ".cts")):
+                sha = _sha256(path)
+                if sha:
+                    out.append((path.as_posix(), sha))
+    except OSError:
+        return out
+    return out
+
+
+def _config_closure(root: Path, cfg) -> tuple[list[Path], list[tuple[str, str]]]:
+    """tsconfig files reached through ``extends``/``references`` and the
+    sources of referenced projects.
+
+    A shared library compiled by a referenced tsconfig changes the program that
+    resolves app imports, but lives outside the app's ``src`` tree. Its config
+    and sources therefore join the whole-program key.
+    """
+    app = root / cfg["app_dir"]
+    tsconfig = cfg.get("tsconfig") or "tsconfig.app.json"
+    queue = [app / tsconfig, app / "tsconfig.json"]
+    configs: list[Path] = []
+    extra_sources: list[tuple[str, str]] = []
+    seen: set[Path] = set()
+    external_dirs: set[Path] = set()
+    while queue and len(seen) < 64:
+        current = queue.pop(0)
+        try:
+            current = current.resolve()
+        except OSError:
+            continue
+        if current in seen or not current.is_file():
+            continue
+        seen.add(current)
+        configs.append(current)
+        data = _read_tsconfig(current)
+        extends = data.get("extends")
+        if isinstance(extends, str):
+            target = _tsconfig_target(current.parent, extends)
+            if target:
+                queue.append(target)
+        references = data.get("references")
+        if isinstance(references, list):
+            for item in references:
+                if not isinstance(item, dict):
+                    continue
+                target = _tsconfig_target(current.parent, str(item.get("path") or ""))
+                if target:
+                    queue.append(target)
+                    try:
+                        target.relative_to(app)
+                    except ValueError:
+                        external_dirs.add(target.parent)
+    for directory in sorted(external_dirs):
+        extra_sources.extend(_program_sources(directory))
+    return configs, extra_sources
+
+
 def _program_key(root: Path, cfg) -> str:
     h = hashlib.sha256()
-    tsconfig = cfg.get("tsconfig") or "tsconfig.app.json"
-    for rel in (tsconfig, "tsconfig.json", "package.json"):
+    configs, referenced_sources = _config_closure(root, cfg)
+    for config in configs:
+        try:
+            rel = config.relative_to(root).as_posix()
+        except ValueError:
+            rel = config.as_posix()
+        sha = _sha256(config)
+        h.update(rel.encode())
+        h.update(b"\0")
+        h.update(sha.encode() if sha else b"")
+        h.update(b"\0")
+    for rel in ("package.json", "tsconfig.json", "tsconfig.app.json"):
         p = root / cfg["app_dir"] / rel
         if p.is_file():
             h.update(rel.encode())
             h.update(_sha256(p).encode() if _sha256(p) else b"")
     for rel, sha in _iter_source_files(root, cfg):
+        h.update(rel.encode())
+        h.update(b"\0")
+        h.update(sha.encode())
+        h.update(b"\0")
+    for rel, sha in referenced_sources:
+        h.update(b"ref\0")
         h.update(rel.encode())
         h.update(b"\0")
         h.update(sha.encode())

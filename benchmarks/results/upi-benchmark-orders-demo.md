@@ -2,11 +2,11 @@
 
 Regression baseline over the **exposed** synthetic fixture `benchmarks/fixtures/orders-demo`. It is not a blinded acceptance result and cannot establish generalization. Expected file sets live only in `benchmarks/scenarios.json`; the shipped `upi_config.json` keeps empty `critical_flows`, so no router answer is configured.
 
-- Engine `upi.py` SHA-256: `ad7216e30f887d8e6b49e426b0f08fda5fbfd6bdac26742c7982d3c03149182a`
+- Engine `upi.py` SHA-256: `666f3c5fa43a3c8001be77115d35350efd87b6181fcd13cb01e52ff36422293f`
 - Fixture tree SHA-256: `e252444f59bb2822024245231c174bbb916dd15382e00e53b22197e8eb0e2d14`
 - Indexed fixture files: 27
 - Planning budget: 16000 tokens (hard source cap 9600); `--no-write`; no critical flows active
-- Retrieval SHA-256: `fc431d2df91065d383a761e53fceabef67efe49670078eadb7039c6ec685126f`
+- Retrieval SHA-256: `c6225842e43a87fe55f502c71490a4ac361383c80e608464da2c8b58666aec90`
 
 | Scenario | Module | Planning state | Selected | Expected | Found | Recall | Precision | Source tokens |
 |---|---|---|---:|---:|---:|---:|---:|---:|
@@ -43,4 +43,4 @@ python benchmarks/run_benchmark.py --use-ps1
 
 The harness copies the fixture to a temporary directory before every run; it never writes `docs/architecture/` inside this repository. Two consecutive runs produce an identical `retrieval` payload (same SHA-256); only the `runtime` block (wall clock, route seconds, interpreter path) differs.
 
-Route seconds: invoice-issue=0.297s, order-placement=0.206s, order-report=0.195s, order-status=0.207s, product-pricing=0.204s
+Route seconds: invoice-issue=0.437s, order-placement=0.500s, order-report=0.586s, order-status=0.600s, product-pricing=0.589s
