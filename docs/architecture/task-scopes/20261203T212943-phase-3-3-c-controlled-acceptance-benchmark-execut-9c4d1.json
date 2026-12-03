@@ -1,0 +1,1658 @@
+{
+  "continuation": null,
+  "created_at": "2026-12-03T21:29:43Z",
+  "critical_path_coverage": null,
+  "deferred_critical_files": [],
+  "deferred_symbols": [],
+  "dependency_awareness_only": [
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_pricingService:ProductPricingService.QuoteTotal at line 21",
+      "module": "tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-method-and-route-match",
+      "evidence": "PUT /api/orders/{var}/status -> UpdateStatus",
+      "module": "tests",
+      "path": "tests/upi_testkit.py",
+      "relation": "CALLS_API_ENDPOINT"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "service:OrderStatusService.UpdateStatusAsync at line 219",
+      "module": "tests",
+      "path": "tests/upi_testkit.py",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-class-declaration",
+      "evidence": "OrderStatusService declares IOrderStatusService",
+      "module": "tests",
+      "path": "tests/upi_testkit.py",
+      "relation": "IMPLEMENTS_INTERFACE"
+    }
+  ],
+  "handoff": {
+    "applicable_rules": [
+      "Carry forward the active request restrictions and applicable AGENTS.md instructions.",
+      "Confirm feature rules in selected source and applicable architecture decisions before editing.",
+      "Verify C#/.NET, TypeScript, Python, TypeScript UI behavior against its authoritative source, contract or configuration in the repository."
+    ],
+    "assignments": [
+      {
+        "agent": "frontend",
+        "owned_files": [],
+        "read_only_files": [
+          "benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx",
+          "benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx",
+          "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+          "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts"
+        ]
+      },
+      {
+        "agent": "backend",
+        "owned_files": [],
+        "read_only_files": [
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+          "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+          "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs"
+        ]
+      },
+      {
+        "agent": "persistence",
+        "owned_files": [],
+        "read_only_files": [
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+        ]
+      },
+      {
+        "agent": "module-tooling",
+        "owned_files": [
+          "benchmarks/benchmark_scoring.py",
+          "benchmarks/phase33a_harness.py"
+        ],
+        "read_only_files": [
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+          "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+        ]
+      }
+    ],
+    "database": {
+      "checks": [
+        "For persistence changes, follow the repository's database and migration guidance: identify the data context or schema owner, the migration location, the runtime configuration and the target database.",
+        "Follow repository and active request requirements for any database operation."
+      ],
+      "evidence_paths": [
+        "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+      ],
+      "impact": "review-required"
+    },
+    "execution_completeness": {
+      "confirmed_dependency_count": 12,
+      "discovery_expansion_count": 13,
+      "evidence_scope": "selected and dependency-awareness paths",
+      "implementation_ready": false,
+      "limitation": "Layer presence is a heuristic and does not prove method-level execution or runtime dependency injection.",
+      "missing_layers": [],
+      "observed_layers": [
+        "frontend_entry",
+        "api_client",
+        "http_endpoint",
+        "service_operation"
+      ],
+      "required_layers": [],
+      "selected_file_count": 15,
+      "semantic_layer_pairs": [
+        {
+          "from": "controller",
+          "to": "contract"
+        },
+        {
+          "from": "frontend",
+          "to": "api-client"
+        },
+        {
+          "from": "service",
+          "to": "persistence"
+        }
+      ],
+      "semantic_layers_observed": [
+        "api-client",
+        "contract",
+        "controller",
+        "frontend",
+        "persistence",
+        "service"
+      ],
+      "semantic_missing_layers": [],
+      "status": "unassessed",
+      "write_intent_detected": false
+    },
+    "execution_order": [
+      "Coordinator confirms applicable rules, verifies route evidence and grants exclusive write ownership.",
+      "Agents trace assigned ranges in parallel and agree on shared contract changes before dependent edits.",
+      "Owners implement contract changes before integrating consumers. Coordinator reconciles the edits.",
+      "Run the authorized focused verification against the integrated change."
+    ],
+    "integration_dependencies": [
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_orderReportService:IOrderReportService.UpdateReportAsync at line 18",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs"
+      },
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_orderPlacementService:IOrderPlacementService.PlaceAsync at line 21",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs"
+      },
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_orderStatusService:IOrderStatusService.UpdateStatusAsync at line 27",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "OrderPlacementService declares IOrderPlacementService",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "OrderReportService declares IOrderReportService",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs"
+      },
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_repository:OrderRepository.Find at line 11",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "OrderStatusService declares IOrderStatusService",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs"
+      },
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_repository:OrderRepository.Find at line 11",
+        "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs"
+      },
+      {
+        "confidence": "source-import-and-call",
+        "evidence": "useUpdateOrderReport",
+        "from": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx",
+        "relation": "CALLS_IMPORTED_SYMBOL",
+        "to": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts"
+      },
+      {
+        "confidence": "source-method-and-route-match",
+        "evidence": "PUT /api/orders/{var}/status-reports/{var} -> UpdateReport",
+        "from": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+        "relation": "CALLS_API_ENDPOINT",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs"
+      },
+      {
+        "confidence": "source-method-and-route-match",
+        "evidence": "POST /api/orders -> Place",
+        "from": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts",
+        "relation": "CALLS_API_ENDPOINT",
+        "to": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs"
+      },
+      {
+        "confidence": "source-import-and-call",
+        "evidence": "usePlaceOrder",
+        "from": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx",
+        "relation": "CALLS_IMPORTED_SYMBOL",
+        "to": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts"
+      }
+    ],
+    "objective": "Phase 3.3-C controlled acceptance benchmark execution: verify sealed Phase 3.3-B dataset integrity, run 80 frozen-engine route evaluations across baseline 0704ab8 and candidate edb2d62 on PMO, Strategic Game, and orders-demo fixture scenarios using phase33a_harness and benchmark_scoring, score results, perform relevance adjudication, run regression checks, and produce benchmark execution report and results JSON",
+    "scope_expansion": {
+      "action": "Reroute using the verified identifier or HTTP method and route, then have the coordinator add its justified ranges to the assignment and revise ownership.",
+      "discovered_candidates": [
+        {
+          "layer": "support",
+          "path": "benchmarks/benchmark_scoring.py",
+          "provenance": [
+            "filename-match:benchmark",
+            "filename-match:scoring",
+            "symbol-match:score_scenario",
+            "symbol-match:budget_result",
+            "module-phrase-match",
+            "semantic-relations:2",
+            "module-ownership:tooling"
+          ],
+          "symbols": [
+            {
+              "end_line": 33,
+              "line": 30,
+              "name": "BenchmarkInputError"
+            },
+            {
+              "end_line": 153,
+              "line": 152,
+              "name": "_route_symbols"
+            },
+            {
+              "end_line": 448,
+              "line": 443,
+              "name": "score_scenario"
+            },
+            {
+              "end_line": 66,
+              "line": 34,
+              "name": "normalize_repo_path"
+            },
+            {
+              "end_line": 72,
+              "line": 67,
+              "name": "normalize_symbol_identity"
+            }
+          ]
+        },
+        {
+          "layer": "controller",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+          "provenance": {
+            "confidence": "source-method-and-route-match",
+            "evidence": "PUT /api/orders/{var}/status-reports/{var} -> UpdateReport",
+            "from": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+            "relation": "CALLS_API_ENDPOINT",
+            "symbol": "UpdateReport"
+          },
+          "symbols": [
+            {
+              "end_line": 19,
+              "line": 16,
+              "name": "UpdateReport"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "_orderReportService:IOrderReportService.UpdateReportAsync at line 18",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "UpdateReportAsync"
+          },
+          "symbols": [
+            {
+              "end_line": 5,
+              "line": 5,
+              "name": "UpdateReportAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "PUT /api/orders/{var}/status-reports/{var} -> UpdateReport",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+            "relation": "CALLS_API_ENDPOINT",
+            "symbol": "PUT"
+          },
+          "symbols": [
+            {
+              "end_line": 5,
+              "line": 3,
+              "name": "useUpdateOrderReport"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+          "provenance": [
+            "filename-match:order",
+            "filename-match:report",
+            "symbol-match:OrderReportService",
+            "symbol-match:UpdateReportAsync",
+            "module-phrase-match",
+            "semantic-relations:7",
+            "module-ownership:tooling"
+          ],
+          "symbols": [
+            {
+              "end_line": 20,
+              "line": 5,
+              "name": "OrderReportService"
+            },
+            {
+              "end_line": 14,
+              "line": 9,
+              "name": "UpdateReportAsync"
+            },
+            {
+              "end_line": 19,
+              "line": 16,
+              "name": "SaveChangesAsync"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+          "provenance": {
+            "confidence": "statically-extracted",
+            "evidence": "controller action dispatches to service/contract: CALLS_TYPED_METHOD — _orderPlacementService:IOrderPlacementService.PlaceAsync at line 21",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+            "relation": "ACTION_TO_SERVICE",
+            "symbol": "PlaceAsync"
+          },
+          "symbols": [
+            {
+              "end_line": 7,
+              "line": 7,
+              "name": "PlaceAsync"
+            }
+          ]
+        },
+        {
+          "layer": "persistence",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+          "provenance": {
+            "confidence": "statically-extracted",
+            "evidence": "_repository:OrderRepository.Find at line 11",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "Find"
+          },
+          "symbols": [
+            {
+              "end_line": 10,
+              "line": 7,
+              "name": "Find"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "benchmarks/phase33a_harness.py",
+          "provenance": [
+            "filename-match:harness",
+            "filename-match:phase33a",
+            "symbol-match:scenario_result_path",
+            "symbol-match:run_route",
+            "module-phrase-match",
+            "module-ownership:tooling"
+          ],
+          "symbols": [
+            {
+              "end_line": 922,
+              "line": 911,
+              "name": "run_route"
+            },
+            {
+              "end_line": 117,
+              "line": 108,
+              "name": "json_dump"
+            },
+            {
+              "end_line": 124,
+              "line": 118,
+              "name": "json_read"
+            },
+            {
+              "end_line": 136,
+              "line": 129,
+              "name": "run_command"
+            },
+            {
+              "end_line": 228,
+              "line": 212,
+              "name": "parse_json_output"
+            }
+          ]
+        },
+        {
+          "layer": "controller",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+          "provenance": {
+            "confidence": "source-method-and-route-match",
+            "evidence": "POST /api/orders -> Place",
+            "from": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts",
+            "relation": "CALLS_API_ENDPOINT",
+            "symbol": "Place"
+          },
+          "symbols": [
+            {
+              "end_line": 22,
+              "line": 19,
+              "name": "Place"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs",
+          "provenance": {
+            "confidence": "statically-extracted",
+            "evidence": "controller action dispatches to service/contract: CALLS_TYPED_METHOD — _orderStatusService:IOrderStatusService.UpdateStatusAsync at line 27",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+            "relation": "ACTION_TO_SERVICE",
+            "symbol": "UpdateStatusAsync"
+          },
+          "symbols": [
+            {
+              "end_line": 5,
+              "line": 5,
+              "name": "UpdateStatusAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts",
+          "provenance": {
+            "confidence": "statically-extracted",
+            "evidence": "POST /api/orders -> Place",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+            "relation": "CALLS_API_ENDPOINT",
+            "symbol": "POST"
+          },
+          "symbols": [
+            {
+              "end_line": 5,
+              "line": 3,
+              "name": "usePlaceOrder"
+            },
+            {
+              "end_line": 9,
+              "line": 7,
+              "name": "useUpdateOrderStatus"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "OrderPlacementService declares IOrderPlacementService",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "OrderPlacementService"
+          },
+          "symbols": [
+            {
+              "end_line": 31,
+              "line": 7,
+              "name": "OrderPlacementService"
+            },
+            {
+              "end_line": 16,
+              "line": 12,
+              "name": "OrderPlacementService"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "OrderStatusService declares IOrderStatusService",
+            "from": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "OrderStatusService"
+          },
+          "symbols": [
+            {
+              "end_line": 20,
+              "line": 5,
+              "name": "OrderStatusService"
+            }
+          ]
+        }
+      ],
+      "record": [
+        "source path and symbol",
+        "missing relationship or requirement",
+        "candidate target and evidence",
+        "proposed owner"
+      ]
+    },
+    "security": {
+      "checks": [
+        "For features and user actions, verify canonical permissions and matching backend and frontend checks.",
+        "Verify effective resource scope and access boundaries against the authorization source the repository applies."
+      ],
+      "evidence_paths": []
+    },
+    "targeted_discovery": {
+      "action": "Verify the missing step or trace the exact call, symbol or HTTP method and route from the selected ranges. Confirm the target in current source.",
+      "candidate_paths": [],
+      "missing_relationships": [],
+      "missing_steps": [],
+      "required": false
+    },
+    "verification": {
+      "acceptance_criteria": [
+        "Trace the task's execution path through the relevant consumers, contracts and implementations.",
+        "Confirm the outcome requested by the task with focused checks allowed by the active request.",
+        "Report unverified requirements, evidence for any scope expansion and focused check results."
+      ],
+      "candidate_files": [],
+      "selected_files": []
+    }
+  },
+  "index_updated": false,
+  "limits": [
+    "Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.",
+    "Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.",
+    "Semantic coverage is reported separately: a structurally valid index and a successful route do not imply complete semantic or execution-path coverage.",
+    "Unknown/unclassified files may require manual targeted inspection.",
+    "Index sources excluded secrets and build outputs."
+  ],
+  "module_selection_basis": "indexed-identifier-and-module-evidence",
+  "nonprimary_modules_not_read_by_router": [
+    "config",
+    "tests",
+    "unclassified"
+  ],
+  "planning_state": "focused",
+  "primary_module": "tooling",
+  "reachability": {
+    "evidence_tier": "statically-extracted",
+    "limitations": [
+      "static reachability follows source import/render/route evidence only; it is not runtime execution and does not prove that a route is visited or a guard passes",
+      "conditional render sites are reported with their guard text but guards are not evaluated; a conditionally rendered component may never mount at runtime",
+      "test files are excluded from production reachability and reported under test_only",
+      "type-only imports and name/token references (REFERENCES_TYPE, USES_NAMESPACE) do not establish reachability",
+      "dynamic lookups (string-keyed component maps, require(variable), container resolution, framework magic) are not resolvable statically",
+      "component detection uses the exported-identifier convention plus JSX/file suffix; namespace imports and anonymous default exports may be under-attributed",
+      "lazy_loaded contains application modules only; unresolved bare-package dynamic imports are counted in summary.lazy_external_specifiers instead",
+      "C# reachability follows using/namespace and call edges; dependency-injection registration is not proof of runtime resolution",
+      "Python reachability uses module-level imports and URL-pattern routes only"
+    ],
+    "runtime_proven": false,
+    "schema": "upi-reachability/1",
+    "selected_evidence": {
+      "active_components": [],
+      "entry_points": [
+        {
+          "evidence": "python-main: def main( (line 1129)",
+          "evidence_tier": "statically-extracted",
+          "kind": "bootstrap",
+          "path": "benchmarks/phase33a_harness.py",
+          "symbol": "phase33a_harness"
+        },
+        {
+          "evidence": "attribute-route declaration(s) (PUT)",
+          "evidence_tier": "statically-extracted",
+          "kind": "http-entry",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+          "symbol": ""
+        },
+        {
+          "evidence": "attribute-route declaration(s) (POST, PUT)",
+          "evidence_tier": "statically-extracted",
+          "kind": "http-entry",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+          "symbol": ""
+        }
+      ],
+      "inactive_candidates": [
+        {
+          "effect": "name-only-evidence",
+          "evidence": "benchmarks/phase33a_scoring_verification.py --REFERENCES_TYPE--> benchmarks/benchmark_scoring.py (BenchmarkInputError)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/benchmark_scoring.py",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --CALLS_TYPED_METHOD--> benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs (_pricingService:ProductPricingService.QuoteTotal at line 21); benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs (ProductPricingService); benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs (Catalog.Application.Services); benchmarks/results/upi-benchmark-orders-demo.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs (ProductPricingService); benchmarks/scenarios.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs (ProductPricingService)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Catalog.Application/Services/ProductPricingService.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs (Orders.Application.Services); benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs (Orders.Application.Services); benchmarks/results/upi-benchmark-orders-demo.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs (OrderPlacementService); benchmarks/scenarios.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs (OrderPlacementService)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs (Orders.Application.Services); benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs (Orders.Application.Services); benchmarks/results/upi-benchmark-orders-demo.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs (OrderReportService); benchmarks/scenarios.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs (OrderReportService)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs (Orders.Application.Services); benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs (Orders.Application.Services); benchmarks/results/upi-benchmark-orders-demo.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs (OrderStatusService); benchmarks/scenarios.json --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs (OrderStatusService)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --CALLS_TYPED_METHOD--> benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs (_repository:OrderRepository.Save at line 22); benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --REFERENCES_TYPE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs (OrderRepository); benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --SERVICE_TO_REPOSITORY--> benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs (service references persistence type OrderRepository declared here (type-level dependency; invocation not resolved)); benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --SERVICE_TO_REPOSITORY--> benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs (service uses persistence/repository: CALLS_TYPED_METHOD — _repository:OrderRepository.Save at line 22); benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs --USES_NAMESPACE--> benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs (Orders.Persistence.Repositories)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreferenced",
+          "evidence": "no incoming dependency edge",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx",
+          "reason": "no-production-importer",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx --CALLS_IMPORTED_SYMBOL--> benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts (useUpdateOrderReport); benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx --COMPONENT_TO_HOOK--> benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts (CALLS_IMPORTED_SYMBOL useUpdateOrderReport -> useUpdateOrderReport (statically-extracted)); benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx --IMPORTS--> benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts (./api/orderReports)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx --CALLS_IMPORTED_SYMBOL--> benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts (usePlaceOrder); benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx --COMPONENT_TO_HOOK--> benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts (CALLS_IMPORTED_SYMBOL usePlaceOrder -> usePlaceOrder (statically-extracted)); benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx --IMPORTS--> benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts (../api/orders)",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreferenced",
+          "evidence": "no incoming dependency edge",
+          "evidence_tier": "statically-extracted",
+          "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx",
+          "reason": "no-production-importer",
+          "scope": "file",
+          "symbol": ""
+        }
+      ],
+      "lazy_loaded": [],
+      "retired_or_duplicate": [],
+      "route_registrations": [],
+      "shared_dependencies": [],
+      "test_only": []
+    },
+    "summary": {
+      "active_components": 0,
+      "entry_points": 12,
+      "inactive_candidates": 28,
+      "lazy_loaded": 0,
+      "retired_or_duplicate": 0,
+      "route_registrations": 1,
+      "shared_dependencies": 0,
+      "test_only": 0
+    }
+  },
+  "readiness": {
+    "execution_path": {
+      "assessed": true,
+      "missing": [
+        "Execution path not assessed",
+        "Unresolved dependencies: 9"
+      ],
+      "reasons": [
+        "execution-flow:unassessed",
+        "dependency-hops:12",
+        "reachability-inactive:10",
+        "unresolved-dependencies:9"
+      ],
+      "score": 0.0
+    },
+    "false_confidence": false,
+    "false_negative_readiness": false,
+    "false_positive_readiness": false,
+    "implementation": {
+      "assessed": true,
+      "missing": [
+        "execution-path-status:unassessed"
+      ],
+      "reasons": [
+        "providers-operational:csharp",
+        "semantic-edges:31",
+        "coverage-partial:70.0%",
+        "unresolved:9",
+        "route-confidence:medium",
+        "execution-flow:unassessed",
+        "dependency-hops:12",
+        "reachability-inactive:10",
+        "unresolved-dependencies:9",
+        "execution-path-status:unassessed",
+        "execution-path-incomplete"
+      ],
+      "score": 0.0
+    },
+    "implementation_ready": false,
+    "readiness_coverage": 0.75,
+    "readiness_coverage_dimensions": {
+      "execution_path": true,
+      "implementation": true,
+      "retrieval": true,
+      "verification": false
+    },
+    "retrieval": {
+      "assessed": true,
+      "missing": [
+        "No exact task-symbol anchor file selected",
+        "Unresolved semantic dependencies: 9"
+      ],
+      "reasons": [
+        "providers-operational:csharp",
+        "semantic-edges:31",
+        "coverage-partial:70.0%",
+        "unresolved:9",
+        "route-confidence:medium"
+      ],
+      "score": 0.7
+    },
+    "verification": {
+      "assessed": false,
+      "missing": [
+        "No verification/test files selected"
+      ],
+      "reasons": [
+        "route-confidence:medium"
+      ],
+      "score": 0.2
+    }
+  },
+  "refresh": {
+    "changed_existing": 0,
+    "deleted": 0,
+    "mode": "refresh",
+    "new": 0,
+    "parsed": 0,
+    "unchanged": 64
+  },
+  "related_tests_candidates": [],
+  "report_path": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.md",
+  "route_confidence": {
+    "basis": [
+      "Selected files have operation-specific terms or source relationships."
+    ],
+    "level": "medium"
+  },
+  "selected_files": [
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "api",
+      "layer": "http_endpoint",
+      "line_ranges": [
+        [
+          1,
+          13
+        ],
+        [
+          16,
+          19
+        ]
+      ],
+      "module": "tooling",
+      "owner": "backend",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 144,
+      "reasons": [
+        "filename-match:order",
+        "filename-match:report",
+        "symbol-match:OrderReportsController",
+        "symbol-match:OrderReportsController",
+        "module-phrase-match",
+        "semantic-relations:8",
+        "module-ownership:tooling",
+        "dependency:CALLS_API_ENDPOINT via benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts (PUT /api/orders/{var}/status-reports/{var} -> UpdateReport)"
+      ],
+      "role": "supporting",
+      "score": 78.2,
+      "symbols": [
+        {
+          "line": 16,
+          "name": "UpdateReport"
+        },
+        {
+          "line": 6,
+          "name": "OrderReportsController"
+        },
+        {
+          "line": 10,
+          "name": "OrderReportsController"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "api",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          5
+        ]
+      ],
+      "module": "tooling",
+      "owner": "backend",
+      "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts",
+      "read_mode": "symbols",
+      "reading_tokens": 58,
+      "reasons": [
+        "filename-match:order",
+        "filename-match:report",
+        "symbol-match:useUpdateOrderReport",
+        "module-phrase-match",
+        "semantic-relations:3",
+        "module-ownership:tooling",
+        "dependency:CALLS_API_ENDPOINT via benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs (PUT /api/orders/{var}/status-reports/{var} -> UpdateReport)"
+      ],
+      "role": "supporting",
+      "score": 77.57,
+      "symbols": [
+        {
+          "line": 3,
+          "name": "useUpdateOrderReport"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          6
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 40,
+      "reasons": [
+        "filename-match:order",
+        "filename-match:report",
+        "symbol-match:IOrderReportService",
+        "symbol-match:UpdateReportAsync",
+        "module-phrase-match",
+        "semantic-relations:14",
+        "module-ownership:tooling",
+        "dependency:CALLS_TYPED_METHOD via benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs (_orderReportService:IOrderReportService.UpdateReportAsync at line 18)"
+      ],
+      "role": "supporting",
+      "score": 76.57,
+      "symbols": [
+        {
+          "line": 3,
+          "name": "IOrderReportService"
+        },
+        {
+          "line": 5,
+          "name": "UpdateReportAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          14
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 111,
+      "reasons": [
+        "filename-match:order",
+        "filename-match:report",
+        "symbol-match:OrderReportService",
+        "symbol-match:UpdateReportAsync",
+        "module-phrase-match",
+        "semantic-relations:7",
+        "module-ownership:tooling",
+        "dependency:IMPLEMENTS_INTERFACE via benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs (OrderReportService declares IOrderReportService)"
+      ],
+      "role": "supporting",
+      "score": 74.67,
+      "symbols": [
+        {
+          "line": 5,
+          "name": "OrderReportService"
+        },
+        {
+          "line": 9,
+          "name": "UpdateReportAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "persistence",
+      "layer": "persistence",
+      "line_ranges": [
+        [
+          1,
+          14
+        ]
+      ],
+      "module": "tooling",
+      "owner": "persistence",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 60,
+      "reasons": [
+        "filename-match:order",
+        "symbol-match:OrderRepository",
+        "module-phrase-match",
+        "semantic-relations:27",
+        "module-ownership:tooling",
+        "dependency:CALLS_TYPED_METHOD via benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs (_repository:OrderRepository.Find at line 11)"
+      ],
+      "role": "supporting",
+      "score": 72.14,
+      "symbols": [
+        {
+          "line": 5,
+          "name": "OrderRepository"
+        },
+        {
+          "line": 7,
+          "name": "Find"
+        },
+        {
+          "line": 12,
+          "name": "Save"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "lexical",
+      "kind": "source",
+      "layer": "support",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          30,
+          33
+        ],
+        [
+          152,
+          153
+        ],
+        [
+          406,
+          448
+        ],
+        [
+          557,
+          609
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/benchmark_scoring.py",
+      "read_mode": "symbols",
+      "reading_tokens": 1361,
+      "reasons": [
+        "filename-match:benchmark",
+        "filename-match:scoring",
+        "symbol-match:score_scenario",
+        "symbol-match:budget_result",
+        "module-phrase-match",
+        "semantic-relations:2",
+        "module-ownership:tooling"
+      ],
+      "role": "primary",
+      "score": 68.97,
+      "symbols": [
+        {
+          "line": 30,
+          "name": "BenchmarkInputError"
+        },
+        {
+          "line": 152,
+          "name": "_route_symbols"
+        },
+        {
+          "line": 406,
+          "name": "budget_result"
+        },
+        {
+          "line": 443,
+          "name": "score_scenario"
+        },
+        {
+          "line": 557,
+          "name": "aggregate_scores"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          16
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 142,
+      "reasons": [
+        "filename-match:order",
+        "symbol-match:OrderPlacementService",
+        "symbol-match:OrderPlacementService",
+        "module-phrase-match",
+        "semantic-relations:5",
+        "module-ownership:tooling",
+        "dependency:SERVICE_TO_REPOSITORY via benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs (service references persistence type OrderRepository declared here (type-level dependency; invocation not resolved))"
+      ],
+      "role": "supporting",
+      "score": 67.8,
+      "symbols": [
+        {
+          "line": 7,
+          "name": "OrderPlacementService"
+        },
+        {
+          "line": 12,
+          "name": "OrderPlacementService"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "ui",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          10
+        ]
+      ],
+      "module": "tooling",
+      "owner": "frontend",
+      "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/OrderReportPanel.tsx",
+      "read_mode": "full-file",
+      "reading_tokens": 92,
+      "reasons": [
+        "filename-match:order",
+        "filename-match:report",
+        "symbol-match:OrderReportPanel",
+        "module-phrase-match",
+        "module-ownership:tooling",
+        "dependency:COMPONENT_TO_HOOK via benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orderReports.ts (CALLS_IMPORTED_SYMBOL useUpdateOrderReport -> useUpdateOrderReport (statically-extracted))"
+      ],
+      "role": "supporting",
+      "score": 67.6,
+      "symbols": [
+        {
+          "line": 3,
+          "name": "OrderReportPanel"
+        },
+        {
+          "line": 6,
+          "name": "save"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "api",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          9
+        ]
+      ],
+      "module": "tooling",
+      "owner": "backend",
+      "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts",
+      "read_mode": "full-file",
+      "reading_tokens": 66,
+      "reasons": [
+        "filename-match:order",
+        "symbol-match:usePlaceOrder",
+        "symbol-match:useUpdateOrderStatus",
+        "module-phrase-match",
+        "semantic-relations:3",
+        "module-ownership:tooling",
+        "dependency:CALLS_API_ENDPOINT via benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs (POST /api/orders -> Place)"
+      ],
+      "role": "supporting",
+      "score": 64.63,
+      "symbols": [
+        {
+          "line": 3,
+          "name": "usePlaceOrder"
+        },
+        {
+          "line": 7,
+          "name": "useUpdateOrderStatus"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "api",
+      "layer": "http_endpoint",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          19,
+          22
+        ],
+        [
+          25,
+          28
+        ]
+      ],
+      "module": "tooling",
+      "owner": "backend",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 200,
+      "reasons": [
+        "filename-match:order",
+        "symbol-match:OrdersController",
+        "module-phrase-match",
+        "semantic-relations:11",
+        "module-ownership:tooling",
+        "dependency:ACTION_TO_SERVICE via benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs (controller action dispatches to service/contract: CALLS_TYPED_METHOD — _orderPlacementService:IOrderPlacementService.PlaceAsync at line 21)"
+      ],
+      "role": "supporting",
+      "score": 64.27,
+      "symbols": [
+        {
+          "line": 6,
+          "name": "OrdersController"
+        },
+        {
+          "line": 19,
+          "name": "Place"
+        },
+        {
+          "line": 25,
+          "name": "UpdateStatus"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          8
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 44,
+      "reasons": [
+        "filename-match:order",
+        "symbol-match:IOrderPlacementService",
+        "module-phrase-match",
+        "semantic-relations:10",
+        "module-ownership:tooling",
+        "dependency:CALLS_TYPED_METHOD via benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs (_orderPlacementService:IOrderPlacementService.PlaceAsync at line 21)"
+      ],
+      "role": "supporting",
+      "score": 63.63,
+      "symbols": [
+        {
+          "line": 5,
+          "name": "IOrderPlacementService"
+        },
+        {
+          "line": 7,
+          "name": "PlaceAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "lexical",
+      "kind": "source",
+      "layer": "support",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          270,
+          343
+        ],
+        [
+          907,
+          922
+        ],
+        [
+          1014,
+          1022
+        ],
+        [
+          1038,
+          1049
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/phase33a_harness.py",
+      "read_mode": "symbols",
+      "reading_tokens": 1465,
+      "reasons": [
+        "filename-match:harness",
+        "filename-match:phase33a",
+        "symbol-match:scenario_result_path",
+        "symbol-match:run_route",
+        "module-phrase-match",
+        "module-ownership:tooling"
+      ],
+      "role": "primary",
+      "score": 53.96,
+      "symbols": [
+        {
+          "line": 270,
+          "name": "extract_engine"
+        },
+        {
+          "line": 907,
+          "name": "scenario_result_path"
+        },
+        {
+          "line": 911,
+          "name": "run_route"
+        },
+        {
+          "line": 1014,
+          "name": "_load_scoring"
+        },
+        {
+          "line": 1038,
+          "name": "collect_results"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "ui",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          11
+        ]
+      ],
+      "module": "tooling",
+      "owner": "frontend",
+      "path": "benchmarks/fixtures/orders-demo/frontend/src/features/orders/components/OrderPlacementForm.tsx",
+      "read_mode": "symbols",
+      "reading_tokens": 103,
+      "reasons": [
+        "filename-match:order",
+        "symbol-match:OrderPlacementForm",
+        "module-phrase-match",
+        "module-ownership:tooling",
+        "dependency:COMPONENT_TO_HOOK via benchmarks/fixtures/orders-demo/frontend/src/features/orders/api/orders.ts (CALLS_IMPORTED_SYMBOL usePlaceOrder -> usePlaceOrder (statically-extracted))"
+      ],
+      "role": "supporting",
+      "score": 52.2,
+      "symbols": [
+        {
+          "line": 4,
+          "name": "OrderPlacementForm"
+        },
+        {
+          "line": 6,
+          "name": "submit"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "low",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          6
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 40,
+      "reasons": [
+        "execution-flow-layer:service",
+        "execution-flow-evidence:{'from': 'benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs', 'relation': 'ACTION_TO_SERVICE', 'evidence': 'controller action dispatches to service/contract: CALLS_TYPED_METHOD — _orderStatusService:IOrderStatusService.UpdateStatusAsync at line 27', 'confidence': 'statically-extracted', 'symbol': 'UpdateStatusAsync'}"
+      ],
+      "role": "supporting",
+      "score": 45.88,
+      "symbols": [
+        {
+          "line": 3,
+          "name": "IOrderStatusService"
+        },
+        {
+          "line": 5,
+          "name": "UpdateStatusAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "low",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          20
+        ]
+      ],
+      "module": "tooling",
+      "owner": "module-tooling",
+      "path": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+      "read_mode": "full-file",
+      "reading_tokens": 136,
+      "reasons": [
+        "execution-flow-layer:service",
+        "execution-flow-evidence:{'from': 'benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs', 'relation': 'IMPLEMENTS_INTERFACE', 'evidence': 'OrderStatusService declares IOrderStatusService', 'confidence': 'source-class-declaration', 'symbol': 'OrderStatusService'}"
+      ],
+      "role": "supporting",
+      "score": 36.45,
+      "symbols": [
+        {
+          "line": 5,
+          "name": "OrderStatusService"
+        },
+        {
+          "line": 9,
+          "name": "UpdateStatusAsync"
+        },
+        {
+          "line": 16,
+          "name": "SaveChangesAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    }
+  ],
+  "selection_summary": {
+    "critical_path_coverage_percent": null,
+    "files": 15,
+    "symbols": 39,
+    "tokens": 4062
+  },
+  "semantic_intelligence": {
+    "coverage": {
+      "coverage_percent": 70.0,
+      "eligible_files": 30,
+      "graph_edges": 269,
+      "providers": {
+        "csharp": {
+          "coverage_percent": 100.0,
+          "eligible_files": 21,
+          "recorded_files": 21
+        },
+        "typescript": {
+          "coverage_percent": 0.0,
+          "eligible_files": 9,
+          "recorded_files": 0
+        }
+      },
+      "recorded_files": 21,
+      "semantic_edges": 69,
+      "semantic_edges_by_confidence": {
+        "compiler-confirmed": 66,
+        "inferred": 3
+      },
+      "semantic_edges_by_provider": {
+        "csharp": 69
+      }
+    },
+    "coverage_limits": [
+      "Semantic coverage is 21/30 eligible source files; files without records route on heuristic evidence only.",
+      "Unresolved semantic facts remain: external-dependency=18.",
+      "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+    ],
+    "deferred_symbols": [],
+    "enabled": true,
+    "execution_path_complete": false,
+    "module_available": true,
+    "provider_status": {
+      "csharp": {
+        "available": true,
+        "configured": true,
+        "edges": 69,
+        "installed": true,
+        "operational": true,
+        "previously_executed": true,
+        "reason": null,
+        "records_fresh": 21,
+        "status": "operational"
+      },
+      "typescript": {
+        "available": false,
+        "configured": true,
+        "edges": 0,
+        "installed": true,
+        "operational": false,
+        "previously_executed": false,
+        "reason": "typescript package not installed under the app dir or repo root",
+        "records_fresh": 0,
+        "status": "installed"
+      }
+    },
+    "providers_available": [
+      "csharp"
+    ],
+    "providers_configured": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_installed": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_operational": [
+      "csharp"
+    ],
+    "providers_previously_executed": [
+      "csharp"
+    ],
+    "semantic_complete": false,
+    "semantic_edges_indexed": 269,
+    "semantic_edges_used": 31,
+    "semantic_symbols_indexed": 63,
+    "unresolved_classification": {
+      "by_class": {
+        "analyzer-limitation": 0,
+        "dynamic-reference": 0,
+        "external-dependency": 9,
+        "genuine-defect": 0,
+        "missing-symbol": 0,
+        "stale-data": 0,
+        "unclassified": 0,
+        "unsupported-syntax": 0
+      },
+      "total": 9
+    },
+    "unresolved_dependencies": [
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrdersController.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderStatusService.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Persistence/Repositories/OrderRepository.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Api/Controllers/OrderReportsController.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderReportService.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderReportService.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderPlacementService.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/IOrderStatusService.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "no containing .csproj found under root",
+        "file": "benchmarks/fixtures/orders-demo/backend/src/Orders.Application/Services/OrderPlacementService.cs",
+        "kind": "partial-compilation",
+        "line": null
+      }
+    ]
+  },
+  "snapshot": "20261203T212926-c8dffeb",
+  "task": "Phase 3.3-C controlled acceptance benchmark execution: verify sealed Phase 3.3-B dataset integrity, run 80 frozen-engine route evaluations across baseline 0704ab8 and candidate edb2d62 on PMO, Strategic Game, and orders-demo fixture scenarios using phase33a_harness and benchmark_scoring, score results, perform relevance adjudication, run regression checks, and produce benchmark execution report and results JSON",
+  "token_plan": {
+    "available_source_budget": 9600,
+    "estimation_order": "Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
+    "hard_budget_enforced": true,
+    "requested_total_budget": 16000,
+    "reserved_non_source_budget": 6400,
+    "source_reading_tokens": 4062,
+    "warning": "An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."
+  }
+}

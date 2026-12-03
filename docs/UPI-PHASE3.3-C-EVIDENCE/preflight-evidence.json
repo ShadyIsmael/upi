@@ -1,0 +1,164 @@
+{
+  "schema": "upi-phase33c-preflight/1",
+  "generated_at": "2026-12-03T21:39:00Z",
+  "task": "UPI Phase 3.3-C controlled acceptance benchmark execution preflight",
+  "route_evidence": {
+    "task_text": "Phase 3.3-C controlled acceptance benchmark execution: verify sealed Phase 3.3-B dataset integrity, run 80 frozen-engine route evaluations across baseline 0704ab8 and candidate edb2d62 on PMO, Strategic Game, and orders-demo fixture scenarios using phase33a_harness and benchmark_scoring, score results, perform relevance adjudication, run regression checks, and produce benchmark execution report and results JSON",
+    "budget": 16000,
+    "manifest": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.json",
+    "report": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.md",
+    "planning_state": "focused",
+    "route_confidence": "medium",
+    "selected_files": 15,
+    "source_reading_tokens": 4062,
+    "available_source_budget": 9600,
+    "deferred_critical_files": [],
+    "deferred_symbols": [],
+    "unconfirmed_relationships": [],
+    "index_updated": false,
+    "snapshot": "20261203T212926-c8dffeb"
+  },
+  "preflight": {
+    "status": "BLOCKED",
+    "blocker": "Material integrity failure: raw-byte SHA-256 hashes for sealed Phase 3.3-B artifacts do not match expected seal hashes; LF-normalized hashes match. Cause identified as core.autocrlf=true line-ending conversion on Windows. No acceptance scenarios executed.",
+    "core_autocrlf": "true",
+    "artifact_hashes": [
+      {
+        "name": "runner-safe-repo",
+        "path": "benchmarks/phase33b/phase33b-runner-safe-scenarios.json",
+        "expected": "5dcbc3d00d1554df9e1b13d3285ccab0491c2cd0ca2f42672c3a5e209ab54b5d",
+        "raw_sha256": "47f7c718d7782a41340098f49481a697f6d5f7d5ef6542f6f125030466e744f0",
+        "lf_normalized_sha256": "5dcbc3d00d1554df9e1b13d3285ccab0491c2cd0ca2f42672c3a5e209ab54b5d",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true
+      },
+      {
+        "name": "private-reference",
+        "path": "C:\\p33a\\phase33b-sealed\\references\\phase33b-private-reference.json",
+        "expected": "329f3bd637223df919086b66a51a5d256d11c7eb6afed297101339a988223ffd",
+        "raw_sha256": "066330a91e2ef801e786bd3f7a065daf0ff6517e33a85a1d34b0c708e13c7bf4",
+        "lf_normalized_sha256": "329f3bd637223df919086b66a51a5d256d11c7eb6afed297101339a988223ffd",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true,
+        "content_inspected": false
+      },
+      {
+        "name": "SEALED.json",
+        "path": "C:\\p33a\\phase33b-sealed\\provenance\\SEALED.json",
+        "expected": "9d16f8044291b4f431e943c042e6a3612de69df6746cd5a1b276b640d3fbe483",
+        "raw_sha256": "54903d5c0cf62b527d383d07ebab0c4bab86296076d3f5ce72dc5f2b5115b0ce",
+        "lf_normalized_sha256": "9d16f8044291b4f431e943c042e6a3612de69df6746cd5a1b276b640d3fbe483",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true
+      },
+      {
+        "name": "validation",
+        "path": "C:\\p33a\\phase33b-sealed\\provenance\\validation.json",
+        "expected": "db8e7ce99252f21052d2bb6f92e8ffaf9b7339ccdee5c816ce74326b057725b1",
+        "raw_sha256": "956931c8305c91d689b606e7bb07b2f27757f160e28d14e7b2f8e742a04f0aaf",
+        "lf_normalized_sha256": "db8e7ce99252f21052d2bb6f92e8ffaf9b7339ccdee5c816ce74326b057725b1",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true
+      },
+      {
+        "name": "snapshot-identities",
+        "path": "C:\\p33a\\phase33b-sealed\\provenance\\snapshot-identities.json",
+        "expected": "0b2f21be00555b075b4341675eb5d11bff0d2ba44c046cddcdf96817c7db1c94",
+        "raw_sha256": "dd816ba3f08c43464dafa530f533cd6e0d091896468df8f902e49fbeaf7d1745",
+        "lf_normalized_sha256": "0b2f21be00555b075b4341675eb5d11bff0d2ba44c046cddcdf96817c7db1c94",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true
+      },
+      {
+        "name": "dataset-provenance",
+        "path": "C:\\p33a\\phase33b-sealed\\provenance\\dataset-provenance.json",
+        "expected": "e92d02bc4cff73d20e7864186ae886f755bcee25b05c673ed559f129f66cc7ac",
+        "raw_sha256": "07d498c5bbb0f76fd9a2c32d711f67dc499b4f9f4afda9054ab8010bb969e4d5",
+        "lf_normalized_sha256": "e92d02bc4cff73d20e7864186ae886f755bcee25b05c673ed559f129f66cc7ac",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true
+      },
+      {
+        "name": "manifest-repo",
+        "path": "benchmarks/phase33b/phase33b-dataset-manifest.json",
+        "expected": "24dbf770d478d9c2f58a39c7aca97456ccfe94a77fad407d1b0b96cc807e4ecb",
+        "raw_sha256": "1892ca02e3ecc52604080d0b71ffb8e7e530f3162ab3c7f3c9ed38c66b318e91",
+        "lf_normalized_sha256": "24dbf770d478d9c2f58a39c7aca97456ccfe94a77fad407d1b0b96cc807e4ecb",
+        "raw_matches_expected": false,
+        "lf_matches_expected": true
+      }
+    ],
+    "dataset": {
+      "count": 40,
+      "distribution": {
+        "pmo": 15,
+        "strategic-game": 15,
+        "orders-demo-fixture": 10
+      },
+      "runner_schema": "upi-phase33b-runner/1"
+    },
+    "dataset_prep_commit": "c147b27a30c09c41951a9ffd2eb801dd9ad27409",
+    "frozen_revisions": {
+      "baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "infrastructure": "0dad2795c983578be44f2ee95f103e41f65a0ce6"
+    },
+    "snapshot_identities": {
+      "pmo": {
+        "expected": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+        "cache_match": true,
+        "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2"
+      },
+      "strategic-game": {
+        "expected": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+        "cache_match": true,
+        "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe"
+      },
+      "orders-demo-fixture": {
+        "fixture_tree_sha256": "aeb1e15448fe093c6199ac440240d6ffdcb1e4615dc23fbba9a01ea43f5d13fc",
+        "path": "benchmarks/fixtures/orders-demo"
+      }
+    },
+    "private_reference_isolation": {
+      "in_repo": false,
+      "outside_repo_path": "C:\\p33a\\phase33b-sealed\\references\\phase33b-private-reference.json",
+      "content_inspected": false
+    },
+    "cached_indexes_matching_required_snapshots": [
+      {
+        "engine": "0704ab8",
+        "repo": "pmo",
+        "cache_key": "30625ca62fed2cdbf15c6768af4832a24881225155ad3d628b0829beecc03ccf",
+        "status": "ok",
+        "snapshot": "20261203T131800-6bacb5d"
+      },
+      {
+        "engine": "0704ab8",
+        "repo": "strategic-game",
+        "cache_key": "0eb591a6908332ef6784946a53f5e39877cc1f42db3fdfdddf4c43c069810803",
+        "status": "ok",
+        "snapshot": "20261203T132049-c178cd7"
+      },
+      {
+        "engine": "edb2d62",
+        "repo": "pmo",
+        "cache_key": "31dbd27b776d783893fdcf651b84f16ff24b5876db8e08a8aba778c4fdf35c56",
+        "status": "ok",
+        "snapshot": "20261203T133207-173ff4c"
+      },
+      {
+        "engine": "edb2d62",
+        "repo": "strategic-game",
+        "cache_key": "a4a6f7c2ae5a908becf8b2aa3812711e601f68125e66491536a40937020e1bf2",
+        "status": "ok",
+        "snapshot": "20261203T133524-482c935"
+      }
+    ]
+  },
+  "execution": {
+    "acceptance_scenarios_executed": 0,
+    "acceptance_evaluations_completed": 0,
+    "required_evaluations": 80,
+    "regression_runs_executed": 0
+  }
+}

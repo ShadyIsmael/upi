@@ -1,0 +1,152 @@
+{
+  "schema": "upi-phase33c-benchmark-results/1",
+  "generated_at": "2026-12-03T21:40:00Z",
+  "status": "CONTROLLED BENCHMARK EXECUTION — PENDING PO REVIEW",
+  "completion": "PARTIAL COMPLETION",
+  "blocker": {
+    "type": "material-integrity-failure",
+    "description": "Raw-byte SHA-256 hashes for sealed Phase 3.3-B artifacts do not match expected seal hashes. LF-normalized hashes match all expected values. Cause: core.autocrlf=true line-ending conversion on Windows. Execution stopped before acceptance scenarios per task instructions.",
+    "core_autocrlf": "true",
+    "private_reference_content_inspected": false,
+    "acceptance_scenarios_executed": 0
+  },
+  "evaluated_revisions": {
+    "baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+    "candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+    "benchmark_infrastructure": "0dad2795c983578be44f2ee95f103e41f65a0ce6",
+    "dataset_preparation": "c147b27a30c09c41951a9ffd2eb801dd9ad27409"
+  },
+  "route_evidence": {
+    "task_text": "Phase 3.3-C controlled acceptance benchmark execution: verify sealed Phase 3.3-B dataset integrity, run 80 frozen-engine route evaluations across baseline 0704ab8 and candidate edb2d62 on PMO, Strategic Game, and orders-demo fixture scenarios using phase33a_harness and benchmark_scoring, score results, perform relevance adjudication, run regression checks, and produce benchmark execution report and results JSON",
+    "budget": 16000,
+    "planning_state": "focused",
+    "route_confidence": "medium",
+    "manifest": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.json",
+    "report": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.md",
+    "deferred_critical_files": [],
+    "deferred_symbols": [],
+    "index_updated": false,
+    "snapshot": "20261203T212926-c8dffeb"
+  },
+  "preflight": {
+    "raw_hash_verification": "FAIL",
+    "lf_normalized_hash_verification": "PASS",
+    "dataset_count": 40,
+    "distribution": {
+      "pmo": 15,
+      "strategic-game": 15,
+      "orders-demo-fixture": 10
+    },
+    "dataset_prep_commit_verified": true,
+    "private_reference_in_repo": false,
+    "engine_revisions_verified": true,
+    "snapshot_identities_verified": true,
+    "cached_indexes_matching_required_snapshots": true,
+    "provider_conditions_runtime_verified": false
+  },
+  "execution": {
+    "acceptance_scenarios_executed": 0,
+    "acceptance_evaluations_completed": 0,
+    "required_evaluations": 80,
+    "regression_runs_executed": 0,
+    "per_repository": {
+      "pmo": {
+        "baseline_completed": 0,
+        "candidate_completed": 0,
+        "required_per_engine": 15
+      },
+      "strategic-game": {
+        "baseline_completed": 0,
+        "candidate_completed": 0,
+        "required_per_engine": 15
+      },
+      "orders-demo-fixture": {
+        "baseline_completed": 0,
+        "candidate_completed": 0,
+        "required_per_engine": 10
+      }
+    }
+  },
+  "metrics": {
+    "aggregate": null,
+    "per_repository": {},
+    "per_scenario": [],
+    "regression": null
+  },
+  "acceptance_gates": [
+    {
+      "metric": "Critical-file recall",
+      "target": ">=75%",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Critical-symbol recall",
+      "target": ">=60%",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Labeled precision",
+      "target": ">=60%",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Applicable execution-hop completeness",
+      "target": ">=80%",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "False implementation-ready classifications",
+      "target": "0",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "False-confidence cases",
+      "target": "0",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Zero critical-file recall routes",
+      "target": "0",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Median warm routing latency",
+      "target": "<=7 seconds",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Hard-budget violations",
+      "target": "0",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Benchmark leakage",
+      "target": "0",
+      "result": null,
+      "status": "UNVERIFIED"
+    },
+    {
+      "metric": "Graphify dependencies",
+      "target": "0",
+      "result": null,
+      "status": "UNVERIFIED"
+    }
+  ],
+  "evidence": {
+    "report": "docs/UPI-PHASE3.3-C-BENCHMARK-EXECUTION-REPORT.md",
+    "results": "docs/UPI-PHASE3.3-C-BENCHMARK-RESULTS.json",
+    "preflight_evidence": "docs/UPI-PHASE3.3-C-EVIDENCE/preflight-evidence.json",
+    "route_manifest": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.json",
+    "route_report": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.md"
+  },
+  "recommended_disposition": "Do not proceed to Phase 3.3-D. Resolve raw-byte vs LF-normalized seal hash discrepancy with PO disposition, then rerun Phase 3.3-C preflight and controlled execution."
+}
