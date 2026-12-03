@@ -1,6 +1,6 @@
 # UPI Core Architecture
 
-**Engine:** UPI 1.3.0 · manifest `SCHEMA 2` · `GRAPH_VERSION 5` · semantic record `upi-semantic/1` · reachability evidence `upi-reachability/1`
+**Engine:** UPI 1.3.1 · manifest `SCHEMA 2` · `GRAPH_VERSION 5` · semantic record `upi-semantic/1` · reachability evidence `upi-reachability/1`
 **Canonical layout:** flat repository root (the launcher and engine sit at the repository root so `load_config`, relative semantic paths and `upi.ps1` resolve without installation).
 
 ---

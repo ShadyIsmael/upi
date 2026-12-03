@@ -147,7 +147,7 @@ engine or configuration, then refresh, instead of editing them.
 - `watch` is a foreground convenience while running; no background daemon is installed. Pre-task refresh
   is the safety net.
 
-## Status (Phase 1 consolidation, Phase 2 semantic integrity)
+## Status (Phase 1 consolidation, Phase 2 semantic integrity, Phase 2.1 closure)
 
 Phase 1 consolidated the engine from the two reference application repositories and deliberately
 stripped their project vocabulary, configuration templates and benchmark-derived critical flows.
@@ -160,7 +160,13 @@ equivalence guarantees, separate structural-integrity and semantic-coverage repo
 and static production-reachability evidence (`upi-reachability/1`, never runtime-proven) in route
 manifests. Evidence: `docs/UPI-PHASE2-SEMANTIC-INTEGRITY-REPORT.md` and `docs/UPI-PHASE2-VERIFICATION-RESULTS.json`.
 
-No production or release version is assigned; Phase-2 results are pending Product Owner acceptance.
+Phase 2.1 (engine **1.3.1**, provider **1.3.1**, same schema and graph version) closes SEM-02 (the
+TypeScript provider executes against the analysed app's real TypeScript compiler and its edges are
+consumed by `route`) and SEM-03 (dependency-aware invalidation: changed/removed seeds expand to the
+transitive reverse-dependency closure, build-config changes force a reported conservative reanalysis).
+Evidence: `docs/UPI-PHASE2.1-FINAL-CLOSURE-REPORT.md`.
+
+No production or release version is assigned; Phase-2.1 results are pending Product Owner acceptance.
 Semantic acceptance targets are not met and are tracked in `docs/UPI-ENGINE-ISSUE-REGISTER.md`; internal
 benchmark scores are not release evidence. The adapters under `adapters/` are thin pointers installed by
 copying one directory into a runtime's skill or rules path; no deployment is performed by this

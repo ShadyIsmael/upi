@@ -2,7 +2,7 @@
 
 UPI indexes a repository and routes a natural-language task to the smallest set of files (and, when available, symbols) that execution evidence supports — inside a hard token budget. It is stdlib-first Python, writes its index into the target project's `docs/architecture/`, and never sends source code anywhere.
 
-**This repository is the canonical UPI engine**, consolidated in Phase 1 (1.2.0) and hardened in Phase 2 (**1.3.0**, manifest schema 2, graph version 5): one engine, one neutral default configuration, one skill definition, a reproducible test suite (89 tests) and a neutral benchmark baseline. Phase 2 adds verified semantic-provider execution and lifecycle metadata, classified unresolved facts, static production-reachability evidence, and index-freshness guarantees. No production or release version is assigned; Phase-2 results await Product Owner acceptance.
+**This repository is the canonical UPI engine**, consolidated in Phase 1 (1.2.0) and hardened in Phase 2 (**1.3.0**), then closed in Phase 2.1 (**1.3.1**, manifest schema 2, graph version 5): one engine, one neutral default configuration, one skill definition, a reproducible test suite (101 tests) and a neutral benchmark baseline. Phase 2 adds verified semantic-provider execution and lifecycle metadata, classified unresolved facts, static production-reachability evidence, and index-freshness guarantees; Phase 2.1 closes the TypeScript provider and dependency-aware invalidation gaps. No production or release version is assigned; Phase-2.1 results await Product Owner acceptance.
 
 ## Quick start
 

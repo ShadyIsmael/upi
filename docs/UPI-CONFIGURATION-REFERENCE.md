@@ -99,7 +99,7 @@ The hash is stored as `config_sha256` in every snapshot manifest. Consequences:
 | Change | Snapshot effect | Work performed on next command |
 |---|---|---|
 | Any of the eight index keys | incompatible manifest (`config_sha256` differs) → `fresh()` forces `scan(force=True)` | full re-parse of all indexed files, edge rebuild, new snapshot |
-| `engine_version` differs from `1.3.0` | incompatible → forced rescan | full re-parse |
+| `engine_version` differs from `1.3.1` | incompatible → forced rescan | full re-parse |
 | `manifest.schema_version` differs from `2` | incompatible → forced rescan | full re-parse |
 | `graph_version` differs from `5` | graph-refresh path | dependency edges rebuilt from existing file/symbol metadata; source files are **not** re-read (`parsed: 0`) |
 | `critical_flows` edited | none | routing reads the new flows immediately; the incremental index is untouched (covered by the engine test `test_route_only_critical_flow_config_change_keeps_incremental_index`) |

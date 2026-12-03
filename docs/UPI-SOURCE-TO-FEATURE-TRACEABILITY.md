@@ -1,9 +1,9 @@
 # UPI Source-to-Feature Traceability
 
-**Date:** 2026-12-03 · **Baseline:** UPI 1.2.0 (`C:\Projects\pmo\tools\upi`, HEAD `29a795a7`) · **Current:** UPI 1.3.0 Phase 2
+**Date:** 2026-12-03 · **Baseline:** UPI 1.2.0 (`C:\Projects\pmo\tools\upi`, HEAD `29a795a7`) · **Current:** UPI 1.3.1 Phase 2.1
 **Provenance labels:** `VERBATIM` — byte-identical to the baseline · `MODIFIED` — baseline code with neutralisation and/or Phase-2 changes · `NEW` — written for the consolidation or Phase 2 · `REWRITTEN` — new implementation of an existing artefact's intent · `EXCLUDED` — deliberately not carried.
 
-Phase-2 hashes replace the Phase-1 values for every file touched by semantic integrity work; untouched files keep their Phase-1 hash.
+Phase-2.1 hashes replace the Phase-2 values for the files touched by the closure; untouched files keep their earlier hash.
 
 SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pins `eol=lf` so checkouts hash identically.
 
@@ -11,13 +11,13 @@ SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pi
 
 | Feature | File | Provenance | SHA-256 | Notes |
 |---|---|---|---|---|
-| CLI, indexing lifecycle, manifest publish/validate, config hash, parsing, heuristic graph, ranking, budget, critical-flow gate; Phase 2: provider status/fingerprints, cache audit, unresolved classification, semantic coverage, reachability wiring | `upi.py` | MODIFIED | `e118644adb2d5228d56221c65c4fdec739b8766d42b42e343943ffde23dbfa95` | Handoff rules de-projectised; ranking, budget and gate logic unchanged; engine 1.3.0 / graph 5 |
+| CLI, indexing lifecycle, manifest publish/validate, config hash, parsing, heuristic graph, ranking, budget, critical-flow gate; Phase 2: provider status/fingerprints, cache audit, unresolved classification, semantic coverage, reachability wiring; Phase 2.1: coverage capped to indexed sources, engine 1.3.1 | `upi.py` | MODIFIED | `666f3c5fa43a3c8001be77115d35350efd87b6181fcd13cb01e52ff36422293f` | Handoff rules de-projectised; ranking, budget and gate logic unchanged; engine 1.3.1 / graph 5 |
 | Execution-flow discovery (relation weights, bounded BFS frontier, test exclusion); Phase 2: `production_reachability()` delegation | `execution_flow.py` | MODIFIED | `af066f77435947e09d23de0fb81c2f5c7aff8cd7312f3ed80c5fed39f37fc7e4` | Generic `/features/` frontend heuristic retained |
 | Static production reachability (entry points, routes, active/lazy/test-only/retired/shared, deterministic, non-writing) | `reachability.py` | NEW | `d3250ac36299a1a2e332e2ea23e3f9ec24204b3716708148255e531afd5d25b8` | Generic import/JSX mechanisms only; no application names; `upi-reachability/1` |
 | Windows launcher and interpreter discovery | `upi.ps1` | VERBATIM | `5cfe5d6e2b157f3f450982c3f7b80d5b9224273f63a12da1674f9390f033977d` | UPI_PYTHON → python/python3/py −3 → local runtime; skips `WindowsApps` |
 | Semantic merge, confidence tiers, cross-layer synthesis, snapshot indexes; Phase 2: segment-aware endpoint matching, placeholder normalisation, method matching, endpoint provenance | `execution_graph.py` | MODIFIED | `8bbd1b0e11416f96781102af9d6e4c80847ecb0fec1a7b76a23678895a1d7c01` | Generic 30-rule layer table + `execution_graph.layer_rules`; extension-based language subset; project-path removal |
-| C# provider driver; Phase 2: `provider_status`, version probe, fingerprint, record version stamp | `semantic_cs.py` | MODIFIED | `b6947d6bca7cc58f89f976b4d1bb16c2f72850f63b07ca55ce79f54cf5db34a3` | `project_namespaces → --namespace-prefixes`; project auto-discovery; `PROVIDER_VERSION 1.3.0` |
-| TypeScript provider driver; Phase 2: `provider_status`, node probe, fingerprint, degradation kinds | `semantic_ts.py` | MODIFIED | `7da16efa20bd405846cf4e622e2b603929d2cacc431a7f0e5814af2870181e5d` | `app_dir` default `.` + tsconfig discovery; no product app path; `PROVIDER_VERSION 1.3.0` |
+| C# provider driver; Phase 2: `provider_status`, version probe, fingerprint, record version stamp; Phase 2.1: dependency-closure invalidation, build-config signature, removed-seed reanalysis | `semantic_cs.py` | MODIFIED | `23294d741312065f6ca44a6f74e15d5f18b0ecdade1b2148466594d550f27eb7` | `project_namespaces → --namespace-prefixes`; project auto-discovery; `PROVIDER_VERSION 1.3.1` |
+| TypeScript provider driver; Phase 2: `provider_status`, node probe, fingerprint, degradation kinds; Phase 2.1: whole-program key over tsconfig closure and referenced projects | `semantic_ts.py` | MODIFIED | `46c9b631e3ee814a07a5cc23c3a71e0da6d08fde930c943e8ae515f04fa32384` | `app_dir` default `.` + tsconfig discovery; no product app path; `PROVIDER_VERSION 1.3.1` |
 | C# analyser — shared models | `semantic/csharp/Analyzer.cs` | VERBATIM | `2fccde65b8bcfc19f62a5ac22217d0bde9eb2c41e6fa7a33ce639fae5f6e7648` | — |
 | C# analyser — CLI/orchestration | `semantic/csharp/Program.cs` | MODIFIED | `05783e1a70da1daea148523233aff262d40e593a2c4051f901a3dfd780121191` | `NEXUS.Api` +1000 preference removed; `--namespace-prefixes`; deterministic bin ranking; Phase-2 provider version/diagnostic output |
 | C# analyser — Roslyn semantics | `semantic/csharp/SemanticAnalyzer.cs` | MODIFIED | `2461a46fbde9b7f2a174ad76265af104d81f15003a1a0cfc8bf2bded3f86ce0a` | Optional namespace prefixes; empty = no constraint |
@@ -51,13 +51,14 @@ SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pi
 | Phase-2 reachability tests | `tests/test_phase2_reachability.py` (15) | NEW | Entry/route discovery, active/lazy/test-only/orphan/shared classification, determinism, non-writing, degradation |
 | Phase-2 freshness tests | `tests/test_phase2_index_integrity.py` (10) | NEW | Fingerprints, provider-scoped invalidation, cache purge/backfill, unresolved classification, structural-vs-semantic |
 | Phase-2 independent verification | `tests/test_phase2_verification.py` (12) | NEW | Fail-on-old-defect regressions: providers_available, INDEX wording, deletion purge, full-vs-incremental, router consumption, neutrality, reachability contract |
+| Phase-2.1 invalidation and coverage | `tests/test_phase21_semantic_invalidation.py` (12) | NEW | Dependency-closure invalidation, build-config conservative reanalysis, partial-record scoping, removed seeds, full-vs-incremental edge equality, coverage ≤100%, TS whole-program invalidation; analyzer entry points stubbed |
 | Phase-2 machine-readable results | `docs/UPI-PHASE2-VERIFICATION-RESULTS.json` | NEW | Engine/host/index/provider/test/routing/benchmark metrics with explicit `not_verified` list |
 | Test-only configuration | `tests/fixtures/upi_config.test.json` | NEW | Complete neutral config; two test-only flows (`order_status_update`, `order_report_update`); never installed into a project |
 | Suite documentation | `tests/README.md` | NEW | Run instructions and non-acceptance caveat |
 | Neutral benchmark fixture | `benchmarks/fixtures/orders-demo/**` (27 source files + fixture config) | NEW | Synthetic C#/TS repository, heuristic-only config, `critical_flows {}` |
 | Benchmark scenarios | `benchmarks/scenarios.json` | NEW | 5 exposed regression expectations |
 | Benchmark harness | `benchmarks/run_benchmark.py` | NEW | Subprocess init+route, budget 16000, deterministic retrieval payload |
-| Recorded results | `benchmarks/results/upi-benchmark-orders-demo.{json,md}` | NEW | Retrieval SHA-256 `fc431d2d…` reproduced on consecutive runs |
+| Recorded results | `benchmarks/results/upi-benchmark-orders-demo.{json,md}` | NEW | Routing decisions unchanged across engine 1.3.0 → 1.3.1 (26/26 recall, 0 budget violations); retrieval SHA-256 `c6225842…` includes the engine hash by design (BENCH-07) |
 | Baseline narrative | `docs/UPI-BENCHMARK-BASELINE.md` | NEW | Contamination history, Phase 2/3 evidence, new baseline |
 
 ## 4. Excluded from the canonical source
