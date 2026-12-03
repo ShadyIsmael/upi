@@ -1,0 +1,25 @@
+{
+  "completed": {
+    "0704ab8cbe2140946742c25fc9f3966f4d8e5512|pmo|4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa|pmo-infrastructure-smoke": {
+      "result": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\pmo-infrastructure-smoke.json",
+      "status": "ok",
+      "updated_at": "2026-12-03T13:19:16Z"
+    },
+    "0704ab8cbe2140946742c25fc9f3966f4d8e5512|strategic-game|8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2|strategic-game-infrastructure-smoke": {
+      "result": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\strategic-game-infrastructure-smoke.json",
+      "status": "ok",
+      "updated_at": "2026-12-03T13:21:01Z"
+    },
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b|pmo|4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa|pmo-infrastructure-smoke": {
+      "result": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\pmo-infrastructure-smoke.json",
+      "status": "ok",
+      "updated_at": "2026-12-03T13:33:42Z"
+    },
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b|strategic-game|8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2|strategic-game-infrastructure-smoke": {
+      "result": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\strategic-game-infrastructure-smoke.json",
+      "status": "ok",
+      "updated_at": "2026-12-03T13:35:39Z"
+    }
+  },
+  "run_id": "20261203T130253Z"
+}

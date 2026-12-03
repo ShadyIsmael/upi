@@ -1,0 +1,13 @@
+{
+  "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+  "index_docs_sha256_after": "58ff1732bd4eac6dae8500dd7a798d434c03534e67d81667b5b03fa558fd0e32",
+  "index_docs_sha256_before": "58ff1732bd4eac6dae8500dd7a798d434c03534e67d81667b5b03fa558fd0e32",
+  "index_snapshot": "20261203T133646-7f4a69d",
+  "index_updated": false,
+  "raw_manifest": "C:\\p33a\\resume-demo2\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\selftest-smokereuse-probe.json",
+  "repository": "selftest",
+  "reused": true,
+  "route_seconds": 0.8144,
+  "scenario_id": "selftest-smoke",
+  "status": "ok"
+}

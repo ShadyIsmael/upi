@@ -1,0 +1,4206 @@
+{
+  "continuation": {
+    "available_source_budget": 9600,
+    "budget_exhausted": true,
+    "deferred_critical_files": [],
+    "deferred_symbols": [
+      {
+        "path": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FactoryBuildingMarker"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "TreasuryPersistenceTests",
+          "OperationSnapshot",
+          "TreasuryRepositoryStub",
+          "TryDeductCash_ReducesBalance_WhenFundsAreSufficient",
+          "TryDeductCash_ReturnsFalseAndDoesNotMutate_WhenFundsAreInsufficient",
+          "CashOperations_RejectZeroAndNegativeAmounts"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/world-map/FlatMap.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FlatMap"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FactoryPersistenceTests",
+          "GrantInitial_CreatesLevelOneOperationalFactory_AnchoredAtActivation",
+          "GrantInitial_RejectsNullOrWhitespaceConfigurationVersion",
+          "GrantInitial_RejectsNegativeSlotIndexAndUnsetActivation",
+          "CreateUnderConstruction_CreatesUnderConstructionFactory_NullClockAnchor",
+          "CompleteConstruction_TransitionsToOperational_AnchorsClock"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "WorldCountryConfiguration",
+          "CountryConfiguration",
+          "CountryEconomyConfiguration",
+          "TreasuryConfiguration",
+          "TreasuryTransactionConfiguration",
+          "FactoryConfiguration"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "StrategicGameDbContext",
+          "StrategicGameDbContext",
+          "WorldCountries",
+          "Countries",
+          "CountryEconomies",
+          "Treasuries"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/domestic/DomesticMarkers.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "RegionResourceMarker"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/auth/api/auth.ts",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "AuthUser",
+          "AuthSession",
+          "SavedGameSetup",
+          "AuthErrorCode",
+          "AuthResult",
+          "COUNTRY_ID_KEY"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "SeedData_InitialTreasury_IsApprovedTenMillion",
+          "SeedData_DailyOperatingCosts_MatchApprovedArray",
+          "SeedData_ConstructionCosts_MatchApprovedArray",
+          "AuthoritativeStorageCalculator_UsesApprovedAggregateQuotaAndExpansionCosts"
+        ]
+      },
+      {
+        "path": "apps/web/src/app/TopStatusBar.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "TopStatusBar"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "ConstructionScreen"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "DomesticMenuContent"
+        ]
+      }
+    ],
+    "estimated_remaining_tokens": 32000,
+    "recovery": [
+      "Re-route with a larger --budget to admit deferred critical files.",
+      "Narrow the task to a single exact entry-point symbol and re-route.",
+      "Read deferred symbols independently; they remain indexed and routable."
+    ],
+    "source_reading_tokens": 9558
+  },
+  "created_at": "2026-12-03T13:35:38Z",
+  "critical_path_coverage": null,
+  "deferred_critical_files": [],
+  "deferred_symbols": [
+    {
+      "path": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "FactoryBuildingMarker"
+      ]
+    },
+    {
+      "path": "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "TreasuryPersistenceTests",
+        "OperationSnapshot",
+        "TreasuryRepositoryStub",
+        "TryDeductCash_ReducesBalance_WhenFundsAreSufficient",
+        "TryDeductCash_ReturnsFalseAndDoesNotMutate_WhenFundsAreInsufficient",
+        "CashOperations_RejectZeroAndNegativeAmounts"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/world-map/FlatMap.tsx",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "FlatMap"
+      ]
+    },
+    {
+      "path": "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "FactoryPersistenceTests",
+        "GrantInitial_CreatesLevelOneOperationalFactory_AnchoredAtActivation",
+        "GrantInitial_RejectsNullOrWhitespaceConfigurationVersion",
+        "GrantInitial_RejectsNegativeSlotIndexAndUnsetActivation",
+        "CreateUnderConstruction_CreatesUnderConstructionFactory_NullClockAnchor",
+        "CompleteConstruction_TransitionsToOperational_AnchorsClock"
+      ]
+    },
+    {
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "WorldCountryConfiguration",
+        "CountryConfiguration",
+        "CountryEconomyConfiguration",
+        "TreasuryConfiguration",
+        "TreasuryTransactionConfiguration",
+        "FactoryConfiguration"
+      ]
+    },
+    {
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "StrategicGameDbContext",
+        "StrategicGameDbContext",
+        "WorldCountries",
+        "Countries",
+        "CountryEconomies",
+        "Treasuries"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/domestic/DomesticMarkers.tsx",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "RegionResourceMarker"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/auth/api/auth.ts",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "AuthUser",
+        "AuthSession",
+        "SavedGameSetup",
+        "AuthErrorCode",
+        "AuthResult",
+        "COUNTRY_ID_KEY"
+      ]
+    },
+    {
+      "path": "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "SeedData_InitialTreasury_IsApprovedTenMillion",
+        "SeedData_DailyOperatingCosts_MatchApprovedArray",
+        "SeedData_ConstructionCosts_MatchApprovedArray",
+        "AuthoritativeStorageCalculator_UsesApprovedAggregateQuotaAndExpansionCosts"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/TopStatusBar.tsx",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "TopStatusBar"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "ConstructionScreen"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "DomesticMenuContent"
+      ]
+    }
+  ],
+  "dependency_awareness_only": [
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "getCountryFlagEmoji",
+      "module": "world-map",
+      "path": "apps/web/src/countryDirectory.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "validateRegionCollection",
+      "module": "domestic-view",
+      "path": "apps/web/src/domesticRegions.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "fetchCountryEconomicBuildings",
+      "module": "construction",
+      "path": "apps/web/src/economicBuildingsApi.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "getCountryAlpha2",
+      "module": "domestic-view",
+      "path": "apps/web/src/engine/terrain/domesticTerrain.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "isEconomicStateChangeForScope",
+      "module": "economy",
+      "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "useEconomyProjection",
+      "module": "economy",
+      "path": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "persistedRegionOrdinal",
+      "module": "world-map",
+      "path": "apps/web/src/features/world-map/rendering/mapGeometry.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "resolveCountryFlagCode",
+      "module": "world-map",
+      "path": "apps/web/src/flags.tsx",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "text",
+      "module": "localization",
+      "path": "apps/web/src/i18n.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "mockResourceSignal",
+      "module": "shared-contracts",
+      "path": "apps/web/src/mockData.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "treasury:Treasury.TryCreditCash at line 576",
+      "module": "domain",
+      "path": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_unitOfWork:IUnitOfWork.BeginTransactionAsync at line 529",
+      "module": "domain",
+      "path": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-class-declaration",
+      "evidence": "FactoryParameterResolver declares IFactoryParameterResolver",
+      "module": "construction",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs",
+      "relation": "IMPLEMENTS_INTERFACE"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_factories:IFactoryRepository.AddRangeAsync at line 275",
+      "module": "countries",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-class-declaration",
+      "evidence": "FactoryRepository declares IFactoryRepository",
+      "module": "persistence",
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs",
+      "relation": "IMPLEMENTS_INTERFACE"
+    },
+    {
+      "confidence": "inferred-dbset-name",
+      "evidence": "Factory",
+      "module": "persistence",
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+      "relation": "PERSISTS_ENTITY"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import GameLayout from \"./GameLayout\"",
+      "module": "shared-contracts",
+      "path": "apps/web/src/app/App.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "<GameLayout>",
+      "module": "shared-contracts",
+      "path": "apps/web/src/app/App.tsx",
+      "relation": "RENDERS_COMPONENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import Icon from \"../shared/ui/Ui\"",
+      "module": "shared-contracts",
+      "path": "apps/web/src/app/TopStatusBar.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "<Icon>",
+      "module": "shared-contracts",
+      "path": "apps/web/src/app/TopStatusBar.tsx",
+      "relation": "RENDERS_COMPONENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import Icon from \"../../shared/ui/Ui\"",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/AuthPanel.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "<Icon>",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/AuthPanel.tsx",
+      "relation": "RENDERS_COMPONENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import Icon from \"../../shared/ui/Ui\"",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/CountryStates.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "<Icon>",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/CountryStates.tsx",
+      "relation": "RENDERS_COMPONENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import StatusDot from \"../../shared/ui/Ui\"",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/Onboarding.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "<Icon>",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/Onboarding.tsx",
+      "relation": "RENDERS_COMPONENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "buildConstructionView(...)",
+      "module": "construction",
+      "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+      "relation": "CALLS_FUNCTION"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import SectorConstructionView from \"./constructionModel\"",
+      "module": "construction",
+      "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import Icon from \"../../shared/ui/Ui\"",
+      "module": "construction",
+      "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "<Icon>",
+      "module": "construction",
+      "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+      "relation": "RENDERS_COMPONENT"
+    }
+  ],
+  "handoff": {
+    "applicable_rules": [
+      "Carry forward the active request restrictions and applicable AGENTS.md instructions.",
+      "Confirm feature rules in selected source and applicable architecture decisions before editing.",
+      "Verify C#/.NET, TypeScript UI, TypeScript behavior against its authoritative source, contract or configuration in the repository."
+    ],
+    "assignments": [
+      {
+        "agent": "frontend",
+        "owned_files": [],
+        "read_only_files": [
+          "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+          "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+          "apps/web/src/app/GameLayout.tsx",
+          "apps/web/src/shared/ui/Ui.tsx"
+        ]
+      },
+      {
+        "agent": "module-construction",
+        "owned_files": [],
+        "read_only_files": [
+          "apps/web/src/features/construction/constructionModel.ts"
+        ]
+      },
+      {
+        "agent": "module-economy",
+        "owned_files": [],
+        "read_only_files": [
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs"
+        ]
+      }
+    ],
+    "database": {
+      "checks": [
+        "For persistence changes, follow the repository's database and migration guidance: identify the data context or schema owner, the migration location, the runtime configuration and the target database.",
+        "Follow repository and active request requirements for any database operation."
+      ],
+      "evidence_paths": [],
+      "impact": "undetermined"
+    },
+    "execution_completeness": {
+      "confirmed_dependency_count": 6,
+      "discovery_expansion_count": 30,
+      "evidence_scope": "selected and dependency-awareness paths",
+      "implementation_ready": false,
+      "limitation": "Layer presence is a heuristic and does not prove method-level execution or runtime dependency injection.",
+      "missing_layers": [
+        "http_endpoint"
+      ],
+      "observed_layers": [
+        "frontend_entry",
+        "api_client",
+        "service_operation",
+        "persistence"
+      ],
+      "required_layers": [
+        "api_client",
+        "http_endpoint",
+        "service_operation",
+        "persistence"
+      ],
+      "selected_file_count": 10,
+      "semantic_layer_pairs": [
+        {
+          "from": "domain",
+          "to": "contract"
+        },
+        {
+          "from": "domain",
+          "to": "domain"
+        },
+        {
+          "from": "domain",
+          "to": "persistence"
+        },
+        {
+          "from": "frontend",
+          "to": "api-client"
+        },
+        {
+          "from": "frontend",
+          "to": "frontend"
+        },
+        {
+          "from": "frontend",
+          "to": "support"
+        },
+        {
+          "from": "persistence",
+          "to": "domain"
+        }
+      ],
+      "semantic_layers_observed": [
+        "api-client",
+        "contract",
+        "domain",
+        "frontend",
+        "persistence",
+        "support"
+      ],
+      "semantic_missing_layers": [
+        "controller"
+      ],
+      "status": "provisional",
+      "write_intent_detected": true
+    },
+    "execution_order": [
+      "Coordinator confirms applicable rules, verifies route evidence and grants exclusive write ownership.",
+      "Agents trace assigned ranges in parallel and agree on shared contract changes before dependent edits.",
+      "Owners implement contract changes before integrating consumers. Coordinator reconciles the edits.",
+      "Run the authorized focused verification against the integrated change."
+    ],
+    "integration_dependencies": [
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "EconomicSettlementService declares IEconomicSettlementService",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "FactoryService declares IFactoryService",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs"
+      },
+      {
+        "confidence": "compiler-confirmed",
+        "evidence": "<RegionalManagementScreen>",
+        "from": "apps/web/src/app/GameLayout.tsx",
+        "relation": "RENDERS_COMPONENT",
+        "to": "apps/web/src/features/construction/RegionalManagementScreen.tsx"
+      },
+      {
+        "confidence": "compiler-confirmed",
+        "evidence": "<CountryIntelligenceWindow>",
+        "from": "apps/web/src/app/GameLayout.tsx",
+        "relation": "RENDERS_COMPONENT",
+        "to": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx"
+      },
+      {
+        "confidence": "compiler-confirmed",
+        "evidence": "<Icon>",
+        "from": "apps/web/src/app/GameLayout.tsx",
+        "relation": "RENDERS_COMPONENT",
+        "to": "apps/web/src/shared/ui/Ui.tsx"
+      },
+      {
+        "confidence": "compiler-confirmed",
+        "evidence": "<Icon>",
+        "from": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+        "relation": "RENDERS_COMPONENT",
+        "to": "apps/web/src/shared/ui/Ui.tsx"
+      }
+    ],
+    "objective": "Trace how treasury settlement updates factory operating-cost funding for a country.",
+    "scope_expansion": {
+      "action": "Reroute using the verified identifier or HTTP method and route, then have the coordinator add its justified ranges to the assignment and revise ownership.",
+      "discovered_candidates": [
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+          "provenance": [
+            "filename-match:settlement",
+            "symbol-match:EconomicSettlementService",
+            "symbol-match:CostDueThrough",
+            "module-phrase-match",
+            "semantic-relations:28",
+            "module-ownership:economy",
+            "shared-infrastructure",
+            "semantic-symbol-match:OperatingCostPerGameHour"
+          ],
+          "symbols": [
+            {
+              "end_line": 1355,
+              "line": 16,
+              "name": "EconomicSettlementService"
+            },
+            {
+              "end_line": 519,
+              "line": 512,
+              "name": "FactorySimState"
+            },
+            {
+              "end_line": 811,
+              "line": 800,
+              "name": "CostDueThrough"
+            },
+            {
+              "end_line": 1155,
+              "line": 1143,
+              "name": "CalculatePeriodCost"
+            },
+            {
+              "end_line": 1211,
+              "line": 1194,
+              "name": "IsFundingStateWellFormed"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "EconomicSettlementService declares IEconomicSettlementService",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "IEconomicSettlementService"
+          },
+          "symbols": [
+            {
+              "end_line": 23,
+              "line": 11,
+              "name": "IEconomicSettlementService"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "factory:Factory.SetFundingAnchor at line 351",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "SetFundingAnchor"
+          },
+          "symbols": [
+            {
+              "end_line": 164,
+              "line": 156,
+              "name": "SetFundingAnchor"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+          "provenance": [
+            "filename-match:treasury",
+            "symbol-match:TreasuryService",
+            "module-phrase-match",
+            "semantic-relations:22",
+            "module-ownership:economy",
+            "shared-infrastructure",
+            "semantic-symbol-match:TreasuryService"
+          ],
+          "symbols": [
+            {
+              "end_line": 476,
+              "line": 22,
+              "name": "TreasuryService"
+            },
+            {
+              "end_line": 183,
+              "line": 176,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 184,
+              "line": 184,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 362,
+              "line": 355,
+              "name": "FailAsync"
+            },
+            {
+              "end_line": 381,
+              "line": 372,
+              "name": "SafeRollbackAsync"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+          "provenance": [
+            "filename-match:factory",
+            "symbol-match:FactoryService",
+            "module-phrase-match",
+            "semantic-relations:11",
+            "module-ownership:economy",
+            "shared-infrastructure",
+            "semantic-symbol-match:FactoryService"
+          ],
+          "symbols": [
+            {
+              "end_line": 203,
+              "line": 23,
+              "name": "FactoryService"
+            },
+            {
+              "end_line": 174,
+              "line": 168,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 186,
+              "line": 177,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 193,
+              "line": 187,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 202,
+              "line": 192,
+              "name": "SafeRollbackAsync"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+          "provenance": [
+            "filename-match:country",
+            "symbol-match:CountryIntelligenceWindow",
+            "symbol-match:CountryProfileTabContent",
+            "reachability:active-rendered",
+            "reachability:conditional-guard",
+            "semantic-relations:15",
+            "semantic-symbol-match:CountryProfileTab"
+          ],
+          "symbols": [
+            {
+              "end_line": 11,
+              "line": 9,
+              "name": "CountryProfileTab"
+            },
+            {
+              "end_line": 51,
+              "line": 38,
+              "name": "CountryIntelligenceWindowProps"
+            },
+            {
+              "end_line": 277,
+              "line": 53,
+              "name": "CountryIntelligenceWindow"
+            },
+            {
+              "end_line": 370,
+              "line": 279,
+              "name": "CountryProfileTabContent"
+            },
+            {
+              "end_line": 379,
+              "line": 372,
+              "name": "ProfileField"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+          "provenance": [
+            "symbol-match:FactoryBuildingMarker",
+            "module-phrase-match",
+            "reachability:active-rendered",
+            "reachability:conditional-guard",
+            "semantic-relations:10",
+            "module-ownership:construction",
+            "semantic-symbol-match:FactoryBuildingMarker"
+          ],
+          "symbols": [
+            {
+              "end_line": 62,
+              "line": 21,
+              "name": "FactoryBuildingMarker"
+            },
+            {
+              "end_line": 18,
+              "line": 16,
+              "name": "visualTier"
+            },
+            {
+              "end_line": 108,
+              "line": 65,
+              "name": "WarehouseBuildingMarker"
+            },
+            {
+              "end_line": 77,
+              "line": 74,
+              "name": "handleClick"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs",
+          "provenance": [
+            "filename-match:country",
+            "symbol-match:CountryInitializationService",
+            "module-phrase-match",
+            "semantic-relations:13",
+            "module-ownership:countries",
+            "shared-infrastructure",
+            "semantic-symbol-match:CountryInitializationService"
+          ],
+          "symbols": [
+            {
+              "end_line": 472,
+              "line": 24,
+              "name": "CountryInitializationService"
+            },
+            {
+              "end_line": 209,
+              "line": 201,
+              "name": "EnsureLegacyEconomyAsync"
+            },
+            {
+              "end_line": 318,
+              "line": 312,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 325,
+              "line": 319,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 326,
+              "line": 326,
+              "name": "SafeRollbackAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "treasury:Treasury.TryDeductCash at line 568",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "TryDeductCash"
+          },
+          "symbols": [
+            {
+              "end_line": 267,
+              "line": 258,
+              "name": "TryDeductCash"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "_treasuries:ITreasuryRepository.GetAsync at line 118",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "GetAsync"
+          },
+          "symbols": [
+            {
+              "end_line": 47,
+              "line": 41,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 60,
+              "line": 55,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 66,
+              "line": 61,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 73,
+              "line": 67,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 79,
+              "line": 74,
+              "name": "GetAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "service uses persistence/repository: INJECTS_INTO — ctor param options: StrategicGameOptions",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+            "relation": "SERVICE_TO_REPOSITORY",
+            "symbol": "StrategicGame.Infrastructure.Configuration.StrategicGameOptions"
+          },
+          "symbols": [
+            {
+              "end_line": 77,
+              "line": 73,
+              "name": "TreasuryOptions"
+            },
+            {
+              "end_line": 13,
+              "line": 5,
+              "name": "ConfigurationExtensions"
+            },
+            {
+              "end_line": 12,
+              "line": 7,
+              "name": "GetStrategicGameOptions"
+            },
+            {
+              "end_line": 27,
+              "line": 15,
+              "name": "StrategicGameOptions"
+            },
+            {
+              "end_line": 36,
+              "line": 29,
+              "name": "JwtOptions"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "FactoryService declares IFactoryService",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "IFactoryService"
+          },
+          "symbols": [
+            {
+              "end_line": 90,
+              "line": 68,
+              "name": "IFactoryService"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/shared/ui/Ui.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<Icon>",
+            "from": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "Icon"
+          },
+          "symbols": [
+            {
+              "end_line": 43,
+              "line": 27,
+              "name": "Icon"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/countryDirectory.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "buildCountryDirectory(...)",
+            "from": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+            "relation": "CALLS_FUNCTION",
+            "symbol": "buildCountryDirectory"
+          },
+          "symbols": [
+            {
+              "end_line": 44,
+              "line": 26,
+              "name": "buildCountryDirectory"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/economicBuildingsApi.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "import EconomicFactoryBuilding from \"../../economicBuildingsApi\"",
+            "from": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+            "relation": "IMPORTS_SYMBOL",
+            "symbol": "EconomicFactoryBuilding"
+          },
+          "symbols": [
+            {
+              "end_line": 32,
+              "line": 20,
+              "name": "EconomicFactoryBuilding"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/world-map/FlatMap.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<FactoryBuildingMarker>",
+            "from": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "FlatMap"
+          },
+          "symbols": [
+            {
+              "end_line": 1403,
+              "line": 99,
+              "name": "FlatMap"
+            }
+          ]
+        },
+        {
+          "layer": "persistence",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "EF configuration EntityConfigurations.cs targets entity Factory",
+            "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+            "relation": "ENTITY_TO_CONFIG",
+            "symbol": "Factory"
+          },
+          "symbols": [
+            {
+              "end_line": 108,
+              "line": 84,
+              "name": "WorldCountryConfiguration"
+            },
+            {
+              "end_line": 129,
+              "line": 110,
+              "name": "CountryConfiguration"
+            },
+            {
+              "end_line": 196,
+              "line": 174,
+              "name": "CountryEconomyConfiguration"
+            },
+            {
+              "end_line": 232,
+              "line": 198,
+              "name": "TreasuryConfiguration"
+            },
+            {
+              "end_line": 265,
+              "line": 234,
+              "name": "TreasuryTransactionConfiguration"
+            }
+          ]
+        },
+        {
+          "layer": "persistence",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "Factory",
+            "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+            "relation": "PERSISTS_ENTITY",
+            "symbol": null
+          },
+          "symbols": [
+            {
+              "end_line": 66,
+              "line": 8,
+              "name": "StrategicGameDbContext"
+            },
+            {
+              "end_line": 10,
+              "line": 10,
+              "name": "StrategicGameDbContext"
+            },
+            {
+              "end_line": 56,
+              "line": 49,
+              "name": "OnModelCreating"
+            },
+            {
+              "end_line": 65,
+              "line": 58,
+              "name": "SaveChangesAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "PlayerId.New",
+            "from": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+            "relation": "CALLS_METHOD",
+            "symbol": "StrategicGame.Domain.ValueObjects.PlayerId.New"
+          },
+          "symbols": [
+            {
+              "end_line": 42,
+              "line": 38,
+              "name": "CountryId"
+            },
+            {
+              "end_line": 10,
+              "line": 3,
+              "name": "struct"
+            },
+            {
+              "end_line": 13,
+              "line": 5,
+              "name": "New"
+            },
+            {
+              "end_line": 13,
+              "line": 6,
+              "name": "From"
+            },
+            {
+              "end_line": 13,
+              "line": 9,
+              "name": "EntityId"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/domestic/DomesticMarkers.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<RegionResourceMarker>",
+            "from": "apps/web/src/features/world-map/FlatMap.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "RegionResourceMarker"
+          },
+          "symbols": [
+            {
+              "end_line": 111,
+              "line": 80,
+              "name": "RegionResourceMarker"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/engine/geography/geography.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "getAllCountryIds(...)",
+            "from": "apps/web/src/countryDirectory.ts",
+            "relation": "CALLS_FUNCTION",
+            "symbol": "getAllCountryIds"
+          },
+          "symbols": [
+            {
+              "end_line": 109,
+              "line": 107,
+              "name": "getAllCountryIds"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/i18n.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "import Locale from \"./i18n\"",
+            "from": "apps/web/src/countryDirectory.ts",
+            "relation": "IMPORTS_SYMBOL",
+            "symbol": "Locale"
+          },
+          "symbols": [
+            {
+              "end_line": 720,
+              "line": 3,
+              "name": "Locale"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/shared/utilities/numericToAlpha2.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "import numericToAlpha2 from \"./shared/utilities/numericToAlpha2\"",
+            "from": "apps/web/src/countryDirectory.ts",
+            "relation": "IMPORTS_SYMBOL",
+            "symbol": "numericToAlpha2"
+          },
+          "symbols": []
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/features/auth/api/auth.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "authApi.getToken(...)",
+            "from": "apps/web/src/economicBuildingsApi.ts",
+            "relation": "CALLS_FUNCTION",
+            "symbol": "getToken"
+          },
+          "symbols": [
+            {
+              "end_line": 9,
+              "line": 3,
+              "name": "AuthUser"
+            },
+            {
+              "end_line": 18,
+              "line": 11,
+              "name": "AuthSession"
+            },
+            {
+              "end_line": 29,
+              "line": 20,
+              "name": "SavedGameSetup"
+            },
+            {
+              "end_line": 45,
+              "line": 31,
+              "name": "AuthErrorCode"
+            },
+            {
+              "end_line": 45,
+              "line": 40,
+              "name": "AuthResult"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/app/GameLayout.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<Icon>",
+            "from": "apps/web/src/shared/ui/Ui.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "GameLayout"
+          },
+          "symbols": [
+            {
+              "end_line": 830,
+              "line": 78,
+              "name": "GameLayout"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/app/TopStatusBar.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<TopStatusBar>",
+            "from": "apps/web/src/app/GameLayout.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "TopStatusBar"
+          },
+          "symbols": [
+            {
+              "end_line": 114,
+              "line": 13,
+              "name": "TopStatusBar"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<ConstructionScreen>",
+            "from": "apps/web/src/app/GameLayout.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "ConstructionScreen"
+          },
+          "symbols": [
+            {
+              "end_line": 285,
+              "line": 115,
+              "name": "ConstructionScreen"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<DomesticMenuContent>",
+            "from": "apps/web/src/app/GameLayout.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "DomesticMenuContent"
+          },
+          "symbols": [
+            {
+              "end_line": 250,
+              "line": 191,
+              "name": "DomesticMenuContent"
+            }
+          ]
+        },
+        {
+          "layer": "frontend",
+          "path": "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "<RegionalManagementScreen>",
+            "from": "apps/web/src/app/GameLayout.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "symbol": "RegionalManagementScreen"
+          },
+          "symbols": [
+            {
+              "end_line": 178,
+              "line": 60,
+              "name": "RegionalManagementScreen"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/demoResourceProvider.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "import RESOURCE_SECTOR_ICON from \"../../demoResourceProvider\"",
+            "from": "apps/web/src/features/domestic/DomesticMarkers.tsx",
+            "relation": "IMPORTS_SYMBOL",
+            "symbol": "RESOURCE_SECTOR_ICON"
+          },
+          "symbols": [
+            {
+              "end_line": 28,
+              "line": 23,
+              "name": "RegionResourceAssignment"
+            },
+            {
+              "end_line": 37,
+              "line": 30,
+              "name": "hashString"
+            },
+            {
+              "end_line": 48,
+              "line": 39,
+              "name": "createRng"
+            },
+            {
+              "end_line": 65,
+              "line": 50,
+              "name": "validateInputs"
+            },
+            {
+              "end_line": 85,
+              "line": 67,
+              "name": "assignResourcesToRegions"
+            }
+          ]
+        }
+      ],
+      "record": [
+        "source path and symbol",
+        "missing relationship or requirement",
+        "candidate target and evidence",
+        "proposed owner"
+      ]
+    },
+    "security": {
+      "checks": [
+        "For features and user actions, verify canonical permissions and matching backend and frontend checks.",
+        "Verify effective resource scope and access boundaries against the authorization source the repository applies."
+      ],
+      "evidence_paths": []
+    },
+    "targeted_discovery": {
+      "action": "Verify the missing step or trace the exact call, symbol or HTTP method and route from the selected ranges. Confirm the target in current source.",
+      "candidate_paths": [
+        "apps/web/src/countryDirectory.ts",
+        "apps/web/src/domesticRegions.ts",
+        "apps/web/src/economicBuildingsApi.ts",
+        "apps/web/src/engine/terrain/domesticTerrain.ts",
+        "apps/web/src/features/economy/api/economicStateSync.ts",
+        "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+        "apps/web/src/features/world-map/rendering/mapGeometry.ts",
+        "apps/web/src/flags.tsx"
+      ],
+      "missing_relationships": [],
+      "missing_steps": [],
+      "required": true
+    },
+    "verification": {
+      "acceptance_criteria": [
+        "Trace the task's execution path through the relevant consumers, contracts and implementations.",
+        "Confirm the outcome requested by the task with focused checks allowed by the active request.",
+        "Report unverified requirements, evidence for any scope expansion and focused check results."
+      ],
+      "candidate_files": [
+        "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+        "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+        "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs"
+      ],
+      "selected_files": []
+    }
+  },
+  "index_updated": false,
+  "limits": [
+    "Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.",
+    "Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.",
+    "Semantic coverage is reported separately: a structurally valid index and a successful route do not imply complete semantic or execution-path coverage.",
+    "Unknown/unclassified files may require manual targeted inspection.",
+    "Index sources excluded secrets and build outputs."
+  ],
+  "module_selection_basis": "indexed-identifier-and-module-evidence;compound-module:construction; compound-module:economy",
+  "nonprimary_modules_not_read_by_router": [
+    "api",
+    "application",
+    "config",
+    "construction",
+    "countries",
+    "diplomacy",
+    "domain",
+    "domestic-view",
+    "events",
+    "generated-api",
+    "identity",
+    "infrastructure",
+    "intelligence",
+    "localization",
+    "military",
+    "persistence",
+    "security",
+    "shared-contracts",
+    "tests",
+    "trade",
+    "unclassified",
+    "web",
+    "world-map",
+    "worlds"
+  ],
+  "planning_state": "needs-targeted-discovery",
+  "primary_module": "economy",
+  "reachability": {
+    "evidence_tier": "statically-extracted",
+    "limitations": [
+      "static reachability follows source import/render/route evidence only; it is not runtime execution and does not prove that a route is visited or a guard passes",
+      "conditional render sites are reported with their guard text but guards are not evaluated; a conditionally rendered component may never mount at runtime",
+      "test files are excluded from production reachability and reported under test_only",
+      "type-only imports and name/token references (REFERENCES_TYPE, USES_NAMESPACE) do not establish reachability",
+      "dynamic lookups (string-keyed component maps, require(variable), container resolution, framework magic) are not resolvable statically",
+      "component detection uses the exported-identifier convention plus JSX/file suffix; namespace imports and anonymous default exports may be under-attributed",
+      "lazy_loaded contains application modules only; unresolved bare-package dynamic imports are counted in summary.lazy_external_specifiers instead",
+      "C# reachability follows using/namespace and call edges; dependency-injection registration is not proof of runtime resolution"
+    ],
+    "runtime_proven": false,
+    "schema": "upi-reachability/1",
+    "selected_evidence": {
+      "active_components": [
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [
+            "App"
+          ],
+          "exports_rendered": [],
+          "hops": 1,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/app/App.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "default",
+              "lazy": false,
+              "line": 14,
+              "path": "apps/web/src/main.tsx",
+              "symbol": "App"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "GameLayout"
+          ],
+          "hops": 2,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/app/GameLayout.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "GameLayout",
+              "lazy": false,
+              "line": 36,
+              "path": "apps/web/src/app/App.tsx",
+              "symbol": "GameLayout"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": true,
+          "conditions": [
+            "!setup"
+          ],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "Onboarding"
+          ],
+          "hops": 2,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/auth/Onboarding.tsx",
+          "reason": "rendered-by-active-file-conditionally",
+          "rendered_by": [
+            {
+              "condition": "!setup",
+              "condition_kind": "previous-line-if",
+              "conditional": true,
+              "exported": "Onboarding",
+              "lazy": false,
+              "line": 32,
+              "path": "apps/web/src/app/App.tsx",
+              "symbol": "Onboarding"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/auth/Onboarding",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/auth/Onboarding.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "TopStatusBar"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/app/TopStatusBar.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "TopStatusBar",
+              "lazy": false,
+              "line": 479,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "TopStatusBar"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./TopStatusBar",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/TopStatusBar.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": true,
+          "conditions": [
+            "{showAuth"
+          ],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "AuthPanel"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/auth/AuthPanel.tsx",
+          "reason": "rendered-by-active-file-conditionally",
+          "rendered_by": [
+            {
+              "condition": "{showAuth",
+              "condition_kind": "previous-line-and",
+              "conditional": true,
+              "exported": "AuthPanel",
+              "lazy": false,
+              "line": 385,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "AuthPanel"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/auth/Onboarding",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/auth/Onboarding.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./AuthPanel",
+              "from": "apps/web/src/features/auth/Onboarding.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/auth/AuthPanel.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "CountryEmptyState",
+            "CountryErrorState",
+            "CountryLoadingState"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/auth/CountryStates.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "CountryLoadingState",
+              "lazy": false,
+              "line": 564,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "CountryLoadingState"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "CountryErrorState",
+              "lazy": false,
+              "line": 566,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "CountryErrorState"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "CountryEmptyState",
+              "lazy": false,
+              "line": 597,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "CountryEmptyState"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/auth/Onboarding",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/auth/Onboarding.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./CountryStates",
+              "from": "apps/web/src/features/auth/Onboarding.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/auth/CountryStates.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "ConstructionScreen"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "ConstructionScreen",
+              "lazy": false,
+              "line": 772,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "ConstructionScreen"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/construction/ConstructionScreen",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/construction/ConstructionScreen.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "DomesticMenuContent"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "DomesticMenuContent",
+              "lazy": false,
+              "line": 783,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "DomesticMenuContent"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/construction/DomesticMenuContent",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/construction/DomesticMenuContent.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "RegionalManagementScreen"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "RegionalManagementScreen",
+              "lazy": false,
+              "line": 804,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "RegionalManagementScreen"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/construction/RegionalManagementScreen",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/construction/RegionalManagementScreen.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": true,
+          "conditions": [
+            "{countryIntelligenceOpen && view === \"world\""
+          ],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "CountryIntelligenceWindow"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+          "reason": "rendered-by-active-file-conditionally",
+          "rendered_by": [
+            {
+              "condition": "{countryIntelligenceOpen && view === \"world\"",
+              "condition_kind": "previous-line-and",
+              "conditional": true,
+              "exported": "CountryIntelligenceWindow",
+              "lazy": false,
+              "line": 580,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "CountryIntelligenceWindow"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../features/intelligence/CountryIntelligenceWindow",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "CountryFlag"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/flags.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "CountryFlag",
+              "lazy": false,
+              "line": 894,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "CountryFlag"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "CountryFlag",
+              "lazy": false,
+              "line": 61,
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbol": "CountryFlag"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "CountryFlag",
+              "lazy": false,
+              "line": 473,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "CountryFlag"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "compiler-confirmed",
+              "evidence": "resolveCountryFlagCode(...)",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "CALLS_FUNCTION",
+              "to": "apps/web/src/flags.tsx"
+            }
+          ]
+        },
+        {
+          "conditional": true,
+          "conditions": [
+            "!hasFlagCode"
+          ],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "ErrorState",
+            "Icon",
+            "StatusDot"
+          ],
+          "hops": 3,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/shared/ui/Ui.tsx",
+          "reason": "rendered-by-active-file-conditionally",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 509,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "StatusDot",
+              "lazy": false,
+              "line": 536,
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbol": "StatusDot"
+            },
+            {
+              "condition": "!hasFlagCode",
+              "condition_kind": "logical-and",
+              "conditional": true,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 62,
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 110,
+              "path": "apps/web/src/features/auth/AuthPanel.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 24,
+              "path": "apps/web/src/features/auth/CountryStates.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "StatusDot",
+              "lazy": false,
+              "line": 369,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "StatusDot"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 412,
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 200,
+              "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 95,
+              "path": "apps/web/src/features/diplomacy/AlliancesWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 109,
+              "path": "apps/web/src/features/diplomacy/DiplomacyWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 160,
+              "path": "apps/web/src/features/economy/ResourceCommandWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 105,
+              "path": "apps/web/src/features/events/EventsRequestsWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 92,
+              "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 106,
+              "path": "apps/web/src/features/military/WarsConflictsWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 99,
+              "path": "apps/web/src/features/security/UnitedNationsWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "Icon",
+              "lazy": false,
+              "line": 62,
+              "path": "apps/web/src/features/trade/InternationalMarketWindow.tsx",
+              "symbol": "Icon"
+            },
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "ErrorState",
+              "lazy": false,
+              "line": 982,
+              "path": "apps/web/src/features/world-map/FlatMap.tsx",
+              "symbol": "ErrorState"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "../shared/ui/Ui",
+              "from": "apps/web/src/app/GameLayout.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/shared/ui/Ui.tsx"
+            }
+          ]
+        }
+      ],
+      "entry_points": [],
+      "inactive_candidates": [
+        {
+          "effect": "unreachable",
+          "evidence": "apps/web/src/app/GameLayout.tsx --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country); apps/web/src/domesticRegions.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Region); apps/web/src/engine/geography/geography.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country); apps/web/src/engine/rendering/worldTexture.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country); apps/web/src/features/auth/Onboarding.tsx --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+          "reason": "unreachable-from-entry",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "apps/web/src/economicBuildingsApi.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (Factory); apps/web/src/i18n.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (Factory); backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (StrategicGame.Domain.Entities); backend/src/StrategicGame.Application/DTOs/ApplicationDtos.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (Factory); backend/src/StrategicGame.Application/GlobalUsings.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (StrategicGame.Domain.Entities)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+          "reason": "unreachable-from-entry",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Api/Modules/Identity/Api/IdentityAuthenticationRegistration.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Application/Commands/ApplicationCommands.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Application/GlobalUsings.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs (StrategicGame.Infrastructure.Configuration); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/ConversionRateProvider.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs (StrategicGame.Infrastructure.Configuration); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs (FactoryParameterResolver); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs (StrategicGame.Infrastructure.Configuration); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/ResourceProductionCalculator.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs (StrategicGame.Infrastructure.Configuration)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (StrategicGame.Infrastructure.Simulation); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (EconomicSettlementService); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (StrategicGame.Infrastructure.Simulation)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs (StrategicGame.Infrastructure.Simulation); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs (FactoryService); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs (StrategicGame.Infrastructure.Simulation)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs (AllianceRepository); backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs (StrategicGame.Infrastructure.Persistence.Repositories); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs (FactoryRepository); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs (StrategicGame.Infrastructure.Persistence.Repositories); backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/EfCoreSessionRevocationStore.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs (PlayerRepository)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs (StrategicGame.Infrastructure.Persistence); backend/src/StrategicGame.Api/Program.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs (StrategicGameDbContext); backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs (StrategicGame.Infrastructure.Persistence); backend/src/StrategicGame.Infrastructure/Migrations/StrategicGameDbContextModelSnapshot.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs (StrategicGameDbContext); backend/src/StrategicGame.Infrastructure/Migrations/StrategicGameDbContextModelSnapshot.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs (StrategicGame.Infrastructure.Persistence)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        }
+      ],
+      "lazy_loaded": [],
+      "retired_or_duplicate": [
+        {
+          "effect": "dependency-only",
+          "evidence": "no production render site for App; module imported by apps/web/src/main.tsx",
+          "evidence_tier": "statically-extracted",
+          "note": "static evidence only; retirement or replacement intent is not provable",
+          "path": "apps/web/src/app/App.tsx",
+          "possible_replacement": null,
+          "reason": "unrendered-component-export",
+          "scope": "symbol",
+          "shared_helper_imports": [
+            {
+              "path": "apps/web/src/main.tsx",
+              "symbols": [
+                "App"
+              ]
+            }
+          ],
+          "symbol": "App",
+          "test_render_sites": []
+        }
+      ],
+      "route_registrations": [],
+      "shared_dependencies": [
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 23,
+          "importers": [
+            {
+              "path": "apps/web/src/app/App.tsx",
+              "symbols": [
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "formatDate",
+                "sectorLabel",
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbols": [
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/countryDirectory.ts",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/AuthPanel.tsx",
+              "symbols": [
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/CountryStates.tsx",
+              "symbols": [
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbols": [
+                "formatDate",
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+              "symbols": [
+                "sectorLabel"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+              "symbols": [
+                "i18nText",
+                "sectorLabel"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/diplomacy/AlliancesWindow.tsx",
+              "symbols": [
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/diplomacy/DiplomacyWindow.tsx",
+              "symbols": [
+                "text"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            }
+          ],
+          "path": "apps/web/src/i18n.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": true,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 15,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "Icon",
+                "StatusDot"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/AuthPanel.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/CountryStates.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbols": [
+                "Icon",
+                "StatusDot"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/diplomacy/AlliancesWindow.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/diplomacy/DiplomacyWindow.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/ResourceCommandWindow.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/events/EventsRequestsWindow.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/military/WarsConflictsWindow.tsx",
+              "symbols": [
+                "Icon"
+              ],
+              "usage": [
+                "render"
+              ]
+            }
+          ],
+          "path": "apps/web/src/shared/ui/Ui.tsx",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": true,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 11,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "buildCountryDirectory",
+                "getCountryDisplayName"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbols": [
+                "getCountryDisplayName"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/diplomacy/AlliancesWindow.tsx",
+              "symbols": [
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/diplomacy/DiplomacyWindow.tsx",
+              "symbols": [
+                "buildCountryDirectory",
+                "filterCountryDirectory",
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/ResourceCommandWindow.tsx",
+              "symbols": [
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/events/EventsRequestsWindow.tsx",
+              "symbols": [
+                "buildCountryDirectory",
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+              "symbols": [
+                "buildCountryDirectory",
+                "filterCountryDirectory",
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/military/WarsConflictsWindow.tsx",
+              "symbols": [
+                "buildCountryDirectory",
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/security/UnitedNationsWindow.tsx",
+              "symbols": [
+                "buildCountryDirectory",
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/trade/InternationalMarketWindow.tsx",
+              "symbols": [
+                "getCountryDisplayName",
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/flags.tsx",
+              "symbols": [
+                "getCountryFlagEmoji"
+              ],
+              "usage": [
+                "call"
+              ]
+            }
+          ],
+          "path": "apps/web/src/countryDirectory.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 7,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "fetchCountryEconomicBuildings"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/constructionModel.ts",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/FlatMap.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/rendering/mapGeometry.ts",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            }
+          ],
+          "path": "apps/web/src/economicBuildingsApi.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 5,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "getCountryAlpha2"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/domesticRegions.ts",
+              "symbols": [
+                "getCountryGeometry"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/FlatMap.tsx",
+              "symbols": [
+                "createClippedHeightmap",
+                "createCountryProjector",
+                "createEnhancedDomesticSatelliteCanvas",
+                "getCountryAlpha2",
+                "getCountryGeometry",
+                "loadDomesticPilotImage"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/rendering/WorldCamera.tsx",
+              "symbols": [
+                "fitCameraForCountry"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/rendering/mapGeometry.ts",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            }
+          ],
+          "path": "apps/web/src/engine/terrain/domesticTerrain.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 5,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "DISPLAY_SECTOR_BY_API",
+                "persistedRegionOrdinal"
+              ],
+              "usage": [
+                "call",
+                "import"
+              ]
+            },
+            {
+              "path": "apps/web/src/engine/rendering/worldTexture.ts",
+              "symbols": [
+                "MAP_HEIGHT",
+                "MAP_WIDTH",
+                "TEXTURE_HEIGHT",
+                "TEXTURE_WIDTH",
+                "worldFeatures",
+                "worldProjection"
+              ],
+              "usage": [
+                "import"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/FlatMap.tsx",
+              "symbols": [
+                "DISPLAY_SECTOR_BY_API",
+                "INITIAL_WORLD_FRUSTUM",
+                "MAP_HEIGHT",
+                "MAP_WIDTH",
+                "PILOT_REGIONS",
+                "TEXTURE_HEIGHT",
+                "TEXTURE_WIDTH",
+                "geographicPointForPlane",
+                "interiorPoint",
+                "isGeographicPoint",
+                "localizedCountryName",
+                "persistedRegionOrdinal",
+                "pointInsideCountry",
+                "pointInsideFeature",
+                "worldFeatures",
+                "worldProjectionToPlane"
+              ],
+              "usage": [
+                "call",
+                "import",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/rendering/MapPlane.tsx",
+              "symbols": [
+                "MAP_HEIGHT",
+                "MAP_WIDTH",
+                "findRegion",
+                "worldFeatures"
+              ],
+              "usage": [
+                "call",
+                "import",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/rendering/WorldCamera.tsx",
+              "symbols": [
+                "MAP_HEIGHT",
+                "MAP_WIDTH"
+              ],
+              "usage": [
+                "import"
+              ]
+            }
+          ],
+          "path": "apps/web/src/features/world-map/rendering/mapGeometry.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": true,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 4,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "CountryFlag",
+                "resolveCountryFlagCode"
+              ],
+              "usage": [
+                "call",
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbols": [
+                "CountryFlag",
+                "resolveCountryFlagCode"
+              ],
+              "usage": [
+                "call",
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbols": [
+                "CountryFlag"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/FlatMap.tsx",
+              "symbols": [
+                "resolveCountryFlagCode"
+              ],
+              "usage": [
+                "call"
+              ]
+            }
+          ],
+          "path": "apps/web/src/flags.tsx",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": true,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 4,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "countryChoices",
+                "mockResourceSignal",
+                "sectors"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/engine/rendering/worldTexture.ts",
+              "symbols": [
+                "mockResourceSignal"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+              "symbols": [
+                "sectors"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/trade/InternationalMarketWindow.tsx",
+              "symbols": [
+                "countryChoices"
+              ],
+              "usage": [
+                "call"
+              ]
+            }
+          ],
+          "path": "apps/web/src/mockData.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 2,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "assignRegionSectors",
+                "createFallbackRegionCollection",
+                "regionLabel",
+                "validateRegionCollection"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/world-map/FlatMap.tsx",
+              "symbols": [
+                "assignRegionSectors",
+                "createFallbackRegionCollection",
+                "isRegionCountrySupported",
+                "regionAnchor",
+                "regionBoundaryRings",
+                "regionLabel",
+                "validateRegionCollection"
+              ],
+              "usage": [
+                "call"
+              ]
+            }
+          ],
+          "path": "apps/web/src/domesticRegions.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 2,
+          "importers": [
+            {
+              "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+              "symbols": [
+                "buildConstructionView"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+              "symbols": [
+                "SECTOR_DISPLAY_NAME",
+                "buildRegionalManagementView",
+                "factoryStatusKey"
+              ],
+              "usage": [
+                "call",
+                "import",
+                "type"
+              ]
+            }
+          ],
+          "path": "apps/web/src/features/construction/constructionModel.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 2,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "isEconomicStateChangeForScope"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+              "symbols": [
+                "ECONOMY_CHANGED_EVENT",
+                "isEconomicStateChangeForScope"
+              ],
+              "usage": [
+                "call",
+                "import"
+              ]
+            }
+          ],
+          "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        }
+      ],
+      "test_only": []
+    },
+    "summary": {
+      "active_components": 26,
+      "entry_points": 7,
+      "inactive_candidates": 96,
+      "lazy_loaded": 0,
+      "retired_or_duplicate": 1,
+      "route_registrations": 0,
+      "shared_dependencies": 19,
+      "test_only": 0
+    }
+  },
+  "readiness": {
+    "execution_path": {
+      "missing": [
+        "http_endpoint"
+      ],
+      "reasons": [
+        "execution-flow:provisional",
+        "layer-coverage:75%",
+        "missing-layers:http_endpoint",
+        "dependency-hops:6",
+        "reachability-active:12",
+        "reachability-inactive:8",
+        "deferred-symbols:12"
+      ],
+      "score": 0.537
+    },
+    "false_negative_readiness": false,
+    "false_positive_readiness": false,
+    "implementation": {
+      "missing": [
+        "Execution path not verified-static"
+      ],
+      "reasons": [
+        "providers-operational:csharp,typescript",
+        "semantic-edges:845",
+        "coverage-high:97.6%",
+        "no-unresolved-dependencies",
+        "execution-flow:provisional",
+        "layer-coverage:75%",
+        "missing-layers:http_endpoint",
+        "dependency-hops:6",
+        "reachability-active:12",
+        "reachability-inactive:8",
+        "deferred-symbols:12",
+        "execution-path-incomplete"
+      ],
+      "score": 0.0
+    },
+    "implementation_ready": false,
+    "readiness_coverage": 1.0,
+    "retrieval": {
+      "missing": [],
+      "reasons": [
+        "providers-operational:csharp,typescript",
+        "semantic-edges:845",
+        "coverage-high:97.6%",
+        "no-unresolved-dependencies"
+      ],
+      "score": 0.85
+    },
+    "verification": {
+      "missing": [
+        "No verification/test files selected"
+      ],
+      "reasons": [],
+      "score": 0.0
+    }
+  },
+  "refresh": {
+    "changed_existing": 0,
+    "deleted": 0,
+    "mode": "refresh",
+    "new": 0,
+    "parsed": 0,
+    "unchanged": 178
+  },
+  "related_tests_candidates": [
+    "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+    "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+    "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs"
+  ],
+  "route_confidence": {
+    "basis": [
+      "The route lacks enough evidence to establish the implementation path."
+    ],
+    "level": "low"
+  },
+  "selected_files": [
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          800,
+          811
+        ],
+        [
+          1143,
+          1155
+        ],
+        [
+          1194,
+          1211
+        ],
+        [
+          1318,
+          1347
+        ],
+        [
+          1351,
+          1354
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 1094,
+      "reasons": [
+        "filename-match:settlement",
+        "symbol-match:EconomicSettlementService",
+        "symbol-match:CostDueThrough",
+        "module-phrase-match",
+        "semantic-relations:28",
+        "module-ownership:economy",
+        "shared-infrastructure",
+        "semantic-symbol-match:OperatingCostPerGameHour",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (EconomicSettlementService declares IEconomicSettlementService)"
+      ],
+      "role": "supporting",
+      "score": 98.6,
+      "symbols": [
+        {
+          "line": 800,
+          "name": "CostDueThrough"
+        },
+        {
+          "line": 1143,
+          "name": "CalculatePeriodCost"
+        },
+        {
+          "line": 1194,
+          "name": "IsFundingStateWellFormed"
+        },
+        {
+          "line": 1318,
+          "name": "FactorySimState"
+        },
+        {
+          "line": 1320,
+          "name": "FactorySimState"
+        },
+        {
+          "line": 1148,
+          "name": "InvalidOperationException"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          18,
+          22
+        ],
+        [
+          30,
+          32
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 226,
+      "reasons": [
+        "filename-match:settlement",
+        "symbol-match:IEconomicSettlementService",
+        "symbol-match:EconomicSettlementResult",
+        "module-phrase-match",
+        "semantic-relations:49",
+        "module-ownership:economy",
+        "semantic-symbol-match:TotalOperatingCostDebited",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (EconomicSettlementService declares IEconomicSettlementService)"
+      ],
+      "role": "supporting",
+      "score": 95.38,
+      "symbols": [
+        {
+          "line": 11,
+          "name": "IEconomicSettlementService"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "layer": "service_operation",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          51,
+          58
+        ],
+        [
+          60,
+          67
+        ],
+        [
+          79,
+          144
+        ],
+        [
+          147,
+          156
+        ],
+        [
+          173,
+          181
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 1548,
+      "reasons": [
+        "filename-match:factory",
+        "symbol-match:FactoryService",
+        "module-phrase-match",
+        "semantic-relations:11",
+        "module-ownership:economy",
+        "shared-infrastructure",
+        "semantic-symbol-match:FactoryService",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs (FactoryService declares IFactoryService)"
+      ],
+      "role": "supporting",
+      "score": 93.47,
+      "symbols": [
+        {
+          "line": 177,
+          "name": "SafeRollbackAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "layer": "support",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          36,
+          36
+        ],
+        [
+          38,
+          38
+        ],
+        [
+          156,
+          164
+        ],
+        [
+          167,
+          173
+        ],
+        [
+          354,
+          359
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 416,
+      "reasons": [
+        "filename-match:factory",
+        "symbol-match:SetFundingAnchor",
+        "symbol-match:ClearFundingState",
+        "module-phrase-match",
+        "semantic-relations:74",
+        "module-ownership:economy",
+        "semantic-symbol-match:PrepaidOperatingCostRemaining",
+        "dependency:CALLS_TYPED_METHOD via backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (factory:Factory.ResumeAt at line 505)"
+      ],
+      "role": "supporting",
+      "score": 91.78,
+      "symbols": [
+        {
+          "line": 156,
+          "name": "SetFundingAnchor"
+        },
+        {
+          "line": 167,
+          "name": "ClearFundingState"
+        },
+        {
+          "line": 160,
+          "name": "ArgumentOutOfRangeException"
+        },
+        {
+          "line": 354,
+          "name": "ResumeAt"
+        },
+        {
+          "line": 358,
+          "name": "ResumeAt"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "layer": "support",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          37,
+          37
+        ],
+        [
+          39,
+          42
+        ],
+        [
+          59,
+          59
+        ],
+        [
+          68,
+          90
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 545,
+      "reasons": [
+        "filename-match:factory",
+        "symbol-match:FactoryParameters",
+        "symbol-match:IFactoryRepository",
+        "module-phrase-match",
+        "semantic-relations:59",
+        "module-ownership:economy",
+        "semantic-symbol-match:GetAllForCountryAsync",
+        "dependency:WRITES_ENTITY via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (entity Factory (AddRangeAsync))"
+      ],
+      "role": "supporting",
+      "score": 90.48,
+      "symbols": [
+        {
+          "line": 12,
+          "name": "FactoryParameters"
+        },
+        {
+          "line": 37,
+          "name": "GetByIdAsync"
+        },
+        {
+          "line": 59,
+          "name": "AddRangeAsync"
+        },
+        {
+          "line": 68,
+          "name": "IFactoryService"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "source-evidence",
+      "kind": "ui",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          14
+        ],
+        [
+          53,
+          84
+        ],
+        [
+          86,
+          115
+        ],
+        [
+          121,
+          135
+        ],
+        [
+          138,
+          164
+        ]
+      ],
+      "module": "intelligence",
+      "owner": "frontend",
+      "path": "apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 1598,
+      "reasons": [
+        "filename-match:country",
+        "symbol-match:CountryIntelligenceWindow",
+        "symbol-match:CountryProfileTabContent",
+        "reachability:active-rendered",
+        "reachability:conditional-guard",
+        "semantic-relations:15",
+        "semantic-symbol-match:CountryProfileTab",
+        "dependency:RENDERS_COMPONENT via apps/web/src/app/GameLayout.tsx (<CountryIntelligenceWindow>)"
+      ],
+      "role": "supporting",
+      "score": 79.5,
+      "symbols": [
+        {
+          "line": 9,
+          "name": "CountryProfileTab"
+        },
+        {
+          "line": 53,
+          "name": "CountryIntelligenceWindow"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "ui",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          60,
+          178
+        ]
+      ],
+      "module": "construction",
+      "owner": "frontend",
+      "path": "apps/web/src/features/construction/RegionalManagementScreen.tsx",
+      "read_mode": "symbols",
+      "reading_tokens": 1441,
+      "reasons": [
+        "symbol-match:FactoryStatusKey",
+        "symbol-match:RegionalFactoryView",
+        "module-phrase-match",
+        "reachability:active-rendered",
+        "semantic-relations:5",
+        "module-ownership:construction",
+        "dependency:RENDERS_COMPONENT via apps/web/src/app/GameLayout.tsx (<RegionalManagementScreen>)"
+      ],
+      "role": "supporting",
+      "score": 76.94,
+      "symbols": [
+        {
+          "line": 8,
+          "name": "FactoryStatusKey"
+        },
+        {
+          "line": 9,
+          "name": "RegionalFactoryView"
+        },
+        {
+          "line": 60,
+          "name": "RegionalManagementScreen"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "source",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          76,
+          79
+        ],
+        [
+          90,
+          92
+        ],
+        [
+          167,
+          199
+        ],
+        [
+          203,
+          213
+        ]
+      ],
+      "module": "construction",
+      "owner": "module-construction",
+      "path": "apps/web/src/features/construction/constructionModel.ts",
+      "read_mode": "symbols",
+      "reading_tokens": 615,
+      "reasons": [
+        "symbol-match:countFactoriesInRegion",
+        "symbol-match:factoryStatusKey",
+        "module-phrase-match",
+        "semantic-relations:16",
+        "module-ownership:construction",
+        "semantic-symbol-match:RegionalFactoryView",
+        "dependency:CALLS_FUNCTION via apps/web/src/features/construction/RegionalManagementScreen.tsx (buildRegionalManagementView(...))"
+      ],
+      "role": "supporting",
+      "score": 73.81,
+      "symbols": [
+        {
+          "line": 76,
+          "name": "RegionalFactoryView"
+        },
+        {
+          "line": 203,
+          "name": "factoryStatusKey"
+        },
+        {
+          "line": 90,
+          "name": "countFactoriesInRegion"
+        },
+        {
+          "line": 167,
+          "name": "buildRegionalManagementView"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "source-evidence",
+      "kind": "ui",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          78,
+          99
+        ],
+        [
+          110,
+          127
+        ],
+        [
+          136,
+          142
+        ],
+        [
+          145,
+          151
+        ],
+        [
+          163,
+          183
+        ],
+        [
+          186,
+          192
+        ],
+        [
+          865,
+          869
+        ]
+      ],
+      "module": "shared-contracts",
+      "owner": "frontend",
+      "path": "apps/web/src/app/GameLayout.tsx",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 1706,
+      "reasons": [
+        "symbol-match:selectCountry",
+        "symbol-match:CountryDetails",
+        "reachability:active-rendered",
+        "semantic-relations:85",
+        "semantic-symbol-match:CountryDetails",
+        "dependency:IMPORTS_SYMBOL via apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx (import CountryIntelligenceWindow from \"../features/intelligence/CountryIntelligenceWindow\")"
+      ],
+      "role": "supporting",
+      "score": 73.78,
+      "symbols": [
+        {
+          "line": 865,
+          "name": "CountryDetails"
+        },
+        {
+          "line": 78,
+          "name": "GameLayout"
+        },
+        {
+          "line": 183,
+          "name": "loadBuildings"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "low",
+      "kind": "ui",
+      "layer": "frontend_entry",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          27,
+          43
+        ]
+      ],
+      "module": "shared-contracts",
+      "owner": "frontend",
+      "path": "apps/web/src/shared/ui/Ui.tsx",
+      "read_mode": "symbols",
+      "reading_tokens": 369,
+      "reasons": [
+        "execution-flow-layer:frontend",
+        "execution-flow-evidence:{'from': 'apps/web/src/features/intelligence/CountryIntelligenceWindow.tsx', 'relation': 'RENDERS_COMPONENT', 'evidence': '<Icon>', 'confidence': 'compiler-confirmed', 'symbol': 'Icon'}"
+      ],
+      "role": "supporting",
+      "score": 65.28,
+      "symbols": [
+        {
+          "line": 27,
+          "name": "Icon"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    }
+  ],
+  "selection_summary": {
+    "critical_path_coverage_percent": null,
+    "files": 10,
+    "symbols": 40,
+    "tokens": 9558
+  },
+  "semantic_intelligence": {
+    "coverage": {
+      "coverage_percent": 97.6,
+      "eligible_files": 166,
+      "graph_edges": 4482,
+      "providers": {
+        "csharp": {
+          "coverage_percent": 100.0,
+          "eligible_files": 112,
+          "recorded_files": 112
+        },
+        "typescript": {
+          "coverage_percent": 92.6,
+          "eligible_files": 54,
+          "recorded_files": 50
+        }
+      },
+      "recorded_files": 162,
+      "semantic_edges": 1966,
+      "semantic_edges_by_confidence": {
+        "compiler-confirmed": 1764,
+        "inferred": 150,
+        "statically-extracted": 52
+      },
+      "semantic_edges_by_provider": {
+        "csharp": 727,
+        "typescript": 1239
+      }
+    },
+    "coverage_limits": [
+      "Semantic coverage is 162/166 eligible source files; files without records route on heuristic evidence only.",
+      "Unresolved semantic facts remain: analyzer-limitation=200.",
+      "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+    ],
+    "deferred_symbols": [
+      {
+        "path": "apps/web/src/features/construction/DomesticBuildingMarkers.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FactoryBuildingMarker"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "TreasuryPersistenceTests",
+          "OperationSnapshot",
+          "TreasuryRepositoryStub",
+          "TryDeductCash_ReducesBalance_WhenFundsAreSufficient",
+          "TryDeductCash_ReturnsFalseAndDoesNotMutate_WhenFundsAreInsufficient",
+          "CashOperations_RejectZeroAndNegativeAmounts"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/world-map/FlatMap.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FlatMap"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FactoryPersistenceTests",
+          "GrantInitial_CreatesLevelOneOperationalFactory_AnchoredAtActivation",
+          "GrantInitial_RejectsNullOrWhitespaceConfigurationVersion",
+          "GrantInitial_RejectsNegativeSlotIndexAndUnsetActivation",
+          "CreateUnderConstruction_CreatesUnderConstructionFactory_NullClockAnchor",
+          "CompleteConstruction_TransitionsToOperational_AnchorsClock"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "WorldCountryConfiguration",
+          "CountryConfiguration",
+          "CountryEconomyConfiguration",
+          "TreasuryConfiguration",
+          "TreasuryTransactionConfiguration",
+          "FactoryConfiguration"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "StrategicGameDbContext",
+          "StrategicGameDbContext",
+          "WorldCountries",
+          "Countries",
+          "CountryEconomies",
+          "Treasuries"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/domestic/DomesticMarkers.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "RegionResourceMarker"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/auth/api/auth.ts",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "AuthUser",
+          "AuthSession",
+          "SavedGameSetup",
+          "AuthErrorCode",
+          "AuthResult",
+          "COUNTRY_ID_KEY"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "SeedData_InitialTreasury_IsApprovedTenMillion",
+          "SeedData_DailyOperatingCosts_MatchApprovedArray",
+          "SeedData_ConstructionCosts_MatchApprovedArray",
+          "AuthoritativeStorageCalculator_UsesApprovedAggregateQuotaAndExpansionCosts"
+        ]
+      },
+      {
+        "path": "apps/web/src/app/TopStatusBar.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "TopStatusBar"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/construction/ConstructionScreen.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "ConstructionScreen"
+        ]
+      },
+      {
+        "path": "apps/web/src/features/construction/DomesticMenuContent.tsx",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "DomesticMenuContent"
+        ]
+      }
+    ],
+    "enabled": true,
+    "execution_path_complete": false,
+    "module_available": true,
+    "provider_status": {
+      "csharp": {
+        "available": true,
+        "configured": true,
+        "edges": 727,
+        "installed": true,
+        "operational": true,
+        "previously_executed": true,
+        "reason": null,
+        "records_fresh": 112,
+        "status": "operational"
+      },
+      "typescript": {
+        "available": true,
+        "configured": true,
+        "edges": 1239,
+        "installed": true,
+        "operational": true,
+        "previously_executed": true,
+        "reason": null,
+        "records_fresh": 51,
+        "status": "operational"
+      }
+    },
+    "providers_available": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_configured": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_installed": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_operational": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_previously_executed": [
+      "csharp",
+      "typescript"
+    ],
+    "semantic_complete": false,
+    "semantic_edges_indexed": 4482,
+    "semantic_edges_used": 845,
+    "semantic_symbols_indexed": 2716,
+    "unresolved_classification": {
+      "by_class": {
+        "analyzer-limitation": 0,
+        "dynamic-reference": 0,
+        "external-dependency": 0,
+        "genuine-defect": 0,
+        "missing-symbol": 0,
+        "stale-data": 0,
+        "unclassified": 0,
+        "unsupported-syntax": 0
+      },
+      "total": 0
+    },
+    "unresolved_dependencies": []
+  },
+  "snapshot": "20261203T133524-482c935",
+  "task": "Trace how treasury settlement updates factory operating-cost funding for a country.",
+  "token_plan": {
+    "available_source_budget": 9600,
+    "estimation_order": "Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
+    "hard_budget_enforced": true,
+    "requested_total_budget": 16000,
+    "reserved_non_source_budget": 6400,
+    "source_reading_tokens": 9558,
+    "warning": "An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."
+  }
+}

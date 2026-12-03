@@ -1,0 +1,22 @@
+label: csharp-analyzer-build
+started_at: 2026-12-03T13:51:13Z
+cwd: C:\p33a\resume-cache\engines\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\semantic\csharp
+timeout_seconds: 300.0
+command: ["C:\\Program Files\\dotnet\\dotnet.EXE", "build", "C:\\p33a\\resume-cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\semantic\\csharp\\UpiSemantic.csproj", "-c", "Release", "--nologo"]
+exit_code: 0
+timed_out: False
+seconds: 1.7051
+
+=== stdout ===
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  UpiSemantic -> C:\p33a\resume-cache\engines\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\semantic\csharp\bin\Release\net10.0\upi-semantic-cs.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.71
+
+
+=== stderr ===

@@ -1,0 +1,231 @@
+label: index-validate
+started_at: 2026-12-03T13:18:34Z
+cwd: C:\p33a\cache\engines\0704ab8cbe2140946742c25fc9f3966f4d8e5512
+timeout_seconds: 900.0
+command: ["C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe", "C:\\p33a\\cache\\engines\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\upi.py", "validate", "--root", "C:\\p33a\\cache\\work\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\repo"]
+exit_code: 0
+timed_out: False
+seconds: 4.3577
+
+=== stdout ===
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [],
+  "files": 1938,
+  "symbols": 15396,
+  "edges": 78350,
+  "snapshot": "20261203T131800-6bacb5d",
+  "structural_integrity": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "checks": [
+      "manifest-schema",
+      "config-hash",
+      "engine-version",
+      "graph-version",
+      "edge-endpoints",
+      "symbol-owners",
+      "source-freshness"
+    ]
+  },
+  "semantic_coverage": {
+    "status": "operational",
+    "enabled": true,
+    "providers": {
+      "csharp": {
+        "availability_basis": "provider-status",
+        "available": true,
+        "configured": true,
+        "coverage": {
+          "coverage_percent": 100.0,
+          "eligible_files": 1235,
+          "recorded_files": 1235
+        },
+        "degradation": {
+          "degraded": false,
+          "detail": "",
+          "kind": null,
+          "remediation": ""
+        },
+        "edges": 10779,
+        "edges_by_confidence": {
+          "compiler-confirmed": 23759,
+          "inferred": 875,
+          "statically-extracted": 1877
+        },
+        "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+        "installed": true,
+        "last_executed": "2026-12-03T13:12:54+00:00",
+        "operational": true,
+        "operational_reported": true,
+        "previously_executed": true,
+        "provider_errors": [],
+        "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+        "provider_version": "1.3.1",
+        "reason": null,
+        "records_cached": 1235,
+        "records_fresh": 1235,
+        "records_incompatible": 0,
+        "records_invalidated": 0,
+        "records_legacy": 0,
+        "records_orphaned": 0,
+        "records_removed": 0,
+        "records_stale": 0,
+        "refresh": {
+          "analyzed": 1235,
+          "dependency_closure": 0,
+          "reason": "content-changed",
+          "removed_seeds": 0
+        },
+        "status": "operational"
+      },
+      "typescript": {
+        "availability_basis": "provider-status",
+        "available": true,
+        "configured": true,
+        "coverage": {
+          "coverage_percent": 89.3,
+          "eligible_files": 562,
+          "recorded_files": 502
+        },
+        "degradation": {
+          "degraded": false,
+          "detail": "",
+          "kind": null,
+          "remediation": ""
+        },
+        "edges": 15732,
+        "edges_by_confidence": {
+          "compiler-confirmed": 23759,
+          "inferred": 875,
+          "statically-extracted": 1877
+        },
+        "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+        "installed": true,
+        "last_executed": "2026-12-03T13:15:49+00:00",
+        "operational": true,
+        "operational_reported": true,
+        "previously_executed": true,
+        "provider_errors": [],
+        "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+        "provider_version": "1.3.1",
+        "reason": null,
+        "records_cached": 504,
+        "records_fresh": 504,
+        "records_incompatible": 0,
+        "records_invalidated": 0,
+        "records_legacy": 0,
+        "records_orphaned": 0,
+        "records_removed": 0,
+        "records_stale": 0,
+        "refresh": {
+          "analyzed": 504,
+          "full_reindex_reason": "typescript-program-changed"
+        },
+        "status": "operational"
+      }
+    },
+    "providers_operational": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_configured": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_installed": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_previously_executed": [
+      "csharp",
+      "typescript"
+    ],
+    "provider_fingerprint_changes": [],
+    "records": {
+      "records_cached": 1739,
+      "records_fresh": 1739,
+      "records_incompatible": 0,
+      "records_invalidated": 0,
+      "records_legacy": 0,
+      "records_orphaned": 0,
+      "records_removed": 0,
+      "records_stale": 0
+    },
+    "coverage": {
+      "coverage_percent": 96.7,
+      "eligible_files": 1797,
+      "graph_edges": 109090,
+      "providers": {
+        "csharp": {
+          "coverage_percent": 100.0,
+          "eligible_files": 1235,
+          "recorded_files": 1235
+        },
+        "typescript": {
+          "coverage_percent": 89.3,
+          "eligible_files": 562,
+          "recorded_files": 502
+        }
+      },
+      "recorded_files": 1737,
+      "semantic_edges": 26511,
+      "semantic_edges_by_confidence": {
+        "compiler-confirmed": 23759,
+        "inferred": 875,
+        "statically-extracted": 1877
+      },
+      "semantic_edges_by_provider": {
+        "csharp": 10779,
+        "typescript": 15732
+      }
+    },
+    "unresolved": {
+      "by_class": {
+        "analyzer-limitation": 198,
+        "dynamic-reference": 0,
+        "external-dependency": 2,
+        "genuine-defect": 0,
+        "missing-symbol": 0,
+        "stale-data": 0,
+        "unclassified": 0,
+        "unsupported-syntax": 0
+      },
+      "examples": {
+        "analyzer-limitation": [
+          {
+            "detail": "compilation diagnostics reported errors for this file; some symbols may be unresolved",
+            "file": "apps/api/tests/NEXUS.Api.Tests/Security/DocumentTenantBoundaryTests.cs",
+            "kind": "partial-compilation",
+            "line": null
+          }
+        ],
+        "external-dependency": [
+          {
+            "detail": "ambiguous invocation: CreatePackage",
+            "file": "apps/api/tests/NEXUS.Api.Tests/Security/DocumentTemplateComparisonTests.cs",
+            "kind": "ambiguous",
+            "line": 222
+          }
+        ]
+      },
+      "stale_records": 0,
+      "total": 200
+    },
+    "coverage_limits": [
+      "Semantic coverage is 1737/1797 eligible source files; files without records route on heuristic evidence only.",
+      "Unresolved semantic facts remain: analyzer-limitation=198, external-dependency=2.",
+      "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+    ],
+    "semantic_complete": false,
+    "execution_path_complete": false,
+    "basis": "Semantic coverage is reported separately from structural integrity; it is never inferred to be complete from a valid index.",
+    "warnings": []
+  },
+  "completeness_note": "ok=true means the index is structurally coherent. It does not mean semantic coverage is complete or that execution paths are proven."
+}
+
+
+=== stderr ===

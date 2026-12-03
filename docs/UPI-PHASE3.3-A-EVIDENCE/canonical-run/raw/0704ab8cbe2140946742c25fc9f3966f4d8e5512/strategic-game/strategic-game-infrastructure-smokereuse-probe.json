@@ -1,0 +1,2740 @@
+{
+  "created_at": "2026-12-03T14:05:41Z",
+  "critical_path_coverage": null,
+  "deferred_critical_files": [],
+  "deferred_symbols": [
+    {
+      "path": "apps/web/src/features/auth/api/auth.ts",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "COUNTRY_ID_KEY",
+        "COUNTRY_CONTEXT_KEY",
+        "authenticatedFetch"
+      ]
+    },
+    {
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "StrategicGameDbContext",
+        "StrategicGameDbContext",
+        "WorldCountries",
+        "Countries",
+        "CountryEconomies",
+        "Treasuries"
+      ]
+    },
+    {
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "FactoryService",
+        "FactoryService",
+        "GetFactoriesAsync",
+        "GetRegionFactoriesAsync",
+        "EnsureInitialFactoriesAsync",
+        "SafeRollbackAsync"
+      ]
+    },
+    {
+      "path": "apps/web/src/infrastructure/realtime/signalRConnections.ts",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "disconnectSignalRConnections"
+      ]
+    },
+    {
+      "path": "backend/src/StrategicGame.Domain/Modules/Config/Domain/Entities/EconomicConfigurationEntities.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "EconomicConfigurationVersion",
+        "InitialTreasuryCash",
+        "OperatingCostLevelFactor",
+        "FirstUpgradeCostRatio",
+        "UpgradeCostFactor",
+        "FirstWarehouseExpansionCost"
+      ]
+    },
+    {
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/StorageCalculator.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "CalculateExpansionCost"
+      ]
+    },
+    {
+      "path": "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "TreasuryPersistenceTests",
+        "OperationSnapshot",
+        "TreasuryRepositoryStub",
+        "TryDeductCash_ReducesBalance_WhenFundsAreSufficient",
+        "TryDeductCash_ReturnsFalseAndDoesNotMutate_WhenFundsAreInsufficient",
+        "CashOperations_RejectZeroAndNegativeAmounts"
+      ]
+    },
+    {
+      "path": "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "FactoryPersistenceTests",
+        "GrantInitial_CreatesLevelOneOperationalFactory_AnchoredAtActivation",
+        "GrantInitial_RejectsNullOrWhitespaceConfigurationVersion",
+        "GrantInitial_RejectsNegativeSlotIndexAndUnsetActivation",
+        "CreateUnderConstruction_CreatesUnderConstructionFactory_NullClockAnchor",
+        "CompleteConstruction_TransitionsToOperational_AnchorsClock"
+      ]
+    },
+    {
+      "path": "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs",
+      "reason": "source-budget-exceeded",
+      "symbols": [
+        "SeedData_InitialTreasury_IsApprovedTenMillion",
+        "SeedData_DailyOperatingCosts_MatchApprovedArray",
+        "SeedData_ConstructionCosts_MatchApprovedArray",
+        "AuthoritativeStorageCalculator_UsesApprovedAggregateQuotaAndExpansionCosts"
+      ]
+    }
+  ],
+  "dependency_awareness_only": [
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "authenticatedFetch",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/api/auth.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "isEconomicStateChangeForScope",
+      "module": "economy",
+      "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "authApi.getToken(...)",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/api/auth.ts",
+      "relation": "CALLS_FUNCTION"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import authApi from \"../../auth/api/auth\"",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/api/auth.ts",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "inferred",
+      "evidence": "hook file imports api client '../../auth/api/auth'",
+      "module": "identity",
+      "path": "apps/web/src/features/auth/api/auth.ts",
+      "relation": "HOOK_TO_API_CLIENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "isEconomicStateChangeForScope(...)",
+      "module": "economy",
+      "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+      "relation": "CALLS_FUNCTION"
+    },
+    {
+      "confidence": "inferred",
+      "evidence": "hook file imports api client '../api/economicStateSync'",
+      "module": "economy",
+      "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+      "relation": "HOOK_TO_API_CLIENT"
+    },
+    {
+      "confidence": "compiler-confirmed",
+      "evidence": "import isEconomicStateChangeForScope from \"../api/economicStateSync\"",
+      "module": "economy",
+      "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+      "relation": "IMPORTS_SYMBOL"
+    },
+    {
+      "confidence": "inferred",
+      "evidence": "EF configuration EconomicConfigurationConfigurations.cs targets entity GameWorld",
+      "module": "persistence",
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs",
+      "relation": "ENTITY_TO_CONFIG"
+    },
+    {
+      "confidence": "source-import-and-call",
+      "evidence": "useEconomyProjection",
+      "module": "shared-contracts",
+      "path": "apps/web/src/app/GameLayout.tsx",
+      "relation": "CALLS_IMPORTED_SYMBOL"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_worldCountryRepository:IWorldCountryRepository.TrySelectCountryAsync at line 70",
+      "module": "worlds",
+      "path": "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_initializationService:ICountryInitializationService.InitializeCountryAsync at line 328",
+      "module": "countries",
+      "path": "backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_regions:IRegionRepository.GetByCountryIdAsync at line 296",
+      "module": "economy",
+      "path": "backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_playerRepository:IPlayerRepository.GetByGuestCredentialAsync at line 105",
+      "module": "identity",
+      "path": "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_jwtTokenGenerator:IJwtTokenGenerator.GenerateRefreshToken at line 54",
+      "module": "identity",
+      "path": "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    },
+    {
+      "confidence": "source-call-and-member-type",
+      "evidence": "_jwtTokenGenerator:IJwtTokenGenerator.ValidateRefreshToken at line 44",
+      "module": "identity",
+      "path": "backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommandHandler.cs",
+      "relation": "CALLS_TYPED_METHOD"
+    }
+  ],
+  "handoff": {
+    "applicable_rules": [
+      "Carry forward the active request restrictions and applicable AGENTS.md instructions.",
+      "Confirm feature rules in selected source and applicable architecture decisions before editing.",
+      "Verify C#/.NET, TypeScript behavior against its authoritative source, contract or configuration in the repository."
+    ],
+    "assignments": [
+      {
+        "agent": "backend",
+        "owned_files": [],
+        "read_only_files": [
+          "apps/web/src/features/economy/api/economy.ts"
+        ]
+      },
+      {
+        "agent": "persistence",
+        "owned_files": [],
+        "read_only_files": [
+          "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs"
+        ]
+      },
+      {
+        "agent": "module-countries",
+        "owned_files": [],
+        "read_only_files": [
+          "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs",
+          "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+        ]
+      },
+      {
+        "agent": "module-domain",
+        "owned_files": [],
+        "read_only_files": [
+          "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+          "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+          "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs"
+        ]
+      },
+      {
+        "agent": "module-economy",
+        "owned_files": [],
+        "read_only_files": [
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs",
+          "apps/web/src/features/economy/projection/economy.ts",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs",
+          "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+          "apps/web/src/features/economy/api/economy.ts",
+          "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+        ]
+      },
+      {
+        "agent": "module-infrastructure",
+        "owned_files": [],
+        "read_only_files": [
+          "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs"
+        ]
+      }
+    ],
+    "database": {
+      "checks": [
+        "For persistence changes, follow the repository's database and migration guidance: identify the data context or schema owner, the migration location, the runtime configuration and the target database.",
+        "Follow repository and active request requirements for any database operation."
+      ],
+      "evidence_paths": [
+        "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs"
+      ],
+      "impact": "review-required"
+    },
+    "execution_completeness": {
+      "confirmed_dependency_count": 7,
+      "discovery_expansion_count": 18,
+      "evidence_scope": "selected and dependency-awareness paths",
+      "implementation_ready": false,
+      "limitation": "Layer presence is a heuristic and does not prove method-level execution or runtime dependency injection.",
+      "missing_layers": [
+        "http_endpoint"
+      ],
+      "observed_layers": [
+        "api_client",
+        "service_operation",
+        "persistence"
+      ],
+      "required_layers": [
+        "http_endpoint",
+        "service_operation",
+        "persistence"
+      ],
+      "selected_file_count": 16,
+      "semantic_layer_pairs": [
+        {
+          "from": "api-client",
+          "to": "api-client"
+        },
+        {
+          "from": "auth",
+          "to": "contract"
+        },
+        {
+          "from": "contract",
+          "to": "domain"
+        },
+        {
+          "from": "contract",
+          "to": "support"
+        },
+        {
+          "from": "domain",
+          "to": "contract"
+        },
+        {
+          "from": "domain",
+          "to": "domain"
+        },
+        {
+          "from": "domain",
+          "to": "persistence"
+        },
+        {
+          "from": "domain",
+          "to": "support"
+        },
+        {
+          "from": "frontend",
+          "to": "api-client"
+        },
+        {
+          "from": "frontend",
+          "to": "frontend"
+        },
+        {
+          "from": "infrastructure",
+          "to": "persistence"
+        },
+        {
+          "from": "persistence",
+          "to": "domain"
+        },
+        {
+          "from": "service",
+          "to": "persistence"
+        },
+        {
+          "from": "support",
+          "to": "service"
+        },
+        {
+          "from": "support",
+          "to": "support"
+        }
+      ],
+      "semantic_layers_observed": [
+        "api-client",
+        "auth",
+        "contract",
+        "domain",
+        "frontend",
+        "infrastructure",
+        "persistence",
+        "service",
+        "support"
+      ],
+      "semantic_missing_layers": [
+        "controller"
+      ],
+      "status": "provisional",
+      "write_intent_detected": true
+    },
+    "execution_order": [
+      "Coordinator confirms applicable rules, verifies route evidence and grants exclusive write ownership.",
+      "Agents trace assigned ranges in parallel and agree on shared contract changes before dependent edits.",
+      "Owners implement contract changes before integrating consumers. Coordinator reconciles the edits.",
+      "Run the authorized focused verification against the integrated change."
+    ],
+    "integration_dependencies": [
+      {
+        "confidence": "source-import-and-call",
+        "evidence": "fetchCountryEconomy",
+        "from": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+        "relation": "CALLS_IMPORTED_SYMBOL",
+        "to": "apps/web/src/features/economy/api/economy.ts"
+      },
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_worlds:IWorldRepository.GetByIdAsync at line 96",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "CountryInitializationService declares ICountryInitializationService",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "EconomicSettlementService declares IEconomicSettlementService",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs"
+      },
+      {
+        "confidence": "source-call-and-member-type",
+        "evidence": "_treasuryRepository:ITreasuryRepository.GetAsync at line 112",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+        "relation": "CALLS_TYPED_METHOD",
+        "to": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+      },
+      {
+        "confidence": "source-class-declaration",
+        "evidence": "TreasuryService declares ITreasuryService",
+        "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+      },
+      {
+        "confidence": "compiler-confirmed",
+        "evidence": "interface IRepository",
+        "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "to": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs"
+      }
+    ],
+    "objective": "Trace how treasury settlement updates factory operating-cost funding for a country.",
+    "scope_expansion": {
+      "action": "Reroute using the verified identifier or HTTP method and route, then have the coordinator add its justified ranges to the assignment and revise ownership.",
+      "discovered_candidates": [
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "EconomicSettlementService declares IEconomicSettlementService",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "IEconomicSettlementService"
+          },
+          "symbols": [
+            {
+              "end_line": 23,
+              "line": 11,
+              "name": "IEconomicSettlementService"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "EconomicSettlementService declares IEconomicSettlementService",
+            "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "EconomicSettlementService"
+          },
+          "symbols": [
+            {
+              "end_line": 1355,
+              "line": 16,
+              "name": "EconomicSettlementService"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "factory:Factory.SetFundingAnchor at line 351",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "SetFundingAnchor"
+          },
+          "symbols": [
+            {
+              "end_line": 164,
+              "line": 156,
+              "name": "SetFundingAnchor"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "EconomicCalculation.AccrueSector",
+            "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs",
+            "relation": "CALLS_METHOD",
+            "symbol": "StrategicGame.Domain.Economy.EconomicCalculation.AccrueSector"
+          },
+          "symbols": [
+            {
+              "end_line": 169,
+              "line": 164,
+              "name": "CalculatePeriodCost"
+            },
+            {
+              "end_line": 191,
+              "line": 186,
+              "name": "CalculateAccruedCost"
+            },
+            {
+              "end_line": 227,
+              "line": 15,
+              "name": "EconomicCalculation"
+            },
+            {
+              "end_line": 30,
+              "line": 25,
+              "name": "CalculateGrossProduction"
+            },
+            {
+              "end_line": 53,
+              "line": 53,
+              "name": "ArgumentOutOfRangeException"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+          "provenance": {
+            "confidence": "source-class-declaration",
+            "evidence": "_treasuries:ITreasuryRepository.GetAsync at line 118",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+            "relation": "CALLS_TYPED_METHOD",
+            "symbol": "GetAsync"
+          },
+          "symbols": [
+            {
+              "end_line": 47,
+              "line": 41,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 60,
+              "line": 55,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 66,
+              "line": 61,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 73,
+              "line": 67,
+              "name": "GetAsync"
+            },
+            {
+              "end_line": 79,
+              "line": 74,
+              "name": "GetAsync"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "TreasuryService declares ITreasuryService",
+            "from": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "TreasuryService"
+          },
+          "symbols": [
+            {
+              "end_line": 476,
+              "line": 22,
+              "name": "TreasuryService"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "interface IRepository",
+            "from": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+            "relation": "IMPLEMENTS_INTERFACE",
+            "symbol": "StrategicGame.Domain.Interfaces.IFactoryRepository"
+          },
+          "symbols": [
+            {
+              "end_line": 12,
+              "line": 12,
+              "name": "FactoryParameters"
+            },
+            {
+              "end_line": 60,
+              "line": 35,
+              "name": "IFactoryRepository"
+            },
+            {
+              "end_line": 90,
+              "line": 68,
+              "name": "IFactoryService"
+            },
+            {
+              "end_line": 104,
+              "line": 98,
+              "name": "IFactoryParameterResolver"
+            },
+            {
+              "end_line": 37,
+              "line": 37,
+              "name": "GetByIdAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "entity Player (IPlayerRepository)",
+            "from": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+            "relation": "READS_ENTITY",
+            "symbol": "StrategicGame.Domain.Entities.Player"
+          },
+          "symbols": [
+            {
+              "end_line": 75,
+              "line": 67,
+              "name": "AddCountry"
+            },
+            {
+              "end_line": 87,
+              "line": 74,
+              "name": "WorldCountry"
+            },
+            {
+              "end_line": 102,
+              "line": 89,
+              "name": "Country"
+            },
+            {
+              "end_line": 192,
+              "line": 146,
+              "name": "CountryEconomy"
+            },
+            {
+              "end_line": 166,
+              "line": 160,
+              "name": "CountryEconomy"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs",
+          "provenance": [
+            "filename-match:settlement",
+            "symbol-match:EconomicSettlementMath",
+            "module-phrase-match",
+            "semantic-symbol-match:EconomicSettlementMath"
+          ],
+          "symbols": [
+            {
+              "end_line": 45,
+              "line": 6,
+              "name": "EconomicSettlementMath"
+            },
+            {
+              "end_line": 13,
+              "line": 8,
+              "name": "CeilDiv"
+            },
+            {
+              "end_line": 26,
+              "line": 15,
+              "name": "static"
+            },
+            {
+              "end_line": 44,
+              "line": 28,
+              "name": "static"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "service uses persistence/repository: INJECTS_INTO — ctor param options: StrategicGameOptions",
+            "from": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+            "relation": "SERVICE_TO_REPOSITORY",
+            "symbol": "StrategicGame.Infrastructure.Configuration.StrategicGameOptions"
+          },
+          "symbols": [
+            {
+              "end_line": 77,
+              "line": 73,
+              "name": "TreasuryOptions"
+            },
+            {
+              "end_line": 13,
+              "line": 5,
+              "name": "ConfigurationExtensions"
+            },
+            {
+              "end_line": 12,
+              "line": 7,
+              "name": "GetStrategicGameOptions"
+            },
+            {
+              "end_line": 27,
+              "line": 15,
+              "name": "StrategicGameOptions"
+            },
+            {
+              "end_line": 36,
+              "line": 29,
+              "name": "JwtOptions"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "PlayerId.New",
+            "from": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+            "relation": "CALLS_METHOD",
+            "symbol": "StrategicGame.Domain.ValueObjects.PlayerId.New"
+          },
+          "symbols": [
+            {
+              "end_line": 42,
+              "line": 38,
+              "name": "CountryId"
+            },
+            {
+              "end_line": 10,
+              "line": 3,
+              "name": "struct"
+            },
+            {
+              "end_line": 13,
+              "line": 5,
+              "name": "New"
+            },
+            {
+              "end_line": 13,
+              "line": 6,
+              "name": "From"
+            },
+            {
+              "end_line": 13,
+              "line": 9,
+              "name": "EntityId"
+            }
+          ]
+        },
+        {
+          "layer": "persistence",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "EF configuration EntityConfigurations.cs targets entity Factory",
+            "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+            "relation": "ENTITY_TO_CONFIG",
+            "symbol": "Factory"
+          },
+          "symbols": [
+            {
+              "end_line": 108,
+              "line": 84,
+              "name": "WorldCountryConfiguration"
+            },
+            {
+              "end_line": 129,
+              "line": 110,
+              "name": "CountryConfiguration"
+            },
+            {
+              "end_line": 196,
+              "line": 174,
+              "name": "CountryEconomyConfiguration"
+            },
+            {
+              "end_line": 232,
+              "line": 198,
+              "name": "TreasuryConfiguration"
+            },
+            {
+              "end_line": 265,
+              "line": 234,
+              "name": "TreasuryTransactionConfiguration"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/features/auth/api/auth.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "authenticatedFetch(...)",
+            "from": "apps/web/src/features/economy/api/economy.ts",
+            "relation": "CALLS_FUNCTION",
+            "symbol": "authenticatedFetch"
+          },
+          "symbols": [
+            {
+              "end_line": 481,
+              "line": 471,
+              "name": "authenticatedFetch"
+            }
+          ]
+        },
+        {
+          "layer": "persistence",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "Factory",
+            "from": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+            "relation": "PERSISTS_ENTITY",
+            "symbol": null
+          },
+          "symbols": [
+            {
+              "end_line": 66,
+              "line": 8,
+              "name": "StrategicGameDbContext"
+            },
+            {
+              "end_line": 10,
+              "line": 10,
+              "name": "StrategicGameDbContext"
+            },
+            {
+              "end_line": 56,
+              "line": 49,
+              "name": "OnModelCreating"
+            },
+            {
+              "end_line": 65,
+              "line": 58,
+              "name": "SaveChangesAsync"
+            }
+          ]
+        },
+        {
+          "layer": "service",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+          "provenance": [
+            "filename-match:factory",
+            "symbol-match:FactoryService",
+            "module-phrase-match",
+            "semantic-symbol-match:FactoryService"
+          ],
+          "symbols": [
+            {
+              "end_line": 203,
+              "line": 23,
+              "name": "FactoryService"
+            },
+            {
+              "end_line": 174,
+              "line": 168,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 186,
+              "line": 177,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 193,
+              "line": 187,
+              "name": "SafeRollbackAsync"
+            },
+            {
+              "end_line": 202,
+              "line": 192,
+              "name": "SafeRollbackAsync"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/infrastructure/realtime/signalRConnections.ts",
+          "provenance": {
+            "confidence": "compiler-confirmed",
+            "evidence": "disconnectSignalRConnections",
+            "from": "apps/web/src/features/auth/api/auth.ts",
+            "relation": "CALLS_IMPORTED_SYMBOL",
+            "symbol": "disconnectSignalRConnections"
+          },
+          "symbols": [
+            {
+              "end_line": 35,
+              "line": 23,
+              "name": "disconnectSignalRConnections"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "apps/web/src/features/economy/api/economy.ts",
+          "provenance": [
+            "symbol-match:FactoryFundingSchedule",
+            "symbol-match:fetchTreasury",
+            "module-phrase-match",
+            "semantic-symbol-match:FactoryFundingSchedule"
+          ],
+          "symbols": [
+            {
+              "end_line": 48,
+              "line": 43,
+              "name": "FactoryFundingSchedule"
+            },
+            {
+              "end_line": 41,
+              "line": 25,
+              "name": "CountryEconomySnapshot"
+            },
+            {
+              "end_line": 58,
+              "line": 50,
+              "name": "TreasurySnapshot"
+            },
+            {
+              "end_line": 69,
+              "line": 68,
+              "name": "CountryEconomyFetchResult"
+            },
+            {
+              "end_line": 104,
+              "line": 75,
+              "name": "fetchCountryEconomy"
+            }
+          ]
+        },
+        {
+          "layer": "support",
+          "path": "backend/src/StrategicGame.Domain/Modules/Config/Domain/Entities/EconomicConfigurationEntities.cs",
+          "provenance": {
+            "confidence": "inferred",
+            "evidence": "persistence maps entity/dbset: PERSISTS_ENTITY — EconomicConfigurationAuditEntry",
+            "from": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+            "relation": "REPOSITORY_TO_DBSET",
+            "symbol": null
+          },
+          "symbols": [
+            {
+              "end_line": 164,
+              "line": 12,
+              "name": "EconomicConfigurationVersion"
+            },
+            {
+              "end_line": 69,
+              "line": 59,
+              "name": "AddSector"
+            },
+            {
+              "end_line": 92,
+              "line": 86,
+              "name": "OverlapsWith"
+            },
+            {
+              "end_line": 118,
+              "line": 98,
+              "name": "Supersede"
+            },
+            {
+              "end_line": 105,
+              "line": 102,
+              "name": "ArgumentException"
+            }
+          ]
+        }
+      ],
+      "record": [
+        "source path and symbol",
+        "missing relationship or requirement",
+        "candidate target and evidence",
+        "proposed owner"
+      ]
+    },
+    "security": {
+      "checks": [
+        "For features and user actions, verify canonical permissions and matching backend and frontend checks.",
+        "Verify effective resource scope and access boundaries against the authorization source the repository applies."
+      ],
+      "evidence_paths": []
+    },
+    "targeted_discovery": {
+      "action": "Verify the missing step or trace the exact call, symbol or HTTP method and route from the selected ranges. Confirm the target in current source.",
+      "candidate_paths": [
+        "apps/web/src/features/auth/api/auth.ts",
+        "apps/web/src/features/economy/api/economicStateSync.ts",
+        "apps/web/src/app/GameLayout.tsx",
+        "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs",
+        "backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs",
+        "backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs",
+        "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs",
+        "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs"
+      ],
+      "missing_relationships": [],
+      "missing_steps": [],
+      "required": true
+    },
+    "verification": {
+      "acceptance_criteria": [
+        "Trace the task's execution path through the relevant consumers, contracts and implementations.",
+        "Confirm the outcome requested by the task with focused checks allowed by the active request.",
+        "Report unverified requirements, evidence for any scope expansion and focused check results."
+      ],
+      "candidate_files": [
+        "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+        "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+        "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs"
+      ],
+      "selected_files": []
+    }
+  },
+  "index_updated": false,
+  "limits": [
+    "Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.",
+    "Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.",
+    "Semantic coverage is reported separately: a structurally valid index and a successful route do not imply complete semantic or execution-path coverage.",
+    "Unknown/unclassified files may require manual targeted inspection.",
+    "Index sources excluded secrets and build outputs."
+  ],
+  "module_selection_basis": "indexed-identifier-and-module-evidence",
+  "nonprimary_modules_not_read_by_router": [
+    "api",
+    "application",
+    "config",
+    "construction",
+    "countries",
+    "diplomacy",
+    "domain",
+    "domestic-view",
+    "events",
+    "generated-api",
+    "identity",
+    "infrastructure",
+    "intelligence",
+    "localization",
+    "military",
+    "persistence",
+    "security",
+    "shared-contracts",
+    "tests",
+    "trade",
+    "unclassified",
+    "web",
+    "world-map",
+    "worlds"
+  ],
+  "planning_state": "needs-targeted-discovery",
+  "primary_module": "economy",
+  "reachability": {
+    "evidence_tier": "statically-extracted",
+    "limitations": [
+      "static reachability follows source import/render/route evidence only; it is not runtime execution and does not prove that a route is visited or a guard passes",
+      "conditional render sites are reported with their guard text but guards are not evaluated; a conditionally rendered component may never mount at runtime",
+      "test files are excluded from production reachability and reported under test_only",
+      "type-only imports and name/token references (REFERENCES_TYPE, USES_NAMESPACE) do not establish reachability",
+      "dynamic lookups (string-keyed component maps, require(variable), container resolution, framework magic) are not resolvable statically",
+      "component detection uses the exported-identifier convention plus JSX/file suffix; namespace imports and anonymous default exports may be under-attributed",
+      "lazy_loaded contains application modules only; unresolved bare-package dynamic imports are counted in summary.lazy_external_specifiers instead",
+      "C# reachability follows using/namespace and call edges; dependency-injection registration is not proof of runtime resolution"
+    ],
+    "runtime_proven": false,
+    "schema": "upi-reachability/1",
+    "selected_evidence": {
+      "active_components": [
+        {
+          "conditional": false,
+          "conditions": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "exports_not_rendered": [],
+          "exports_rendered": [
+            "GameLayout"
+          ],
+          "hops": 2,
+          "implementation_status": "rendered",
+          "lazy": false,
+          "path": "apps/web/src/app/GameLayout.tsx",
+          "reason": "rendered-by-active-file",
+          "rendered_by": [
+            {
+              "condition": "",
+              "condition_kind": "none",
+              "conditional": false,
+              "exported": "GameLayout",
+              "lazy": false,
+              "line": 36,
+              "path": "apps/web/src/app/App.tsx",
+              "symbol": "GameLayout"
+            }
+          ],
+          "runtime_proven": false,
+          "via": [
+            {
+              "confidence": "statically-extracted",
+              "evidence": "bootstrap",
+              "from": null,
+              "relation": "ENTRY_POINT",
+              "to": "apps/web/src/main.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./app/App",
+              "from": "apps/web/src/main.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/App.tsx"
+            },
+            {
+              "confidence": "verified-static-import",
+              "evidence": "./GameLayout",
+              "from": "apps/web/src/app/App.tsx",
+              "relation": "IMPORTS",
+              "to": "apps/web/src/app/GameLayout.tsx"
+            }
+          ]
+        }
+      ],
+      "entry_points": [],
+      "inactive_candidates": [
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs (WorldHub); backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs (StrategicGame.Modules.Worlds.Api)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "verification-only",
+          "evidence": "backend/tests/StrategicGame.Tests/GuestLoginPersistenceTests.cs --USES_NAMESPACE--> backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs (StrategicGame.Application.Handlers); backend/tests/StrategicGame.Tests/HandlersTests.cs --CALLS_TYPED_METHOD--> backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs (_availableWorldsHandler:GetAvailableWorldsQueryHandler.Handle at line 802); backend/tests/StrategicGame.Tests/HandlersTests.cs --CALLS_TYPED_METHOD--> backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs (_availableWorldsHandler:GetAvailableWorldsQueryHandler.Handle at line 846); backend/tests/StrategicGame.Tests/HandlersTests.cs --CALLS_TYPED_METHOD--> backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs (_handler:SelectCountryCommandHandler.Handle at line 419); backend/tests/StrategicGame.Tests/HandlersTests.cs --CALLS_TYPED_METHOD--> backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs (_handler:SelectCountryCommandHandler.Handle at line 442)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs",
+          "reason": "test-only-reference",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "verification-only",
+          "evidence": "backend/tests/StrategicGame.Tests/GuestLoginPersistenceTests.cs --USES_NAMESPACE--> backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs (StrategicGame.Application.Handlers); backend/tests/StrategicGame.Tests/HandlersTests.cs --USES_NAMESPACE--> backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs (StrategicGame.Application.Handlers); backend/tests/StrategicGame.Tests/LogoutSessionTests.cs --USES_NAMESPACE--> backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs (StrategicGame.Application.Handlers)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs",
+          "reason": "test-only-reference",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Application/Modules/Identity/Contracts/IdentityPublicContract.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs (GuestLoginCommandHandler)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Application/Modules/Identity/Contracts/IdentityPublicContract.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs (LoginCommandHandler)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Application/Modules/Identity/Contracts/IdentityPublicContract.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommandHandler.cs (LogoutCommandHandler)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommandHandler.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "apps/web/src/app/GameLayout.tsx --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country); apps/web/src/domesticRegions.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Region); apps/web/src/engine/geography/geography.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country); apps/web/src/engine/rendering/worldTexture.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country); apps/web/src/features/auth/Onboarding.tsx --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Entities/GameEntities.cs (Country)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+          "reason": "unreachable-from-entry",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs --CALLS_METHOD--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs (EconomicCalculation.AccrueSector); backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs (EconomicCalculation); backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs (StrategicGame.Domain.Economy)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "apps/web/src/economicBuildingsApi.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (Factory); apps/web/src/i18n.ts --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (Factory); backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (StrategicGame.Domain.Entities); backend/src/StrategicGame.Application/DTOs/ApplicationDtos.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (Factory); backend/src/StrategicGame.Application/GlobalUsings.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (StrategicGame.Domain.Entities)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+          "reason": "unreachable-from-entry",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Api/Modules/Identity/Api/IdentityAuthenticationRegistration.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Application/Commands/ApplicationCommands.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces); backend/src/StrategicGame.Application/GlobalUsings.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (StrategicGame.Domain.Interfaces)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreferenced",
+          "evidence": "no incoming dependency edge",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs",
+          "reason": "no-production-importer",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Api/Modules/Countries/Api/CountryController.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs (StrategicGame.Domain.ValueObjects); backend/src/StrategicGame.Api/Modules/Economy/Api/EconomyController.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs (StrategicGame.Domain.ValueObjects); backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldController.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs (StrategicGame.Domain.ValueObjects); backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs (StrategicGame.Domain.ValueObjects); backend/src/StrategicGame.Application/DTOs/AdditionalDtos.cs --USES_NAMESPACE--> backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs (StrategicGame.Domain.ValueObjects)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Api/Modules/Identity/Api/IdentityAuthenticationRegistration.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs (JwtOptions); backend/src/StrategicGame.Api/Program.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs (JwtOptions); backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs (StrategicGame.Infrastructure.Configuration); backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs (JwtOptions); backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs (JwtOptions)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (StrategicGame.Infrastructure.Simulation); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (EconomicSettlementService); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (StrategicGame.Infrastructure.Simulation)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "name-only-evidence",
+          "evidence": "backend/src/StrategicGame.Api/Program.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs (StrategicGame.Infrastructure.Simulation); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs (TreasuryService); backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs --USES_NAMESPACE--> backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs (StrategicGame.Infrastructure.Simulation)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+          "reason": "inferred-reference-only",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs (EF configuration EconomicConfigurationConfigurations.cs targets entity GameWorld); backend/src/StrategicGame.Domain/Modules/Config/Domain/Entities/EconomicConfigurationEntities.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs (EF configuration EconomicConfigurationConfigurations.cs targets entity EconomicConfigurationAuditEntry); backend/src/StrategicGame.Infrastructure/Persistence/Configurations/SessionConfigurations.cs --REFERENCES_TYPE--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs (UtcDateTimeOffset)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        },
+        {
+          "effect": "unreachable",
+          "evidence": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs (EF configuration EntityConfigurations.cs targets entity Alliance); backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs (EF configuration EntityConfigurations.cs targets entity Factory); backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/InventoryOperation.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs (EF configuration EntityConfigurations.cs targets entity InventoryOperation); backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/ResourceBalance.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs (EF configuration EntityConfigurations.cs targets entity ResourceBalance); backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Warehouse.cs --ENTITY_TO_CONFIG--> backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs (EF configuration EntityConfigurations.cs targets entity Warehouse)",
+          "evidence_tier": "statically-extracted",
+          "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+          "reason": "imported-only-by-unreachable-files",
+          "scope": "file",
+          "symbol": ""
+        }
+      ],
+      "lazy_loaded": [],
+      "retired_or_duplicate": [],
+      "route_registrations": [],
+      "shared_dependencies": [
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 7,
+          "importers": [
+            {
+              "path": "apps/web/src/app/App.tsx",
+              "symbols": [
+                "authApi"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "authApi"
+              ],
+              "usage": [
+                "import"
+              ]
+            },
+            {
+              "path": "apps/web/src/economicBuildingsApi.ts",
+              "symbols": [
+                "authApi",
+                "authenticatedFetch"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/AuthPanel.tsx",
+              "symbols": [
+                "authApi"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/auth/Onboarding.tsx",
+              "symbols": [
+                "authApi"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/api/economy.ts",
+              "symbols": [
+                "authenticatedFetch"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+              "symbols": [
+                "authApi"
+              ],
+              "usage": [
+                "call"
+              ]
+            }
+          ],
+          "path": "apps/web/src/features/auth/api/auth.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 4,
+          "importers": [
+            {
+              "path": "apps/web/src/app/TopStatusBar.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/ResourceHud.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+              "symbols": [
+                "fetchCountryEconomy"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/projection/economy.ts",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            }
+          ],
+          "path": "apps/web/src/features/economy/api/economy.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        },
+        {
+          "component": false,
+          "evidence_tier": "statically-extracted",
+          "importer_count": 2,
+          "importers": [
+            {
+              "path": "apps/web/src/app/GameLayout.tsx",
+              "symbols": [
+                "isEconomicStateChangeForScope"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+              "symbols": [
+                "ECONOMY_CHANGED_EVENT",
+                "isEconomicStateChangeForScope"
+              ],
+              "usage": [
+                "call",
+                "import"
+              ]
+            }
+          ],
+          "path": "apps/web/src/features/economy/api/economicStateSync.ts",
+          "reason": "imported-by-multiple-active-files",
+          "rendered_in_production": false,
+          "unrendered_component_exports": []
+        }
+      ],
+      "test_only": []
+    },
+    "summary": {
+      "active_components": 26,
+      "entry_points": 7,
+      "inactive_candidates": 96,
+      "lazy_loaded": 0,
+      "retired_or_duplicate": 1,
+      "route_registrations": 0,
+      "shared_dependencies": 19,
+      "test_only": 0
+    }
+  },
+  "refresh": {
+    "changed_existing": 0,
+    "deleted": 0,
+    "mode": "refresh",
+    "new": 0,
+    "parsed": 0,
+    "unchanged": 178
+  },
+  "related_tests_candidates": [
+    "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+    "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+    "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs"
+  ],
+  "route_confidence": {
+    "basis": [
+      "The route lacks enough evidence to establish the implementation path."
+    ],
+    "level": "low"
+  },
+  "selected_files": [
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "line_ranges": [
+        [
+          18,
+          22
+        ],
+        [
+          30,
+          30
+        ],
+        [
+          31,
+          31
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 106,
+      "reasons": [
+        "filename-match:settlement",
+        "symbol-match:IEconomicSettlementService",
+        "symbol-match:EconomicSettlementResult",
+        "module-phrase-match",
+        "semantic-symbol-match:TotalOperatingCostDebited",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (EconomicSettlementService declares IEconomicSettlementService)"
+      ],
+      "role": "supporting",
+      "score": 61.68,
+      "symbols": [],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "line_ranges": [
+        [
+          800,
+          811
+        ],
+        [
+          1143,
+          1155
+        ],
+        [
+          1194,
+          1211
+        ],
+        [
+          1318,
+          1347
+        ],
+        [
+          1351,
+          1354
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 917,
+      "reasons": [
+        "filename-match:settlement",
+        "symbol-match:EconomicSettlementService",
+        "symbol-match:CostDueThrough",
+        "module-phrase-match",
+        "semantic-symbol-match:OperatingCostPerGameHour",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs (EconomicSettlementService declares IEconomicSettlementService)"
+      ],
+      "role": "supporting",
+      "score": 61.41,
+      "symbols": [
+        {
+          "line": 800,
+          "name": "CostDueThrough"
+        },
+        {
+          "line": 1143,
+          "name": "CalculatePeriodCost"
+        },
+        {
+          "line": 1194,
+          "name": "IsFundingStateWellFormed"
+        },
+        {
+          "line": 1318,
+          "name": "FactorySimState"
+        },
+        {
+          "line": 1320,
+          "name": "FactorySimState"
+        },
+        {
+          "line": 1148,
+          "name": "InvalidOperationException"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "line_ranges": [
+        [
+          36,
+          36
+        ],
+        [
+          38,
+          38
+        ],
+        [
+          156,
+          164
+        ],
+        [
+          167,
+          173
+        ],
+        [
+          354,
+          359
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 235,
+      "reasons": [
+        "filename-match:factory",
+        "symbol-match:SetFundingAnchor",
+        "symbol-match:ClearFundingState",
+        "module-phrase-match",
+        "semantic-symbol-match:PrepaidOperatingCostRemaining",
+        "dependency:WRITES_ENTITY via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs (entity Factory (AddRangeAsync))"
+      ],
+      "role": "supporting",
+      "score": 60.44,
+      "symbols": [
+        {
+          "line": 156,
+          "name": "SetFundingAnchor"
+        },
+        {
+          "line": 167,
+          "name": "ClearFundingState"
+        },
+        {
+          "line": 160,
+          "name": "ArgumentOutOfRangeException"
+        },
+        {
+          "line": 354,
+          "name": "ResumeAt"
+        },
+        {
+          "line": 358,
+          "name": "ResumeAt"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "line_ranges": [
+        [
+          12,
+          12
+        ],
+        [
+          37,
+          37
+        ],
+        [
+          39,
+          42
+        ],
+        [
+          59,
+          59
+        ],
+        [
+          68,
+          90
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 383,
+      "reasons": [
+        "filename-match:factory",
+        "symbol-match:FactoryParameters",
+        "symbol-match:IFactoryRepository",
+        "module-phrase-match",
+        "semantic-symbol-match:GetAllForCountryAsync",
+        "dependency:WRITES_ENTITY via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs (entity Factory (AddRangeAsync))"
+      ],
+      "role": "supporting",
+      "score": 59.09,
+      "symbols": [
+        {
+          "line": 12,
+          "name": "FactoryParameters"
+        },
+        {
+          "line": 37,
+          "name": "GetByIdAsync"
+        },
+        {
+          "line": 59,
+          "name": "AddRangeAsync"
+        },
+        {
+          "line": 68,
+          "name": "IFactoryService"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "line_ranges": [
+        [
+          107,
+          116
+        ],
+        [
+          118,
+          128
+        ],
+        [
+          140,
+          187
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 868,
+      "reasons": [
+        "filename-match:treasury",
+        "symbol-match:TreasuryService",
+        "module-phrase-match",
+        "semantic-symbol-match:TreasuryService",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs (TreasuryService declares ITreasuryService)"
+      ],
+      "role": "supporting",
+      "score": 53.87,
+      "symbols": [
+        {
+          "line": 176,
+          "name": "SafeRollbackAsync"
+        },
+        {
+          "line": 184,
+          "name": "SafeRollbackAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "line_ranges": [
+        [
+          1,
+          45
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs",
+      "read_mode": "full-file",
+      "reading_tokens": 553,
+      "reasons": [
+        "filename-match:settlement",
+        "symbol-match:EconomicSettlementMath",
+        "module-phrase-match",
+        "semantic-symbol-match:EconomicSettlementMath",
+        "dependency:CALLS_METHOD via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs (EconomicCalculation.AccrueSector)"
+      ],
+      "role": "supporting",
+      "score": 53.77,
+      "symbols": [
+        {
+          "line": 6,
+          "name": "EconomicSettlementMath"
+        },
+        {
+          "line": 8,
+          "name": "CeilDiv"
+        },
+        {
+          "line": 15,
+          "name": "static"
+        },
+        {
+          "line": 28,
+          "name": "static"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "source",
+      "line_ranges": [
+        [
+          41,
+          47
+        ],
+        [
+          48,
+          53
+        ],
+        [
+          54,
+          60
+        ],
+        [
+          61,
+          66
+        ],
+        [
+          67,
+          73
+        ]
+      ],
+      "module": "domain",
+      "owner": "module-domain",
+      "path": "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 598,
+      "reasons": [
+        "symbol-match:CalculateExpansionCost",
+        "symbol-match:EnsureTreasuryAsync",
+        "semantic-symbol-match:FactoriesInitialized",
+        "dependency:CALLS_TYPED_METHOD via backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs (_gameClocks:IGameClockRepository.GetAsync at line 170)"
+      ],
+      "role": "supporting",
+      "score": 52.68,
+      "symbols": [
+        {
+          "line": 42,
+          "name": "TrySelectCountryAsync"
+        },
+        {
+          "line": 43,
+          "name": "GetPlayerCountryAsync"
+        },
+        {
+          "line": 48,
+          "name": "GetByCountryIdAsync"
+        },
+        {
+          "line": 54,
+          "name": "GetByCountryIdAsync"
+        },
+        {
+          "line": 41,
+          "name": "GetAsync"
+        },
+        {
+          "line": 46,
+          "name": "IRegionRepository"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "source-evidence",
+      "kind": "service",
+      "line_ranges": [
+        [
+          88,
+          114
+        ],
+        [
+          138,
+          157
+        ],
+        [
+          196,
+          211
+        ],
+        [
+          236,
+          251
+        ],
+        [
+          253,
+          259
+        ],
+        [
+          267,
+          273
+        ],
+        [
+          277,
+          283
+        ],
+        [
+          302,
+          308
+        ]
+      ],
+      "module": "countries",
+      "owner": "module-countries",
+      "path": "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 1440,
+      "reasons": [
+        "filename-match:country",
+        "symbol-match:CountryInitializationService",
+        "module-phrase-match",
+        "semantic-symbol-match:CountryInitializationService",
+        "dependency:IMPLEMENTS_INTERFACE via backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs (CountryInitializationService declares ICountryInitializationService)"
+      ],
+      "role": "supporting",
+      "score": 51.67,
+      "symbols": [
+        {
+          "line": 201,
+          "name": "EnsureLegacyEconomyAsync"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "api",
+      "line_ranges": [
+        [
+          9,
+          23
+        ],
+        [
+          25,
+          41
+        ],
+        [
+          68,
+          71
+        ],
+        [
+          75,
+          104
+        ],
+        [
+          106,
+          120
+        ]
+      ],
+      "module": "economy",
+      "owner": "backend",
+      "path": "apps/web/src/features/economy/api/economy.ts",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 674,
+      "reasons": [
+        "symbol-match:FactoryFundingSchedule",
+        "symbol-match:fetchTreasury",
+        "module-phrase-match",
+        "semantic-symbol-match:FactoryFundingSchedule",
+        "dependency:IMPORTS_SYMBOL via apps/web/src/features/economy/projection/economy.ts (import CountryEconomySnapshot from \"../api/economy\")"
+      ],
+      "role": "supporting",
+      "score": 49.83,
+      "symbols": [
+        {
+          "line": 25,
+          "name": "CountryEconomySnapshot"
+        },
+        {
+          "line": 68,
+          "name": "CountryEconomyFetchResult"
+        },
+        {
+          "line": 75,
+          "name": "fetchCountryEconomy"
+        },
+        {
+          "line": 106,
+          "name": "fetchTreasury"
+        },
+        {
+          "line": 9,
+          "name": "SectorReading"
+        },
+        {
+          "line": 84,
+          "name": "promise"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "line_ranges": [
+        [
+          44,
+          44
+        ],
+        [
+          67,
+          75
+        ],
+        [
+          89,
+          94
+        ],
+        [
+          160,
+          163
+        ],
+        [
+          201,
+          208
+        ],
+        [
+          224,
+          238
+        ],
+        [
+          243,
+          250
+        ],
+        [
+          288,
+          298
+        ]
+      ],
+      "module": "domain",
+      "owner": "module-domain",
+      "path": "backend/src/StrategicGame.Domain/Entities/GameEntities.cs",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 890,
+      "reasons": [
+        "symbol-match:Treasury",
+        "symbol-match:TreasuryTransaction",
+        "semantic-symbol-match:CountryId",
+        "dependency:WRITES_ENTITY via backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs (entity Alliance (GetByCountryIdAsync))"
+      ],
+      "role": "supporting",
+      "score": 47.85,
+      "symbols": [
+        {
+          "line": 67,
+          "name": "AddCountry"
+        },
+        {
+          "line": 74,
+          "name": "WorldCountry"
+        },
+        {
+          "line": 89,
+          "name": "Country"
+        },
+        {
+          "line": 160,
+          "name": "CountryEconomy"
+        },
+        {
+          "line": 201,
+          "name": "Treasury"
+        },
+        {
+          "line": 69,
+          "name": "DecrementPlayerCount"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "source",
+      "line_ranges": [
+        [
+          97,
+          130
+        ],
+        [
+          133,
+          191
+        ],
+        [
+          194,
+          215
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "apps/web/src/features/economy/projection/economy.ts",
+      "read_mode": "symbols",
+      "reading_tokens": 1181,
+      "reasons": [
+        "symbol-match:getNextTreasuryFundingBoundaryMs",
+        "symbol-match:projectTreasuryCash",
+        "module-phrase-match",
+        "semantic-symbol-match:getNextTreasuryFundingBoundaryMs",
+        "dependency:IMPORTS_SYMBOL via apps/web/src/features/economy/api/economy.ts (import CountryEconomySnapshot from \"../api/economy\")"
+      ],
+      "role": "supporting",
+      "score": 47.75,
+      "symbols": [
+        {
+          "line": 194,
+          "name": "getNextTreasuryFundingBoundaryMs"
+        },
+        {
+          "line": 97,
+          "name": "projectCountryEconomy"
+        },
+        {
+          "line": 133,
+          "name": "projectTreasuryCash"
+        },
+        {
+          "line": 147,
+          "name": "schedules"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "domain",
+      "line_ranges": [
+        [
+          164,
+          169
+        ],
+        [
+          186,
+          191
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 140,
+      "reasons": [
+        "symbol-match:CalculatePeriodCost",
+        "symbol-match:CalculateAccruedCost",
+        "module-phrase-match",
+        "semantic-symbol-match:CalculatePeriodCost",
+        "dependency:CALLS_METHOD via backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs (EconomicCalculation.AccrueSector)"
+      ],
+      "role": "supporting",
+      "score": 47.25,
+      "symbols": [
+        {
+          "line": 164,
+          "name": "CalculatePeriodCost"
+        },
+        {
+          "line": 186,
+          "name": "CalculateAccruedCost"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "source-evidence",
+      "kind": "source",
+      "line_ranges": [
+        [
+          26,
+          26
+        ],
+        [
+          64,
+          64
+        ],
+        [
+          75,
+          75
+        ],
+        [
+          76,
+          76
+        ]
+      ],
+      "module": "infrastructure",
+      "owner": "module-infrastructure",
+      "path": "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs",
+      "read_mode": "semantic-symbols",
+      "reading_tokens": 52,
+      "reasons": [
+        "symbol-match:TreasuryOptions",
+        "semantic-symbol-match:TreasuryOptions",
+        "dependency:SERVICE_TO_REPOSITORY via backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs (service references persistence type StrategicGameOptions declared here (type-level dependency; invocation not resolved))"
+      ],
+      "role": "supporting",
+      "score": 45.48,
+      "symbols": [],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "low",
+      "kind": "source",
+      "line_ranges": [
+        [
+          5,
+          13
+        ],
+        [
+          14,
+          21
+        ],
+        [
+          29,
+          35
+        ],
+        [
+          38,
+          42
+        ],
+        [
+          43,
+          49
+        ]
+      ],
+      "module": "domain",
+      "owner": "module-domain",
+      "path": "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs",
+      "read_mode": "symbols",
+      "reading_tokens": 464,
+      "reasons": [
+        "execution-flow-layer:support",
+        "execution-flow-evidence:{'from': 'backend/src/StrategicGame.Domain/Entities/GameEntities.cs', 'relation': 'CALLS_METHOD', 'evidence': 'PlayerId.New', 'confidence': 'inferred', 'symbol': 'StrategicGame.Domain.ValueObjects.PlayerId.New'}"
+      ],
+      "role": "supporting",
+      "score": 44.29,
+      "symbols": [
+        {
+          "line": 38,
+          "name": "CountryId"
+        },
+        {
+          "line": 5,
+          "name": "New"
+        },
+        {
+          "line": 6,
+          "name": "From"
+        },
+        {
+          "line": 9,
+          "name": "EntityId"
+        },
+        {
+          "line": 12,
+          "name": "struct"
+        },
+        {
+          "line": 14,
+          "name": "New"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "low",
+      "kind": "persistence",
+      "line_ranges": [
+        [
+          84,
+          95
+        ],
+        [
+          100,
+          106
+        ],
+        [
+          195,
+          196
+        ],
+        [
+          198,
+          203
+        ],
+        [
+          213,
+          225
+        ],
+        [
+          231,
+          232
+        ],
+        [
+          234,
+          241
+        ],
+        [
+          249,
+          255
+        ]
+      ],
+      "module": "persistence",
+      "owner": "persistence",
+      "path": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 1072,
+      "reasons": [
+        "execution-flow-layer:persistence",
+        "execution-flow-evidence:{'from': 'backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs', 'relation': 'ENTITY_TO_CONFIG', 'evidence': 'EF configuration EntityConfigurations.cs targets entity Factory', 'confidence': 'inferred', 'symbol': 'Factory'}"
+      ],
+      "role": "supporting",
+      "score": 43.64,
+      "symbols": [
+        {
+          "line": 84,
+          "name": "WorldCountryConfiguration"
+        },
+        {
+          "line": 198,
+          "name": "TreasuryConfiguration"
+        },
+        {
+          "line": 234,
+          "name": "TreasuryTransactionConfiguration"
+        },
+        {
+          "line": 86,
+          "name": "Configure"
+        },
+        {
+          "line": 200,
+          "name": "Configure"
+        },
+        {
+          "line": 236,
+          "name": "Configure"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    },
+    {
+      "approximate": true,
+      "budget_truncated": true,
+      "confidence": "source-evidence",
+      "kind": "source",
+      "line_ranges": [
+        [
+          41,
+          41
+        ]
+      ],
+      "module": "economy",
+      "owner": "module-economy",
+      "path": "apps/web/src/features/economy/hooks/useEconomyProjection.ts",
+      "read_mode": "semantic-symbol-task-excerpts",
+      "reading_tokens": 11,
+      "reasons": [
+        "symbol-match:handleVisibilityChange",
+        "module-phrase-match",
+        "semantic-symbol-match:FUNDING_BOUNDARY_SYNC_GRACE_MS",
+        "dependency:CALLS_FUNCTION via apps/web/src/features/economy/projection/economy.ts (getNextTreasuryFundingBoundaryMs(...))"
+      ],
+      "role": "supporting",
+      "score": 42.46,
+      "symbols": [
+        {
+          "line": 41,
+          "name": "useEconomyProjection"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    }
+  ],
+  "selection_summary": {
+    "critical_path_coverage_percent": null,
+    "files": 16,
+    "symbols": 107,
+    "tokens": 9584
+  },
+  "semantic_intelligence": {
+    "coverage": {
+      "coverage_percent": 97.6,
+      "eligible_files": 166,
+      "graph_edges": 4482,
+      "providers": {
+        "csharp": {
+          "coverage_percent": 100.0,
+          "eligible_files": 112,
+          "recorded_files": 112
+        },
+        "typescript": {
+          "coverage_percent": 92.6,
+          "eligible_files": 54,
+          "recorded_files": 50
+        }
+      },
+      "recorded_files": 162,
+      "semantic_edges": 1966,
+      "semantic_edges_by_confidence": {
+        "compiler-confirmed": 1764,
+        "inferred": 150,
+        "statically-extracted": 52
+      },
+      "semantic_edges_by_provider": {
+        "csharp": 727,
+        "typescript": 1239
+      }
+    },
+    "coverage_limits": [
+      "Semantic coverage is 162/166 eligible source files; files without records route on heuristic evidence only.",
+      "Unresolved semantic facts remain: analyzer-limitation=200.",
+      "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+    ],
+    "deferred_symbols": [
+      {
+        "path": "apps/web/src/features/auth/api/auth.ts",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "COUNTRY_ID_KEY",
+          "COUNTRY_CONTEXT_KEY",
+          "authenticatedFetch"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "StrategicGameDbContext",
+          "StrategicGameDbContext",
+          "WorldCountries",
+          "Countries",
+          "CountryEconomies",
+          "Treasuries"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FactoryService",
+          "FactoryService",
+          "GetFactoriesAsync",
+          "GetRegionFactoriesAsync",
+          "EnsureInitialFactoriesAsync",
+          "SafeRollbackAsync"
+        ]
+      },
+      {
+        "path": "apps/web/src/infrastructure/realtime/signalRConnections.ts",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "disconnectSignalRConnections"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Domain/Modules/Config/Domain/Entities/EconomicConfigurationEntities.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "EconomicConfigurationVersion",
+          "InitialTreasuryCash",
+          "OperatingCostLevelFactor",
+          "FirstUpgradeCostRatio",
+          "UpgradeCostFactor",
+          "FirstWarehouseExpansionCost"
+        ]
+      },
+      {
+        "path": "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/StorageCalculator.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "CalculateExpansionCost"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "TreasuryPersistenceTests",
+          "OperationSnapshot",
+          "TreasuryRepositoryStub",
+          "TryDeductCash_ReducesBalance_WhenFundsAreSufficient",
+          "TryDeductCash_ReturnsFalseAndDoesNotMutate_WhenFundsAreInsufficient",
+          "CashOperations_RejectZeroAndNegativeAmounts"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "FactoryPersistenceTests",
+          "GrantInitial_CreatesLevelOneOperationalFactory_AnchoredAtActivation",
+          "GrantInitial_RejectsNullOrWhitespaceConfigurationVersion",
+          "GrantInitial_RejectsNegativeSlotIndexAndUnsetActivation",
+          "CreateUnderConstruction_CreatesUnderConstructionFactory_NullClockAnchor",
+          "CompleteConstruction_TransitionsToOperational_AnchorsClock"
+        ]
+      },
+      {
+        "path": "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs",
+        "reason": "source-budget-exceeded",
+        "symbols": [
+          "SeedData_InitialTreasury_IsApprovedTenMillion",
+          "SeedData_DailyOperatingCosts_MatchApprovedArray",
+          "SeedData_ConstructionCosts_MatchApprovedArray",
+          "AuthoritativeStorageCalculator_UsesApprovedAggregateQuotaAndExpansionCosts"
+        ]
+      }
+    ],
+    "enabled": true,
+    "execution_path_complete": false,
+    "module_available": true,
+    "provider_status": {
+      "csharp": {
+        "available": true,
+        "configured": true,
+        "edges": 727,
+        "installed": true,
+        "operational": true,
+        "previously_executed": true,
+        "reason": null,
+        "records_fresh": 112,
+        "status": "operational"
+      },
+      "typescript": {
+        "available": true,
+        "configured": true,
+        "edges": 1239,
+        "installed": true,
+        "operational": true,
+        "previously_executed": true,
+        "reason": null,
+        "records_fresh": 51,
+        "status": "operational"
+      }
+    },
+    "providers_available": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_configured": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_installed": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_operational": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_previously_executed": [
+      "csharp",
+      "typescript"
+    ],
+    "semantic_complete": false,
+    "semantic_edges_indexed": 4482,
+    "semantic_edges_used": 845,
+    "semantic_symbols_indexed": 2716,
+    "unresolved_classification": {
+      "by_class": {
+        "analyzer-limitation": 20,
+        "dynamic-reference": 0,
+        "external-dependency": 0,
+        "genuine-defect": 0,
+        "missing-symbol": 0,
+        "stale-data": 0,
+        "unclassified": 0,
+        "unsupported-syntax": 0
+      },
+      "total": 20
+    },
+    "unresolved_dependencies": [
+      {
+        "detail": "compilation diagnostics reported errors for this file; some symbols may be unresolved",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "partial-compilation",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Player",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Player",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Leader",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Leader",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: GameWorld",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: GameWorld",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: WorldCountry",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: WorldCountry",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Country",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Country",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Region",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Region",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: RegionEconomy",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: RegionEconomy",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: Region",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: GameWorld",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: CountryEconomy",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: CountryEconomy",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      },
+      {
+        "detail": "entity file unresolved: GameWorld",
+        "file": "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs",
+        "kind": "ambiguous",
+        "line": null
+      }
+    ]
+  },
+  "snapshot": "20261203T132049-c178cd7",
+  "task": "Trace how treasury settlement updates factory operating-cost funding for a country.",
+  "token_plan": {
+    "available_source_budget": 9600,
+    "estimation_order": "Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
+    "hard_budget_enforced": true,
+    "requested_total_budget": 16000,
+    "reserved_non_source_budget": 6400,
+    "source_reading_tokens": 9584,
+    "warning": "An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."
+  }
+}

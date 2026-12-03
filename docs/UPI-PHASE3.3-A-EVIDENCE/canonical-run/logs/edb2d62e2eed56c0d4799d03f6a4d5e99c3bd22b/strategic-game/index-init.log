@@ -1,0 +1,765 @@
+label: index-init
+started_at: 2026-12-03T13:34:41Z
+cwd: C:\p33a\cache\engines\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b
+timeout_seconds: 2400.0
+command: ["C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe", "C:\\p33a\\cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\upi.py", "init", "--root", "C:\\p33a\\cache\\work\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\repo"]
+exit_code: 0
+timed_out: False
+seconds: 47.2408
+
+=== stdout ===
+{
+  "updated": true,
+  "manifest": {
+    "schema_version": 2,
+    "engine_version": "1.3.1",
+    "graph_version": 5,
+    "config_sha256": "80ac3b48a8cd1da4f1658dff0a20fc6d023970d06cc5d5d399aab0284f42e3b3",
+    "created_at": "2026-12-03T13:35:28Z",
+    "git_head": null,
+    "analyzer": "UPI-v1.3-semantic-heuristic",
+    "snapshot": "20261203T133524-482c935",
+    "files": 178,
+    "symbols": 1875,
+    "edges": 2454,
+    "modules": 25,
+    "scan": {
+      "parsed": 178,
+      "unchanged": 0,
+      "deleted": 0,
+      "new": 178,
+      "changed_existing": 0,
+      "mode": "init",
+      "semantic": {
+        "csharp": {
+          "available": true,
+          "provider": "csharp",
+          "provider_version": "1.3.1",
+          "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+          "analyzed": 112,
+          "cached": 0,
+          "requested": 112,
+          "errors": [],
+          "reason": "content-changed",
+          "dependency_closure": 0,
+          "removed_seeds": 0,
+          "build_signature": "65433761773d76e7",
+          "analyzer": {
+            "processed": 112,
+            "written": 112,
+            "cached": 0,
+            "skipped": 0,
+            "unavailable": 0,
+            "error_count": 0
+          },
+          "diagnostics": {
+            "total": 112,
+            "fresh": 112,
+            "legacy": 0,
+            "stale": 0,
+            "orphaned": 0,
+            "incompatible": 0,
+            "corrupt": 0
+          },
+          "enabled": true,
+          "record_statuses": {
+            "backend/src/StrategicGame.Api/Middleware/GlobalExceptionMiddleware.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Countries/Api/CountryController.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Economy/Api/EconomyController.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Identity/Api/AuthController.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Identity/Api/AuthHub.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Identity/Api/AuthResponses.cs": "ok",
+            "backend/src/StrategicGame.Api/Modules/Identity/Api/IdentityAuthenticationRegistration.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldController.cs": "partial",
+            "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs": "partial",
+            "backend/src/StrategicGame.Api/OpenApi/StrategicGameOpenApi.cs": "partial",
+            "backend/src/StrategicGame.Api/Program.cs": "partial",
+            "backend/src/StrategicGame.Application/Commands/ApplicationCommands.cs": "partial",
+            "backend/src/StrategicGame.Application/DTOs/AdditionalDtos.cs": "partial",
+            "backend/src/StrategicGame.Application/DTOs/ApplicationDtos.cs": "partial",
+            "backend/src/StrategicGame.Application/GlobalUsings.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/GetCurrentProfile/GetPlayerProfileQuery.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommand.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginRequest.cs": "ok",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommand.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginRequest.cs": "ok",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommand.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommandHandler.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/RefreshToken/RefreshTokenCommand.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/RefreshToken/RefreshTokenCommandHandler.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommand.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommandHandler.cs": "partial",
+            "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerRequest.cs": "ok",
+            "backend/src/StrategicGame.Application/Modules/Identity/Contracts/AuthTokensDto.cs": "ok",
+            "backend/src/StrategicGame.Application/Modules/Identity/Contracts/IdentityPublicContract.cs": "ok",
+            "backend/src/StrategicGame.Application/Modules/Identity/Contracts/PlayerDto.cs": "partial",
+            "backend/src/StrategicGame.Application/Queries/ApplicationQueries.cs": "partial",
+            "backend/src/StrategicGame.Domain/Entities/GameEntities.cs": "partial",
+            "backend/src/StrategicGame.Domain/Enums/EconomicConfigurationEnums.cs": "ok",
+            "backend/src/StrategicGame.Domain/Enums/FactoryEnums.cs": "ok",
+            "backend/src/StrategicGame.Domain/Enums/GameEnums.cs": "ok",
+            "backend/src/StrategicGame.Domain/Events/DomainEvents.cs": "partial",
+            "backend/src/StrategicGame.Domain/GlobalUsings.cs": "ok",
+            "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Config/Domain/EconomicConfigurationValidator.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Config/Domain/Entities/EconomicConfigurationEntities.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Config/Domain/Interfaces/EconomicConfigurationInterfaces.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/InventoryOperation.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/ResourceBalance.cs": "ok",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Warehouse.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/InventoryInterfaces.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs": "ok",
+            "backend/src/StrategicGame.Domain/Modules/Identity/Domain/Authentication/SessionClaims.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Identity/Domain/Configuration/JwtOptions.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Identity/Domain/Entities/Session.cs": "partial",
+            "backend/src/StrategicGame.Domain/Modules/Worlds/Domain/GameClockMath.cs": "partial",
+            "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs": "partial",
+            "backend/src/StrategicGame.Domain/ValueObjects/InventoryValueObjects.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261125224242_InitialCreate.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261126232842_EntryFlowCompatibility.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261127210000_WorldScopedCountryContinuity.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261128022058_EconomicConfigurationFoundation.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261128110222_TreasuryPersistenceFoundation.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261128134457_ResourceInventoryStoragePersistence.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261129114620_FactoryPersistenceInitialOwnership.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261129153014_WorldIdForeignKeyCompatibility.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261130154953_DurableFactoryFunding.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261201001054_Task16R7ACurrentStatePersistence.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261201085627_Task16R7BFactoryFundingLifecycle.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/20261202005005_Task16Sec04SessionRevocationAuthority.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Migrations/StrategicGameDbContextModelSnapshot.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Config/Infrastructure/EconomicConfigurationService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Config/Infrastructure/Seed/EconomicConfigurationSeedData.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Config/Infrastructure/Seed/EconomicConfigurationSeeder.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/ConversionRateProvider.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/InventoryService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/ResourceProductionCalculator.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/StorageCalculator.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/WarehouseService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/BCryptPasswordHasher.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/EfCoreSessionRevocationStore.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/JwtTokenGenerator.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/SessionRevocationRetentionService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/SessionRevocationStore.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/DependencyInjection/IdentityServiceRegistrations.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Modules/Worlds/Infrastructure/GameClockService.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/SessionConfigurations.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/DesignTimeDbContextFactory.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs": "partial",
+            "backend/src/StrategicGame.Infrastructure/Persistence/UnitOfWork.cs": "partial",
+            "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/EconomicStartupRegistrationTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/GuestLoginPersistenceTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/HandlersTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/InventoryPersistenceTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/InventoryStartupRegistrationTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/LogoutSessionTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs": "partial",
+            "backend/tests/StrategicGame.Tests/WorldScopedContinuityTests.cs": "partial"
+          }
+        },
+        "typescript": {
+          "available": true,
+          "provider": "typescript",
+          "provider_version": "1.3.1",
+          "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+          "schema": "upi-semantic/1",
+          "app_dir": "apps/web",
+          "candidates": 51,
+          "cached": 0,
+          "analyzed": 51,
+          "batches": 1,
+          "records_written": 51,
+          "relations": 3326,
+          "endpoints": 3,
+          "unresolved": 99,
+          "errors": [],
+          "elapsed_seconds": 7.479,
+          "full_reindex_reason": "typescript-program-changed",
+          "typescript_version": "5.9.3",
+          "node_version": "v24.18.0",
+          "diagnostics": {
+            "total": 51,
+            "fresh": 51,
+            "legacy": 0,
+            "stale": 0,
+            "orphaned": 0,
+            "incompatible": 0,
+            "corrupt": 0
+          },
+          "enabled": true
+        }
+      },
+      "semantic_cache": {
+        "enabled": true,
+        "providers": {
+          "csharp": {
+            "enabled": true,
+            "cache_dir": "docs/architecture/semantic-cache/csharp",
+            "purgeable": true,
+            "records": 112,
+            "fresh": 112,
+            "stale": 0,
+            "orphaned": 0,
+            "invalidated": 0,
+            "incompatible": 0,
+            "legacy": 0,
+            "removed": 0,
+            "invalid_json": 0,
+            "by_status": {
+              "partial": 100,
+              "ok": 12
+            },
+            "errors": []
+          },
+          "typescript": {
+            "enabled": true,
+            "cache_dir": "docs/architecture/semantic-cache/typescript",
+            "purgeable": true,
+            "records": 51,
+            "fresh": 51,
+            "stale": 0,
+            "orphaned": 0,
+            "invalidated": 0,
+            "incompatible": 0,
+            "legacy": 0,
+            "removed": 0,
+            "invalid_json": 0,
+            "by_status": {
+              "ok": 51
+            },
+            "errors": []
+          }
+        },
+        "removed_total": 0,
+        "stale_total": 0
+      }
+    },
+    "semantic": {
+      "edges": 4482,
+      "semantic_symbols": 2716,
+      "unresolved": {
+        "total": 200,
+        "by_class": {
+          "external-dependency": 0,
+          "dynamic-reference": 0,
+          "unsupported-syntax": 0,
+          "analyzer-limitation": 200,
+          "missing-symbol": 0,
+          "stale-data": 0,
+          "genuine-defect": 0,
+          "unclassified": 0
+        },
+        "examples": {
+          "analyzer-limitation": [
+            {
+              "file": "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommand.cs",
+              "line": null,
+              "kind": "partial-compilation",
+              "detail": "compilation diagnostics reported errors for this file; some symbols may be unresolved"
+            }
+          ]
+        },
+        "stale_records": 0
+      },
+      "edge_stats": {
+        "records_loaded": 163,
+        "records_by_file": 163,
+        "semantic_relations_seen": 3739,
+        "cross_layer_edges": 65,
+        "by_confidence": {
+          "compiler-confirmed": 1767,
+          "statically-extracted": 565,
+          "inferred": 2150
+        },
+        "by_relation": {
+          "USES_NAMESPACE": 1239,
+          "REFERENCES_TYPE": 719,
+          "CALLS_FUNCTION": 653,
+          "CALLS_METHOD": 354,
+          "IMPORTS_SYMBOL": 334,
+          "IMPORTS": 169,
+          "CALLS_TYPED_METHOD": 156,
+          "RENDERS_COMPONENT": 154,
+          "INJECTS_INTO": 150,
+          "HANDLES_EVENT": 95,
+          "CALLS_IMPORTED_SYMBOL": 85,
+          "WRITES_ENTITY": 73,
+          "IMPLEMENTS_INTERFACE": 67,
+          "READS_ENTITY": 51,
+          "USES_REPOSITORY": 41,
+          "PERSISTS_CHANGES": 22,
+          "ENDPOINT_TO_ACTION": 16,
+          "EXPOSES_ENDPOINT": 16,
+          "AUTH_TO_CLAIMS": 11,
+          "REPOSITORY_TO_DBSET": 11,
+          "INHERITS": 10,
+          "SERVICE_TO_REPOSITORY": 9,
+          "ENTITY_TO_CONFIG": 8,
+          "PERSISTS_ENTITY": 8,
+          "CALLS_API_ROUTE": 8,
+          "REQUIRES_PERMISSION": 7,
+          "DI_REGISTERS": 6,
+          "COMPONENT_TO_HOOK": 3,
+          "HOOK_TO_API_CLIENT": 3,
+          "RE_EXPORTS": 2,
+          "CALLS_HOOK": 1,
+          "ACTION_TO_SERVICE": 1
+        },
+        "by_provider": {
+          "typescript": 1239,
+          "csharp": 727
+        },
+        "layers": {
+          "support": 36,
+          "frontend": 32,
+          "api-client": 4,
+          "infrastructure": 12,
+          "controller": 4,
+          "auth": 21,
+          "contract": 8,
+          "service": 12,
+          "domain": 16,
+          "persistence": 22,
+          "verification": 11
+        }
+      },
+      "files": [
+        "indexes/semantic_graph.jsonl",
+        "indexes/semantic_symbols.jsonl",
+        "indexes/semantic_unresolved.jsonl"
+      ],
+      "enabled": true,
+      "providers_available": [
+        "csharp",
+        "typescript"
+      ],
+      "providers": {
+        "csharp": {
+          "configured": true,
+          "installed": true,
+          "available": true,
+          "availability_basis": "provider-status",
+          "operational": true,
+          "operational_reported": true,
+          "previously_executed": true,
+          "records_cached": 112,
+          "records_fresh": 112,
+          "records_stale": 0,
+          "records_orphaned": 0,
+          "records_invalidated": 0,
+          "records_incompatible": 0,
+          "records_legacy": 0,
+          "records_removed": 0,
+          "edges": 727,
+          "edges_by_confidence": {
+            "compiler-confirmed": 1764,
+            "inferred": 150,
+            "statically-extracted": 52
+          },
+          "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+          "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+          "provider_version": "1.3.1",
+          "reason": null,
+          "status": "operational",
+          "last_executed": "2026-12-03T13:35:11+00:00",
+          "refresh": {
+            "reason": "content-changed",
+            "analyzed": 112,
+            "dependency_closure": 0,
+            "removed_seeds": 0
+          },
+          "degradation": {
+            "degraded": false,
+            "kind": null,
+            "detail": "",
+            "remediation": ""
+          },
+          "provider_errors": [],
+          "coverage": {
+            "eligible_files": 112,
+            "recorded_files": 112,
+            "coverage_percent": 100.0
+          }
+        },
+        "typescript": {
+          "configured": true,
+          "installed": true,
+          "available": true,
+          "availability_basis": "provider-status",
+          "operational": true,
+          "operational_reported": true,
+          "previously_executed": true,
+          "records_cached": 51,
+          "records_fresh": 51,
+          "records_stale": 0,
+          "records_orphaned": 0,
+          "records_invalidated": 0,
+          "records_incompatible": 0,
+          "records_legacy": 0,
+          "records_removed": 0,
+          "edges": 1239,
+          "edges_by_confidence": {
+            "compiler-confirmed": 1764,
+            "inferred": 150,
+            "statically-extracted": 52
+          },
+          "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+          "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+          "provider_version": "1.3.1",
+          "reason": null,
+          "status": "operational",
+          "last_executed": "2026-12-03T13:35:17+00:00",
+          "refresh": {
+            "analyzed": 51,
+            "full_reindex_reason": "typescript-program-changed"
+          },
+          "degradation": {
+            "degraded": false,
+            "kind": null,
+            "detail": "",
+            "remediation": ""
+          },
+          "provider_errors": [],
+          "coverage": {
+            "eligible_files": 54,
+            "recorded_files": 50,
+            "coverage_percent": 92.6
+          }
+        }
+      },
+      "providers_operational": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_configured": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_installed": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_previously_executed": [
+        "csharp",
+        "typescript"
+      ],
+      "provider_fingerprints": {
+        "csharp": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+        "typescript": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0"
+      },
+      "cache_signature": {
+        "csharp": {
+          "count": 112,
+          "bytes": 1372549,
+          "digest": "8aea012ab9b318a4f9a2afc6505781dc0ec49b78615e8ca65706b6cf697347df"
+        },
+        "typescript": {
+          "count": 51,
+          "bytes": 1182825,
+          "digest": "b80e7543847ea03f7a3099016d9f495c5e42c00daf0fbb7f698e72986c91b86d"
+        }
+      },
+      "record_health": {
+        "records_cached": 163,
+        "records_fresh": 163,
+        "records_stale": 0,
+        "records_orphaned": 0,
+        "records_invalidated": 0,
+        "records_incompatible": 0,
+        "records_legacy": 0,
+        "records_removed": 0
+      },
+      "coverage": {
+        "providers": {
+          "csharp": {
+            "eligible_files": 112,
+            "recorded_files": 112,
+            "coverage_percent": 100.0
+          },
+          "typescript": {
+            "eligible_files": 54,
+            "recorded_files": 50,
+            "coverage_percent": 92.6
+          }
+        },
+        "eligible_files": 166,
+        "recorded_files": 162,
+        "coverage_percent": 97.6,
+        "graph_edges": 4482,
+        "semantic_edges": 1966,
+        "semantic_edges_by_confidence": {
+          "compiler-confirmed": 1764,
+          "inferred": 150,
+          "statically-extracted": 52
+        },
+        "semantic_edges_by_provider": {
+          "csharp": 727,
+          "typescript": 1239
+        }
+      },
+      "semantic_complete": false,
+      "execution_path_complete": false,
+      "completeness_note": "Static indexing never proves semantic coverage or execution-path completeness; unresolved facts and missing records are reported, not assumed.",
+      "coverage_limits": [
+        "Semantic coverage is 162/166 eligible source files; files without records route on heuristic evidence only.",
+        "Unresolved semantic facts remain: analyzer-limitation=200.",
+        "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+      ]
+    },
+    "scope_note": "Index is advisory; current source is authoritative. Call and route edges are source-text evidence with explicit confidence; AST/compiler and runtime resolution are not supported. Where semantic providers are enabled, additional statically-resolved edges and symbol records are published under indexes/semantic_*.jsonl; absent or disabled providers degrade to heuristic-only analysis. Structural integrity never implies semantic coverage or execution-path completeness."
+  },
+  "scan": {
+    "parsed": 178,
+    "unchanged": 0,
+    "deleted": 0,
+    "new": 178,
+    "changed_existing": 0,
+    "mode": "init",
+    "semantic": {
+      "csharp": {
+        "available": true,
+        "provider": "csharp",
+        "provider_version": "1.3.1",
+        "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+        "analyzed": 112,
+        "cached": 0,
+        "requested": 112,
+        "errors": [],
+        "reason": "content-changed",
+        "dependency_closure": 0,
+        "removed_seeds": 0,
+        "build_signature": "65433761773d76e7",
+        "analyzer": {
+          "processed": 112,
+          "written": 112,
+          "cached": 0,
+          "skipped": 0,
+          "unavailable": 0,
+          "error_count": 0
+        },
+        "diagnostics": {
+          "total": 112,
+          "fresh": 112,
+          "legacy": 0,
+          "stale": 0,
+          "orphaned": 0,
+          "incompatible": 0,
+          "corrupt": 0
+        },
+        "enabled": true,
+        "record_statuses": {
+          "backend/src/StrategicGame.Api/Middleware/GlobalExceptionMiddleware.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Countries/Api/CountryController.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Economy/Api/EconomyController.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Identity/Api/AuthController.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Identity/Api/AuthHub.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Identity/Api/AuthResponses.cs": "ok",
+          "backend/src/StrategicGame.Api/Modules/Identity/Api/IdentityAuthenticationRegistration.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldController.cs": "partial",
+          "backend/src/StrategicGame.Api/Modules/Worlds/Api/WorldHub.cs": "partial",
+          "backend/src/StrategicGame.Api/OpenApi/StrategicGameOpenApi.cs": "partial",
+          "backend/src/StrategicGame.Api/Program.cs": "partial",
+          "backend/src/StrategicGame.Application/Commands/ApplicationCommands.cs": "partial",
+          "backend/src/StrategicGame.Application/DTOs/AdditionalDtos.cs": "partial",
+          "backend/src/StrategicGame.Application/DTOs/ApplicationDtos.cs": "partial",
+          "backend/src/StrategicGame.Application/GlobalUsings.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Countries/Application/Handlers/WorldCountryHandlers.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Economy/Application/Handlers/EconomyHandlers.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/GetCurrentProfile/GetPlayerProfileQuery.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommand.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginCommandHandler.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/GuestLogin/GuestLoginRequest.cs": "ok",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommand.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginCommandHandler.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Login/LoginRequest.cs": "ok",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommand.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Logout/LogoutCommandHandler.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/RefreshToken/RefreshTokenCommand.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/RefreshToken/RefreshTokenCommandHandler.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommand.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommandHandler.cs": "partial",
+          "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerRequest.cs": "ok",
+          "backend/src/StrategicGame.Application/Modules/Identity/Contracts/AuthTokensDto.cs": "ok",
+          "backend/src/StrategicGame.Application/Modules/Identity/Contracts/IdentityPublicContract.cs": "ok",
+          "backend/src/StrategicGame.Application/Modules/Identity/Contracts/PlayerDto.cs": "partial",
+          "backend/src/StrategicGame.Application/Queries/ApplicationQueries.cs": "partial",
+          "backend/src/StrategicGame.Domain/Entities/GameEntities.cs": "partial",
+          "backend/src/StrategicGame.Domain/Enums/EconomicConfigurationEnums.cs": "ok",
+          "backend/src/StrategicGame.Domain/Enums/FactoryEnums.cs": "ok",
+          "backend/src/StrategicGame.Domain/Enums/GameEnums.cs": "ok",
+          "backend/src/StrategicGame.Domain/Events/DomainEvents.cs": "partial",
+          "backend/src/StrategicGame.Domain/GlobalUsings.cs": "ok",
+          "backend/src/StrategicGame.Domain/Interfaces/DomainInterfaces.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Config/Domain/EconomicConfigurationValidator.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Config/Domain/Entities/EconomicConfigurationEntities.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Config/Domain/Interfaces/EconomicConfigurationInterfaces.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Economy/EconomicCalculation.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Factory.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/InventoryOperation.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/ResourceBalance.cs": "ok",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Entities/Warehouse.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/FactoryInterfaces.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/IEconomicSettlementService.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Interfaces/InventoryInterfaces.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Economy/Domain/Math/EconomicSettlementMath.cs": "ok",
+          "backend/src/StrategicGame.Domain/Modules/Identity/Domain/Authentication/SessionClaims.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Identity/Domain/Configuration/JwtOptions.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Identity/Domain/Entities/Session.cs": "partial",
+          "backend/src/StrategicGame.Domain/Modules/Worlds/Domain/GameClockMath.cs": "partial",
+          "backend/src/StrategicGame.Domain/ValueObjects/GameValueObjects.cs": "partial",
+          "backend/src/StrategicGame.Domain/ValueObjects/InventoryValueObjects.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Configuration/StrategicGameOptions.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261125224242_InitialCreate.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261126232842_EntryFlowCompatibility.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261127210000_WorldScopedCountryContinuity.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261128022058_EconomicConfigurationFoundation.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261128110222_TreasuryPersistenceFoundation.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261128134457_ResourceInventoryStoragePersistence.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261129114620_FactoryPersistenceInitialOwnership.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261129153014_WorldIdForeignKeyCompatibility.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261130154953_DurableFactoryFunding.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261201001054_Task16R7ACurrentStatePersistence.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261201085627_Task16R7BFactoryFundingLifecycle.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/20261202005005_Task16Sec04SessionRevocationAuthority.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Migrations/StrategicGameDbContextModelSnapshot.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Config/Infrastructure/EconomicConfigurationService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Config/Infrastructure/Seed/EconomicConfigurationSeedData.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Config/Infrastructure/Seed/EconomicConfigurationSeeder.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Construction/Infrastructure/FactoryParameterResolver.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Countries/Infrastructure/CountryInitializationService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/ConversionRateProvider.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/DependencyInjection/EconomicServiceRegistrations.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/EconomicSettlementService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/FactoryService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/InventoryService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/ResourceProductionCalculator.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/StorageCalculator.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/TreasuryService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Economy/Infrastructure/WarehouseService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/BCryptPasswordHasher.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/EfCoreSessionRevocationStore.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/JwtTokenGenerator.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/SessionRevocationRetentionService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/Authentication/SessionRevocationStore.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Identity/Infrastructure/DependencyInjection/IdentityServiceRegistrations.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Modules/Worlds/Infrastructure/GameClockService.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EconomicConfigurationConfigurations.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/EntityConfigurations.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/Configurations/SessionConfigurations.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/DesignTimeDbContextFactory.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/Repositories/RepositoryImplementations.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/StrategicGameDbContext.cs": "partial",
+          "backend/src/StrategicGame.Infrastructure/Persistence/UnitOfWork.cs": "partial",
+          "backend/tests/StrategicGame.Tests/EconomicConfigurationTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/EconomicStartupRegistrationTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/FactoryPersistenceTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/GuestLoginPersistenceTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/HandlersTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/InventoryPersistenceTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/InventoryStartupRegistrationTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/LogoutSessionTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/TreasuryPersistenceTests.cs": "partial",
+          "backend/tests/StrategicGame.Tests/WorldScopedContinuityTests.cs": "partial"
+        }
+      },
+      "typescript": {
+        "available": true,
+        "provider": "typescript",
+        "provider_version": "1.3.1",
+        "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+        "schema": "upi-semantic/1",
+        "app_dir": "apps/web",
+        "candidates": 51,
+        "cached": 0,
+        "analyzed": 51,
+        "batches": 1,
+        "records_written": 51,
+        "relations": 3326,
+        "endpoints": 3,
+        "unresolved": 99,
+        "errors": [],
+        "elapsed_seconds": 7.479,
+        "full_reindex_reason": "typescript-program-changed",
+        "typescript_version": "5.9.3",
+        "node_version": "v24.18.0",
+        "diagnostics": {
+          "total": 51,
+          "fresh": 51,
+          "legacy": 0,
+          "stale": 0,
+          "orphaned": 0,
+          "incompatible": 0,
+          "corrupt": 0
+        },
+        "enabled": true
+      }
+    },
+    "semantic_cache": {
+      "enabled": true,
+      "providers": {
+        "csharp": {
+          "enabled": true,
+          "cache_dir": "docs/architecture/semantic-cache/csharp",
+          "purgeable": true,
+          "records": 112,
+          "fresh": 112,
+          "stale": 0,
+          "orphaned": 0,
+          "invalidated": 0,
+          "incompatible": 0,
+          "legacy": 0,
+          "removed": 0,
+          "invalid_json": 0,
+          "by_status": {
+            "partial": 100,
+            "ok": 12
+          },
+          "errors": []
+        },
+        "typescript": {
+          "enabled": true,
+          "cache_dir": "docs/architecture/semantic-cache/typescript",
+          "purgeable": true,
+          "records": 51,
+          "fresh": 51,
+          "stale": 0,
+          "orphaned": 0,
+          "invalidated": 0,
+          "incompatible": 0,
+          "legacy": 0,
+          "removed": 0,
+          "invalid_json": 0,
+          "by_status": {
+            "ok": 51
+          },
+          "errors": []
+        }
+      },
+      "removed_total": 0,
+      "stale_total": 0
+    }
+  }
+}
+
+
+=== stderr ===

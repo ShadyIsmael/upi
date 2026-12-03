@@ -1,0 +1,73 @@
+{
+  "cache_dir": "C:\\p33a\\cache\\indexes\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\a4a6f7c2ae5a908becf8b2aa3812711e601f68125e66491536a40937020e1bf2",
+  "cache_key": "a4a6f7c2ae5a908becf8b2aa3812711e601f68125e66491536a40937020e1bf2",
+  "conditions": {
+    "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+    "dotnet": "C:\\Program Files\\dotnet\\dotnet.EXE",
+    "dotnet_version": "11.0.100",
+    "engine_fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "node_version": "v24.18.0",
+    "nuget_packages": "C:\\Users\\shady\\.nuget\\packages",
+    "python": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "python_version": "3.12.14",
+    "source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+    "typescript_declared": "7.0.2",
+    "typescript_source": "harness-typescript-5",
+    "typescript_supplied": "5.9.3"
+  },
+  "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+  "created_at": "2026-12-03T13:35:30Z",
+  "csharp_build": {
+    "built": true,
+    "dll": "C:\\p33a\\cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+    "exit_code": 0,
+    "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\_engine\\csharp-analyzer-build.log",
+    "present": true,
+    "seconds": 2.0933,
+    "timed_out": false
+  },
+  "engine_fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+  "engine_revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+  "errors": [],
+  "index_init_log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\index-init.log",
+  "index_reuse_seconds": 0.7546,
+  "index_validate_log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\index-validate.log",
+  "indexed_edges": 2454,
+  "indexed_files": 178,
+  "indexed_symbols": 1875,
+  "init_seconds": 47.2481,
+  "mtime_alignment": {
+    "aligned": 178,
+    "errors": [],
+    "missing": 0,
+    "snapshot": "20261203T133524-482c935"
+  },
+  "provider_conditions_sha256": "a4a6f7c2ae5a908becf8b2aa3812711e601f68125e66491536a40937020e1bf2",
+  "reference_set_sha256": "de91df0a1b7437888561cccd97ca162306b22b9a588d719c7ab86f188381d417",
+  "repository": "strategic-game",
+  "reuse_validate_exit_code": 0,
+  "reuse_validate_ok": true,
+  "reuse_validate_seconds": 1.2055,
+  "reused": true,
+  "snapshot": "20261203T133524-482c935",
+  "source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+  "status": "ok",
+  "structural_integrity": {
+    "checks": [
+      "manifest-schema",
+      "config-hash",
+      "engine-version",
+      "graph-version",
+      "edge-endpoints",
+      "symbol-owners",
+      "source-freshness"
+    ],
+    "errors": [],
+    "ok": true,
+    "warnings": []
+  },
+  "validate_exit_code": 0,
+  "validate_seconds": 1.3363,
+  "warnings": []
+}

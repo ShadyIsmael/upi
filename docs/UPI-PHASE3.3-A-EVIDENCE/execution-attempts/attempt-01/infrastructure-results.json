@@ -1,0 +1,81 @@
+{
+  "created_at_utc": "2026-12-03T12:28:26Z",
+  "engine_revisions": {
+    "baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+    "candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b"
+  },
+  "mode": "infrastructure-smoke",
+  "repositories": {
+    "pmo": "C:\\Projects\\pmo",
+    "strategic-game": "C:\\Projects\\strategic-game"
+  },
+  "runs": {
+    "baseline": {
+      "pmo": {
+        "_repository_aggregate": {
+          "index_initialization_seconds": null,
+          "max_warm_route_seconds": null,
+          "median_warm_route_seconds": null,
+          "p95_warm_route_seconds": null,
+          "warm_route_count": 0
+        },
+        "pmo-infrastructure-smoke": {
+          "error": "FileNotFoundError: [WinError 206] The filename or extension is too long: 'C:\\\\Users\\\\shady\\\\AppData\\\\Local\\\\Packages\\\\OpenAI.Codex_2p2nqsd0c76g0\\\\AC\\\\#!sandbox.{30b7a270-b935-47eb-919a-a108c781b533}\\\\Temp\\\\upi-phase33a-cache\\\\engines\\\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\\\benchmarks\\\\fixtures\\\\orders-demo\\\\backend\\\\src\\\\Billing.Application'",
+          "scenario": "pmo-infrastructure-smoke",
+          "status": "infrastructure-error",
+          "task": "Trace uploading a new project document version from the UI through API persistence and permission checks."
+        }
+      },
+      "strategic-game": {
+        "_repository_aggregate": {
+          "index_initialization_seconds": null,
+          "max_warm_route_seconds": null,
+          "median_warm_route_seconds": null,
+          "p95_warm_route_seconds": null,
+          "warm_route_count": 0
+        },
+        "strategic-game-infrastructure-smoke": {
+          "error": "FileNotFoundError: [WinError 206] The filename or extension is too long: 'C:\\\\Users\\\\shady\\\\AppData\\\\Local\\\\Packages\\\\OpenAI.Codex_2p2nqsd0c76g0\\\\AC\\\\#!sandbox.{30b7a270-b935-47eb-919a-a108c781b533}\\\\Temp\\\\upi-phase33a-cache\\\\engines\\\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\\\benchmarks\\\\fixtures\\\\orders-demo\\\\backend\\\\src\\\\Billing.Application'",
+          "scenario": "strategic-game-infrastructure-smoke",
+          "status": "infrastructure-error",
+          "task": "Trace how treasury settlement updates factory operating-cost funding for a country."
+        }
+      }
+    },
+    "candidate": {
+      "pmo": {
+        "_repository_aggregate": {
+          "index_initialization_seconds": null,
+          "max_warm_route_seconds": null,
+          "median_warm_route_seconds": null,
+          "p95_warm_route_seconds": null,
+          "warm_route_count": 0
+        },
+        "pmo-infrastructure-smoke": {
+          "error": "FileNotFoundError: [WinError 206] The filename or extension is too long: 'C:\\\\Users\\\\shady\\\\AppData\\\\Local\\\\Packages\\\\OpenAI.Codex_2p2nqsd0c76g0\\\\AC\\\\#!sandbox.{30b7a270-b935-47eb-919a-a108c781b533}\\\\Temp\\\\upi-phase33a-cache\\\\engines\\\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\\\benchmarks\\\\fixtures\\\\orders-demo\\\\backend\\\\src\\\\Billing.Application'",
+          "scenario": "pmo-infrastructure-smoke",
+          "status": "infrastructure-error",
+          "task": "Trace uploading a new project document version from the UI through API persistence and permission checks."
+        }
+      },
+      "strategic-game": {
+        "_repository_aggregate": {
+          "index_initialization_seconds": null,
+          "max_warm_route_seconds": null,
+          "median_warm_route_seconds": null,
+          "p95_warm_route_seconds": null,
+          "warm_route_count": 0
+        },
+        "strategic-game-infrastructure-smoke": {
+          "error": "FileNotFoundError: [WinError 206] The filename or extension is too long: 'C:\\\\Users\\\\shady\\\\AppData\\\\Local\\\\Packages\\\\OpenAI.Codex_2p2nqsd0c76g0\\\\AC\\\\#!sandbox.{30b7a270-b935-47eb-919a-a108c781b533}\\\\Temp\\\\upi-phase33a-cache\\\\engines\\\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\\\benchmarks\\\\fixtures\\\\orders-demo\\\\backend\\\\src\\\\Billing.Application'",
+          "scenario": "strategic-game-infrastructure-smoke",
+          "status": "infrastructure-error",
+          "task": "Trace how treasury settlement updates factory operating-cost funding for a country."
+        }
+      }
+    }
+  },
+  "scenario_file_sha256": null,
+  "schema": "upi-phase33a-results/1",
+  "updated_at_utc": "2026-12-03T12:28:28Z"
+}

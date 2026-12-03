@@ -1,0 +1,73 @@
+{
+  "cache_dir": "C:\\p33a\\resume-cache\\indexes\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\0b87c34558034fab45ab275514d068b8d6b957cd212a188f15211d12a29afb52",
+  "cache_key": "0b87c34558034fab45ab275514d068b8d6b957cd212a188f15211d12a29afb52",
+  "conditions": {
+    "config_sha256": "c5535fe115b0d10364606b43fc9fdd3b844ecc79232b7b994879ec32553ec20c",
+    "dotnet": "C:\\Program Files\\dotnet\\dotnet.EXE",
+    "dotnet_version": "11.0.100",
+    "engine_fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "node_version": "v24.18.0",
+    "nuget_packages": "C:\\Users\\shady\\.nuget\\packages",
+    "python": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "python_version": "3.12.14",
+    "source_snapshot_sha256": "27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c",
+    "typescript_declared": null,
+    "typescript_source": null,
+    "typescript_supplied": null
+  },
+  "config_sha256": "c5535fe115b0d10364606b43fc9fdd3b844ecc79232b7b994879ec32553ec20c",
+  "created_at": "2026-12-03T13:36:47Z",
+  "csharp_build": {
+    "built": true,
+    "dll": "C:\\p33a\\resume-cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+    "exit_code": 0,
+    "log": "C:\\p33a\\resume-demo2\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\_engine\\csharp-analyzer-build.log",
+    "present": true,
+    "seconds": 1.7051,
+    "timed_out": false
+  },
+  "engine_fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+  "engine_revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+  "errors": [],
+  "index_init_log": "C:\\p33a\\resume-demo\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\index-init.log",
+  "index_reuse_seconds": 0.1159,
+  "index_validate_log": "C:\\p33a\\resume-demo\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\index-validate.log",
+  "indexed_edges": 0,
+  "indexed_files": 1,
+  "indexed_symbols": 2,
+  "init_seconds": 1.4481,
+  "mtime_alignment": {
+    "aligned": 1,
+    "errors": [],
+    "missing": 0,
+    "snapshot": "20261203T133646-7f4a69d"
+  },
+  "provider_conditions_sha256": "0b87c34558034fab45ab275514d068b8d6b957cd212a188f15211d12a29afb52",
+  "reference_set_sha256": "6cc3f589518c0fb4c124e546cb8b559a86eca9d60e8a9a590dc1f5d772229e6a",
+  "repository": "selftest",
+  "reuse_validate_exit_code": 0,
+  "reuse_validate_ok": true,
+  "reuse_validate_seconds": 0.8015,
+  "reused": true,
+  "snapshot": "20261203T133646-7f4a69d",
+  "source_snapshot_sha256": "27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c",
+  "status": "ok",
+  "structural_integrity": {
+    "checks": [
+      "manifest-schema",
+      "config-hash",
+      "engine-version",
+      "graph-version",
+      "edge-endpoints",
+      "symbol-owners",
+      "source-freshness"
+    ],
+    "errors": [],
+    "ok": true,
+    "warnings": []
+  },
+  "validate_exit_code": 0,
+  "validate_seconds": 1.0164,
+  "warnings": []
+}

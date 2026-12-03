@@ -68,6 +68,65 @@ by path) and aggregate metrics. Two consecutive runs produce a byte-identical
 `retrieval` payload and the same `retrieval_sha256`; only the separate
 `runtime` block (wall clock, per-route seconds, interpreter path) differs.
 
+## Phase 3.3-A isolated comparison harness
+
+`phase33a_harness.py` is the reproducible, resumable harness used for the
+Phase 3.3-A infrastructure smoke test. It is separate from the exposed
+orders-demo regression harness above and does **not** replace it.
+
+It compares two frozen UPI engine revisions over identical application source
+snapshots:
+
+```bash
+python benchmarks/phase33a_harness.py \
+  --engine baseline=0704ab8cbe2140946742c25fc9f3966f4d8e5512 \
+  --engine candidate=edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b \
+  --repository pmo=C:\Projects\pmo \
+  --repository strategic-game=C:\Projects\strategic-game \
+  --scenarios benchmarks/phase33a_smoke_scenarios.json \
+  --typescript-5-source C:\Projects\pmo\apps\web-react\node_modules\typescript \
+  --cache-dir C:\p33a\cache
+```
+
+Rules the harness enforces:
+
+- Engines are extracted from `git archive <revision>`; the working tree and its
+  uncommitted files are never used as a benchmark engine.
+- Each repository is staged once and both engines receive a byte-identical copy;
+  the materialized tree hash must equal the staged hash. Source repositories are
+  only read. Embedded `tools/upi/upi.py` files are excluded; the canonical
+  extracted `upi.py` is invoked.
+- One index is created per compatible engine/repository/configuration/provider
+  condition and verified with `upi.py validate`. Reuse requires a matching
+  cache key and structural integrity. After a verified reuse, isolated source
+  mtimes are aligned to the index metadata so a warm route does not re-parse
+  unchanged files merely because the snapshot was copied.
+- Every route is a subprocess with an explicit timeout. Timeouts and failures
+  are recorded separately from successful warm routes.
+- Full raw route manifests, enriched scoring inputs, per-scenario result files,
+  and stdout/stderr logs are persisted immediately. `state.json` makes the run
+  resumable.
+- Cold index initialization is timed separately from warm routing. Median, P95
+  and maximum warm-route latency use a deterministic nearest-rank percentile.
+- Hard-budget evidence is recorded for every successful route, including
+  infrastructure-only routes that carry no retrieval labels. The check verifies
+  that source reading does not exceed the available cap and that the available
+  cap does not exceed 60% of the requested budget.
+- `--no-resume` forces a fresh index; the default resumes only verified work.
+
+`benchmark_scoring.py` performs only bounded, independently labeled scoring.
+It never reads the routing engine and never influences a route. Labels must be
+supplied by a separate scenario file; the smoke scenarios in
+`phase33a_smoke_scenarios.json` are infrastructure-only and contain no answers.
+
+The public regression tests for both modules are `tests/test_benchmark_scoring.py`
+and `tests/test_phase33a_harness.py`. A deterministic, machine-readable scoring
+check is available without any repository access:
+
+```bash
+python benchmarks/phase33a_scoring_verification.py --output scoring-verification.json
+```
+
 ## Fixture design
 
 - Modules: `orders` (backend `Orders.*` + `features/orders`), `catalog`

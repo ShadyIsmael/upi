@@ -1,0 +1,231 @@
+{
+  "record": {
+    "command": [
+      "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "C:\\p33a\\cache\\engines\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\upi.py",
+      "status",
+      "--root",
+      "C:\\p33a\\cache\\work\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\repo"
+    ],
+    "completed": true,
+    "cwd": "C:\\p33a\\cache\\engines\\0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+    "exit_code": 0,
+    "label": "provider-status",
+    "seconds": 1.115,
+    "started_at": "2026-12-03T14:05:31Z",
+    "timed_out": false,
+    "timeout_seconds": 900.0
+  },
+  "status": {
+    "completeness_note": "ok=true means the index is structurally coherent. It does not mean semantic coverage is complete or that execution paths are proven.",
+    "edges": 2454,
+    "errors": [],
+    "files": 178,
+    "ok": true,
+    "semantic_coverage": {
+      "basis": "Semantic coverage is reported separately from structural integrity; it is never inferred to be complete from a valid index.",
+      "coverage": {
+        "coverage_percent": 97.6,
+        "eligible_files": 166,
+        "graph_edges": 4482,
+        "providers": {
+          "csharp": {
+            "coverage_percent": 100.0,
+            "eligible_files": 112,
+            "recorded_files": 112
+          },
+          "typescript": {
+            "coverage_percent": 92.6,
+            "eligible_files": 54,
+            "recorded_files": 50
+          }
+        },
+        "recorded_files": 162,
+        "semantic_edges": 1966,
+        "semantic_edges_by_confidence": {
+          "compiler-confirmed": 1764,
+          "inferred": 150,
+          "statically-extracted": 52
+        },
+        "semantic_edges_by_provider": {
+          "csharp": 727,
+          "typescript": 1239
+        }
+      },
+      "coverage_limits": [
+        "Semantic coverage is 162/166 eligible source files; files without records route on heuristic evidence only.",
+        "Unresolved semantic facts remain: analyzer-limitation=200.",
+        "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+      ],
+      "enabled": true,
+      "execution_path_complete": false,
+      "provider_fingerprint_changes": [],
+      "providers": {
+        "csharp": {
+          "availability_basis": "provider-status",
+          "available": true,
+          "configured": true,
+          "coverage": {
+            "coverage_percent": 100.0,
+            "eligible_files": 112,
+            "recorded_files": 112
+          },
+          "degradation": {
+            "degraded": false,
+            "detail": "",
+            "kind": null,
+            "remediation": ""
+          },
+          "edges": 727,
+          "edges_by_confidence": {
+            "compiler-confirmed": 1764,
+            "inferred": 150,
+            "statically-extracted": 52
+          },
+          "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+          "installed": true,
+          "last_executed": "2026-12-03T13:20:35+00:00",
+          "operational": true,
+          "operational_reported": true,
+          "previously_executed": true,
+          "provider_errors": [],
+          "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+          "provider_version": "1.3.1",
+          "reason": null,
+          "records_cached": 112,
+          "records_fresh": 112,
+          "records_incompatible": 0,
+          "records_invalidated": 0,
+          "records_legacy": 0,
+          "records_orphaned": 0,
+          "records_removed": 0,
+          "records_stale": 0,
+          "refresh": {
+            "analyzed": 112,
+            "dependency_closure": 0,
+            "reason": "content-changed",
+            "removed_seeds": 0
+          },
+          "status": "operational"
+        },
+        "typescript": {
+          "availability_basis": "provider-status",
+          "available": true,
+          "configured": true,
+          "coverage": {
+            "coverage_percent": 92.6,
+            "eligible_files": 54,
+            "recorded_files": 50
+          },
+          "degradation": {
+            "degraded": false,
+            "detail": "",
+            "kind": null,
+            "remediation": ""
+          },
+          "edges": 1239,
+          "edges_by_confidence": {
+            "compiler-confirmed": 1764,
+            "inferred": 150,
+            "statically-extracted": 52
+          },
+          "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+          "installed": true,
+          "last_executed": "2026-12-03T13:20:41+00:00",
+          "operational": true,
+          "operational_reported": true,
+          "previously_executed": true,
+          "provider_errors": [],
+          "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+          "provider_version": "1.3.1",
+          "reason": null,
+          "records_cached": 51,
+          "records_fresh": 51,
+          "records_incompatible": 0,
+          "records_invalidated": 0,
+          "records_legacy": 0,
+          "records_orphaned": 0,
+          "records_removed": 0,
+          "records_stale": 0,
+          "refresh": {
+            "analyzed": 51,
+            "full_reindex_reason": "typescript-program-changed"
+          },
+          "status": "operational"
+        }
+      },
+      "providers_configured": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_installed": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_operational": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_previously_executed": [
+        "csharp",
+        "typescript"
+      ],
+      "records": {
+        "records_cached": 163,
+        "records_fresh": 163,
+        "records_incompatible": 0,
+        "records_invalidated": 0,
+        "records_legacy": 0,
+        "records_orphaned": 0,
+        "records_removed": 0,
+        "records_stale": 0
+      },
+      "semantic_complete": false,
+      "status": "operational",
+      "unresolved": {
+        "by_class": {
+          "analyzer-limitation": 200,
+          "dynamic-reference": 0,
+          "external-dependency": 0,
+          "genuine-defect": 0,
+          "missing-symbol": 0,
+          "stale-data": 0,
+          "unclassified": 0,
+          "unsupported-syntax": 0
+        },
+        "examples": {
+          "analyzer-limitation": [
+            {
+              "detail": "compilation diagnostics reported errors for this file; some symbols may be unresolved",
+              "file": "backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommand.cs",
+              "kind": "partial-compilation",
+              "line": null
+            }
+          ]
+        },
+        "stale_records": 0,
+        "total": 200
+      },
+      "warnings": []
+    },
+    "snapshot": "20261203T132049-c178cd7",
+    "structural_integrity": {
+      "checks": [
+        "manifest-schema",
+        "config-hash",
+        "engine-version",
+        "graph-version",
+        "edge-endpoints",
+        "symbol-owners",
+        "source-freshness"
+      ],
+      "errors": [],
+      "ok": true,
+      "warnings": []
+    },
+    "symbols": 1875,
+    "warnings": []
+  },
+  "stderr_tail": "",
+  "stdout_tail": "dation\": {\n          \"degraded\": false,\n          \"detail\": \"\",\n          \"kind\": null,\n          \"remediation\": \"\"\n        },\n        \"edges\": 1239,\n        \"edges_by_confidence\": {\n          \"compiler-confirmed\": 1764,\n          \"inferred\": 150,\n          \"statically-extracted\": 52\n        },\n        \"fingerprint\": \"87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0\",\n        \"installed\": true,\n        \"last_executed\": \"2026-12-03T13:20:41+00:00\",\n        \"operational\": true,\n        \"operational_reported\": true,\n        \"previously_executed\": true,\n        \"provider_errors\": [],\n        \"provider_fingerprint\": \"05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c\",\n        \"provider_version\": \"1.3.1\",\n        \"reason\": null,\n        \"records_cached\": 51,\n        \"records_fresh\": 51,\n        \"records_incompatible\": 0,\n        \"records_invalidated\": 0,\n        \"records_legacy\": 0,\n        \"records_orphaned\": 0,\n        \"records_removed\": 0,\n        \"records_stale\": 0,\n        \"refresh\": {\n          \"analyzed\": 51,\n          \"full_reindex_reason\": \"typescript-program-changed\"\n        },\n        \"status\": \"operational\"\n      }\n    },\n    \"providers_operational\": [\n      \"csharp\",\n      \"typescript\"\n    ],\n    \"providers_configured\": [\n      \"csharp\",\n      \"typescript\"\n    ],\n    \"providers_installed\": [\n      \"csharp\",\n      \"typescript\"\n    ],\n    \"providers_previously_executed\": [\n      \"csharp\",\n      \"typescript\"\n    ],\n    \"provider_fingerprint_changes\": [],\n    \"records\": {\n      \"records_cached\": 163,\n      \"records_fresh\": 163,\n      \"records_incompatible\": 0,\n      \"records_invalidated\": 0,\n      \"records_legacy\": 0,\n      \"records_orphaned\": 0,\n      \"records_removed\": 0,\n      \"records_stale\": 0\n    },\n    \"coverage\": {\n      \"coverage_percent\": 97.6,\n      \"eligible_files\": 166,\n      \"graph_edges\": 4482,\n      \"providers\": {\n        \"csharp\": {\n          \"coverage_percent\": 100.0,\n          \"eligible_files\": 112,\n          \"recorded_files\": 112\n        },\n        \"typescript\": {\n          \"coverage_percent\": 92.6,\n          \"eligible_files\": 54,\n          \"recorded_files\": 50\n        }\n      },\n      \"recorded_files\": 162,\n      \"semantic_edges\": 1966,\n      \"semantic_edges_by_confidence\": {\n        \"compiler-confirmed\": 1764,\n        \"inferred\": 150,\n        \"statically-extracted\": 52\n      },\n      \"semantic_edges_by_provider\": {\n        \"csharp\": 727,\n        \"typescript\": 1239\n      }\n    },\n    \"unresolved\": {\n      \"by_class\": {\n        \"analyzer-limitation\": 200,\n        \"dynamic-reference\": 0,\n        \"external-dependency\": 0,\n        \"genuine-defect\": 0,\n        \"missing-symbol\": 0,\n        \"stale-data\": 0,\n        \"unclassified\": 0,\n        \"unsupported-syntax\": 0\n      },\n      \"examples\": {\n        \"analyzer-limitation\": [\n          {\n            \"detail\": \"compilation diagnostics reported errors for this file; some symbols may be unresolved\",\n            \"file\": \"backend/src/StrategicGame.Application/Modules/Identity/Application/Register/RegisterPlayerCommand.cs\",\n            \"kind\": \"partial-compilation\",\n            \"line\": null\n          }\n        ]\n      },\n      \"stale_records\": 0,\n      \"total\": 200\n    },\n    \"coverage_limits\": [\n      \"Semantic coverage is 162/166 eligible source files; files without records route on heuristic evidence only.\",\n      \"Unresolved semantic facts remain: analyzer-limitation=200.\",\n      \"A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring.\"\n    ],\n    \"semantic_complete\": false,\n    \"execution_path_complete\": false,\n    \"basis\": \"Semantic coverage is reported separately from structural integrity; it is never inferred to be complete from a valid index.\",\n    \"warnings\": []\n  },\n  \"completeness_note\": \"ok=true means the index is structurally coherent. It does not mean semantic coverage is complete or that execution paths are proven.\"\n}\n"
+}

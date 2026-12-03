@@ -1,0 +1,13 @@
+{
+  "engine": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+  "index_docs_sha256_after": "022f82aa5242b7e93d9bbe79c54c9f4cf8612a9a498e6db7d24715fb7d1440c4",
+  "index_docs_sha256_before": "022f82aa5242b7e93d9bbe79c54c9f4cf8612a9a498e6db7d24715fb7d1440c4",
+  "index_snapshot": "20261203T132049-c178cd7",
+  "index_updated": false,
+  "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\strategic-game-infrastructure-smokereuse-probe.json",
+  "repository": "strategic-game",
+  "reused": true,
+  "route_seconds": 2.886,
+  "scenario_id": "strategic-game-infrastructure-smoke",
+  "status": "ok"
+}

@@ -1,0 +1,1715 @@
+{
+  "completion_gate": {
+    "benchmark_infrastructure": "READY",
+    "blocker": "C:\\Projects\\upi\\.git is read-only under the active filesystem permission profile; sandbox approval for broader access is automatically rejected.",
+    "commit_id": null,
+    "final_upi_refresh": {
+      "exit_code": 0,
+      "files": 61,
+      "snapshot": "20261203T144103-95faff3",
+      "structural_edges": 177,
+      "symbols": 771
+    },
+    "final_upi_validate": {
+      "exit_code": 0,
+      "ok": true,
+      "structural_errors": 0,
+      "warnings": 0
+    },
+    "local_git_commit": "BLOCKED",
+    "task_status": "PARTIAL COMPLETION",
+    "workspace_write_access": "VERIFIED"
+  },
+  "conditions": {
+    "dotnet": "C:\\Program Files\\dotnet\\dotnet.EXE",
+    "index_timeout_seconds": 2400.0,
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "python": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "python_version": "3.12.14",
+    "route_timeout_seconds": 300.0,
+    "typescript_5_source": "C:\\Projects\\pmo\\apps\\web-react\\node_modules\\typescript",
+    "validate_timeout_seconds": 900.0
+  },
+  "engines": {
+    "baseline": {
+      "archive_sha256": "63a3ef07d7f10d849e5f997a239f646bdc8c0f9bd317bf9641ebd42761ee2ea8",
+      "directory": "C:\\p33a\\cache\\engines\\0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "engine_version": "1.3.1",
+      "fingerprint": "6d3cba08654becbe5b07bb6e1924c8e1ec0d6d7e7d8c04e05c7fd63785c49a29",
+      "label": "baseline",
+      "revision": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "spec": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "upi_py_sha256": "666f3c5fa43a3c8001be77115d35350efd87b6181fcd13cb01e52ff36422293f"
+    },
+    "candidate": {
+      "archive_sha256": "387b63f0a25cf210b2b3beded7330cc71f30649d086bb6cb436e36f194f4ee62",
+      "directory": "C:\\p33a\\cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "engine_version": "1.3.1",
+      "fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+      "label": "candidate",
+      "revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "spec": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "upi_py_sha256": "cb243fff329d5b97fae7303e65f0edad9d6aa60bd7372038311efad26c88170d"
+    }
+  },
+  "generated_at": "2026-12-03T14:09:22Z",
+  "phase": "UPI Phase 3.3-A",
+  "reference_set": {
+    "executed_scenario_count": 2,
+    "path": "benchmarks\\phase33a_smoke_scenarios.json",
+    "scenario_count": 2,
+    "sha256": "de91df0a1b7437888561cccd97ca162306b22b9a588d719c7ab86f188381d417"
+  },
+  "repositories": {
+    "0704ab8cbe2140946742c25fc9f3966f4d8e5512:pmo": {
+      "app_dir": "apps/web-react",
+      "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+      "dependency_snapshot_sha256": "bf0fa7d874fa01cb0f9b7c010623d88c80bc1144bcd03c59567ea987ec549e45",
+      "engine_revision": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "file_count": 2683,
+      "git_head": "04231dcd85684e5e70e7094e3335e8f5e9018c4f",
+      "isolated_path": "C:\\p33a\\cache\\work\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\repo",
+      "materialized_source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "repository": "pmo",
+      "skipped_embedded_engine_files": [
+        "tools/upi/acceptance_phase3/README.md",
+        "tools/upi/acceptance_phase3/SEALED.json",
+        "tools/upi/acceptance_phase3/dev_scenarios.json",
+        "tools/upi/acceptance_phase3/run_acceptance.py",
+        "tools/upi/acceptance_phase3/scenarios.json",
+        "tools/upi/acceptance_phase3/score.py",
+        "tools/upi/benchmark.py",
+        "tools/upi/benchmark_flows.json",
+        "tools/upi/execution_flow.py",
+        "tools/upi/execution_graph.py",
+        "tools/upi/graphify_provider.py",
+        "tools/upi/semantic/csharp/Analyzer.cs",
+        "tools/upi/semantic/csharp/Program.cs",
+        "tools/upi/semantic/csharp/SemanticAnalyzer.cs",
+        "tools/upi/semantic/csharp/UpiSemantic.csproj",
+        "tools/upi/semantic/typescript/analyze.mjs",
+        "tools/upi/semantic_cs.py",
+        "tools/upi/semantic_ts.py",
+        "tools/upi/tests/test_upi.py",
+        "tools/upi/upi.ps1",
+        "tools/upi/upi.py"
+      ],
+      "skipped_generated_entries": [
+        ".agents",
+        ".aider.tags.cache.v4",
+        ".codex",
+        ".cursor",
+        ".devin",
+        ".git",
+        ".kilo",
+        ".kilocode",
+        ".opencode",
+        ".playwright-mcp",
+        ".semgrep",
+        ".tmp",
+        ".vscode",
+        "__pycache__",
+        "apps/api/artifacts",
+        "apps/api/bin",
+        "apps/api/src/NEXUS.Api/.verification",
+        "apps/api/src/NEXUS.Api/artifacts",
+        "apps/api/src/NEXUS.Api/bin",
+        "apps/api/src/NEXUS.Api/obj",
+        "apps/api/src/NEXUS.Modules.AIPlanning/.api-current",
+        "apps/api/src/NEXUS.Modules.AIPlanning/.verification",
+        "apps/api/src/NEXUS.Modules.AIPlanning/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.AIPlanning/bin",
+        "apps/api/src/NEXUS.Modules.AIPlanning/obj",
+        "apps/api/src/NEXUS.Modules.Approvals/.api-current",
+        "apps/api/src/NEXUS.Modules.Approvals/.verification",
+        "apps/api/src/NEXUS.Modules.Approvals/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Approvals/bin",
+        "apps/api/src/NEXUS.Modules.Approvals/obj",
+        "apps/api/src/NEXUS.Modules.Audit/.verification",
+        "apps/api/src/NEXUS.Modules.Audit/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Audit/bin",
+        "apps/api/src/NEXUS.Modules.Audit/obj",
+        "apps/api/src/NEXUS.Modules.CostManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.CostManagement/.verification",
+        "apps/api/src/NEXUS.Modules.CostManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.CostManagement/bin",
+        "apps/api/src/NEXUS.Modules.CostManagement/obj",
+        "apps/api/src/NEXUS.Modules.Documents/.verification",
+        "apps/api/src/NEXUS.Modules.Documents/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Documents/bin",
+        "apps/api/src/NEXUS.Modules.Documents/obj",
+        "apps/api/src/NEXUS.Modules.Identity/.api-current",
+        "apps/api/src/NEXUS.Modules.Identity/.verification",
+        "apps/api/src/NEXUS.Modules.Identity/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Identity/bin",
+        "apps/api/src/NEXUS.Modules.Identity/obj",
+        "apps/api/src/NEXUS.Modules.Integrations/.api-current",
+        "apps/api/src/NEXUS.Modules.Integrations/.verification",
+        "apps/api/src/NEXUS.Modules.Integrations/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Integrations/bin",
+        "apps/api/src/NEXUS.Modules.Integrations/obj",
+        "apps/api/src/NEXUS.Modules.IssueManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.IssueManagement/.verification",
+        "apps/api/src/NEXUS.Modules.IssueManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.IssueManagement/bin",
+        "apps/api/src/NEXUS.Modules.IssueManagement/obj",
+        "apps/api/src/NEXUS.Modules.Meetings/.api-current",
+        "apps/api/src/NEXUS.Modules.Meetings/.verification",
+        "apps/api/src/NEXUS.Modules.Meetings/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Meetings/bin",
+        "apps/api/src/NEXUS.Modules.Meetings/obj",
+        "apps/api/src/NEXUS.Modules.Notifications/.api-current",
+        "apps/api/src/NEXUS.Modules.Notifications/.verification",
+        "apps/api/src/NEXUS.Modules.Notifications/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Notifications/bin",
+        "apps/api/src/NEXUS.Modules.Notifications/obj",
+        "apps/api/src/NEXUS.Modules.Organization/.api-current",
+        "apps/api/src/NEXUS.Modules.Organization/.verification",
+        "apps/api/src/NEXUS.Modules.Organization/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Organization/bin",
+        "apps/api/src/NEXUS.Modules.Organization/obj",
+        "apps/api/src/NEXUS.Modules.PluginManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.PluginManagement/.verification",
+        "apps/api/src/NEXUS.Modules.PluginManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.PluginManagement/bin",
+        "apps/api/src/NEXUS.Modules.PluginManagement/obj",
+        "apps/api/src/NEXUS.Modules.Portfolio/.api-current",
+        "apps/api/src/NEXUS.Modules.Portfolio/.verification",
+        "apps/api/src/NEXUS.Modules.Portfolio/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Portfolio/bin",
+        "apps/api/src/NEXUS.Modules.Portfolio/obj",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/.verification",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/bin",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/obj",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/.verification",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/bin",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/obj",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/.api-current",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/.verification",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/bin",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/obj",
+        "apps/api/src/NEXUS.Modules.Reporting/.api-current",
+        "apps/api/src/NEXUS.Modules.Reporting/.verification",
+        "apps/api/src/NEXUS.Modules.Reporting/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Reporting/bin",
+        "apps/api/src/NEXUS.Modules.Reporting/obj",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/.verification",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/bin",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/obj",
+        "apps/api/src/NEXUS.Modules.RiskManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.RiskManagement/.verification",
+        "apps/api/src/NEXUS.Modules.RiskManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.RiskManagement/bin",
+        "apps/api/src/NEXUS.Modules.RiskManagement/obj",
+        "apps/api/src/NEXUS.Modules.WorkItems/.api-current",
+        "apps/api/src/NEXUS.Modules.WorkItems/.verification",
+        "apps/api/src/NEXUS.Modules.WorkItems/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.WorkItems/bin",
+        "apps/api/src/NEXUS.Modules.WorkItems/obj",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/.verification",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/bin",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/obj",
+        "apps/api/src/NEXUS.Persistence/.verification",
+        "apps/api/src/NEXUS.Persistence/apps/api/artifacts",
+        "apps/api/src/NEXUS.Persistence/bin",
+        "apps/api/src/NEXUS.Persistence/obj",
+        "apps/api/src/NEXUS.SharedKernel/.verification",
+        "apps/api/src/NEXUS.SharedKernel/apps/api/artifacts",
+        "apps/api/src/NEXUS.SharedKernel/bin",
+        "apps/api/src/NEXUS.SharedKernel/obj",
+        "apps/api/tests/NEXUS.Api.Tests/.verification",
+        "apps/api/tests/NEXUS.Api.Tests/TestResults",
+        "apps/api/tests/NEXUS.Api.Tests/bin",
+        "apps/api/tests/NEXUS.Api.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.Approvals.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.Approvals.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.ProjectPlanning.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.ProjectPlanning.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.ResourceManagement.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.ResourceManagement.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.WorkItems.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.WorkItems.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.WorkflowEngine.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.WorkflowEngine.Tests/obj",
+        "apps/api/tests/PermissionPolicyTests.Temp/bin",
+        "apps/api/tests/PermissionPolicyTests.Temp/obj",
+        "apps/api/tools/HandoverProbe/bin",
+        "apps/api/tools/HandoverProbe/obj",
+        "apps/api/tools/NEXUS.EFDatabaseGate/bin",
+        "apps/api/tools/NEXUS.EFDatabaseGate/obj",
+        "apps/api/tools/NEXUS.Persistence.DesignTime/bin",
+        "apps/api/tools/NEXUS.Persistence.DesignTime/obj",
+        "apps/web",
+        "apps/web-react/.role-admin-build-check",
+        "apps/web-react/.tmp",
+        "apps/web-react/dist",
+        "apps/web-react/node_modules",
+        "apps/web-react/tmp",
+        "artifacts",
+        "b5bf2e54cb654f7b",
+        "docs",
+        "node_modules",
+        "nul (reserved-windows-name)",
+        "packages/config/node_modules",
+        "packages/localization/node_modules",
+        "packages/shared-types/node_modules",
+        "tmp",
+        "tools/upi/__pycache__",
+        "tools/upi/semantic/csharp/bin",
+        "tools/upi/semantic/csharp/obj",
+        "tools/upi/tests/__pycache__"
+      ],
+      "source_path": "C:\\Projects\\pmo",
+      "source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "staged_at": "2026-12-03T14:01:56Z",
+      "staged_path": "C:\\p33a\\cache\\source-snapshots\\pmo\\repo",
+      "typescript_declared_version": "5.9.3",
+      "typescript_source": "repository",
+      "typescript_supplied_version": "5.9.3",
+      "working_tree_dirty": true,
+      "working_tree_status_sha256": "b9093574a9f2dff8f11681653a63e44d2eb3fdbd0f50a320a4582a83bd33d97c"
+    },
+    "0704ab8cbe2140946742c25fc9f3966f4d8e5512:strategic-game": {
+      "app_dir": "apps/web",
+      "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+      "dependency_snapshot_sha256": "bf0fa7d874fa01cb0f9b7c010623d88c80bc1144bcd03c59567ea987ec549e45",
+      "engine_revision": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "file_count": 225,
+      "git_head": "e500046805676a03108130ef8fb8199204aa9053",
+      "isolated_path": "C:\\p33a\\cache\\work\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\repo",
+      "materialized_source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "repository": "strategic-game",
+      "skipped_embedded_engine_files": [
+        "tools/upi/tests/test_upi.py",
+        "tools/upi/upi.ps1",
+        "tools/upi/upi.py"
+      ],
+      "skipped_generated_entries": [
+        ".agents",
+        ".cursor",
+        ".git",
+        ".kilo",
+        ".kilocode",
+        ".opencode",
+        "apps/web/dist",
+        "apps/web/node_modules",
+        "apps/web/public",
+        "backend/src/StrategicGame.Api/bin",
+        "backend/src/StrategicGame.Api/logs",
+        "backend/src/StrategicGame.Api/obj",
+        "backend/src/StrategicGame.Application/bin",
+        "backend/src/StrategicGame.Application/obj",
+        "backend/src/StrategicGame.Domain/bin",
+        "backend/src/StrategicGame.Domain/obj",
+        "backend/src/StrategicGame.Infrastructure/bin",
+        "backend/src/StrategicGame.Infrastructure/obj",
+        "backend/tests/StrategicGame.Tests/bin",
+        "backend/tests/StrategicGame.Tests/obj",
+        "dist",
+        "docs",
+        "node_modules",
+        "referenced-chatgpt-conversation-this-is-an"
+      ],
+      "source_path": "C:\\Projects\\strategic-game",
+      "source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "staged_at": "2026-12-03T14:02:11Z",
+      "staged_path": "C:\\p33a\\cache\\source-snapshots\\strategic-game\\repo",
+      "typescript_declared_version": "7.0.2",
+      "typescript_source": "harness-typescript-5",
+      "typescript_supplied_version": "5.9.3",
+      "working_tree_dirty": true,
+      "working_tree_status_sha256": "9cf26f258fd807fabc3909d3b6d498b008dc32f3d7d69078ef98d25e61c1193a"
+    },
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b:pmo": {
+      "app_dir": "apps/web-react",
+      "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+      "dependency_snapshot_sha256": "bf0fa7d874fa01cb0f9b7c010623d88c80bc1144bcd03c59567ea987ec549e45",
+      "engine_revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "file_count": 2683,
+      "git_head": "04231dcd85684e5e70e7094e3335e8f5e9018c4f",
+      "isolated_path": "C:\\p33a\\cache\\work\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\repo",
+      "materialized_source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "repository": "pmo",
+      "skipped_embedded_engine_files": [
+        "tools/upi/acceptance_phase3/README.md",
+        "tools/upi/acceptance_phase3/SEALED.json",
+        "tools/upi/acceptance_phase3/dev_scenarios.json",
+        "tools/upi/acceptance_phase3/run_acceptance.py",
+        "tools/upi/acceptance_phase3/scenarios.json",
+        "tools/upi/acceptance_phase3/score.py",
+        "tools/upi/benchmark.py",
+        "tools/upi/benchmark_flows.json",
+        "tools/upi/execution_flow.py",
+        "tools/upi/execution_graph.py",
+        "tools/upi/graphify_provider.py",
+        "tools/upi/semantic/csharp/Analyzer.cs",
+        "tools/upi/semantic/csharp/Program.cs",
+        "tools/upi/semantic/csharp/SemanticAnalyzer.cs",
+        "tools/upi/semantic/csharp/UpiSemantic.csproj",
+        "tools/upi/semantic/typescript/analyze.mjs",
+        "tools/upi/semantic_cs.py",
+        "tools/upi/semantic_ts.py",
+        "tools/upi/tests/test_upi.py",
+        "tools/upi/upi.ps1",
+        "tools/upi/upi.py"
+      ],
+      "skipped_generated_entries": [
+        ".agents",
+        ".aider.tags.cache.v4",
+        ".codex",
+        ".cursor",
+        ".devin",
+        ".git",
+        ".kilo",
+        ".kilocode",
+        ".opencode",
+        ".playwright-mcp",
+        ".semgrep",
+        ".tmp",
+        ".vscode",
+        "__pycache__",
+        "apps/api/artifacts",
+        "apps/api/bin",
+        "apps/api/src/NEXUS.Api/.verification",
+        "apps/api/src/NEXUS.Api/artifacts",
+        "apps/api/src/NEXUS.Api/bin",
+        "apps/api/src/NEXUS.Api/obj",
+        "apps/api/src/NEXUS.Modules.AIPlanning/.api-current",
+        "apps/api/src/NEXUS.Modules.AIPlanning/.verification",
+        "apps/api/src/NEXUS.Modules.AIPlanning/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.AIPlanning/bin",
+        "apps/api/src/NEXUS.Modules.AIPlanning/obj",
+        "apps/api/src/NEXUS.Modules.Approvals/.api-current",
+        "apps/api/src/NEXUS.Modules.Approvals/.verification",
+        "apps/api/src/NEXUS.Modules.Approvals/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Approvals/bin",
+        "apps/api/src/NEXUS.Modules.Approvals/obj",
+        "apps/api/src/NEXUS.Modules.Audit/.verification",
+        "apps/api/src/NEXUS.Modules.Audit/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Audit/bin",
+        "apps/api/src/NEXUS.Modules.Audit/obj",
+        "apps/api/src/NEXUS.Modules.CostManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.CostManagement/.verification",
+        "apps/api/src/NEXUS.Modules.CostManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.CostManagement/bin",
+        "apps/api/src/NEXUS.Modules.CostManagement/obj",
+        "apps/api/src/NEXUS.Modules.Documents/.verification",
+        "apps/api/src/NEXUS.Modules.Documents/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Documents/bin",
+        "apps/api/src/NEXUS.Modules.Documents/obj",
+        "apps/api/src/NEXUS.Modules.Identity/.api-current",
+        "apps/api/src/NEXUS.Modules.Identity/.verification",
+        "apps/api/src/NEXUS.Modules.Identity/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Identity/bin",
+        "apps/api/src/NEXUS.Modules.Identity/obj",
+        "apps/api/src/NEXUS.Modules.Integrations/.api-current",
+        "apps/api/src/NEXUS.Modules.Integrations/.verification",
+        "apps/api/src/NEXUS.Modules.Integrations/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Integrations/bin",
+        "apps/api/src/NEXUS.Modules.Integrations/obj",
+        "apps/api/src/NEXUS.Modules.IssueManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.IssueManagement/.verification",
+        "apps/api/src/NEXUS.Modules.IssueManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.IssueManagement/bin",
+        "apps/api/src/NEXUS.Modules.IssueManagement/obj",
+        "apps/api/src/NEXUS.Modules.Meetings/.api-current",
+        "apps/api/src/NEXUS.Modules.Meetings/.verification",
+        "apps/api/src/NEXUS.Modules.Meetings/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Meetings/bin",
+        "apps/api/src/NEXUS.Modules.Meetings/obj",
+        "apps/api/src/NEXUS.Modules.Notifications/.api-current",
+        "apps/api/src/NEXUS.Modules.Notifications/.verification",
+        "apps/api/src/NEXUS.Modules.Notifications/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Notifications/bin",
+        "apps/api/src/NEXUS.Modules.Notifications/obj",
+        "apps/api/src/NEXUS.Modules.Organization/.api-current",
+        "apps/api/src/NEXUS.Modules.Organization/.verification",
+        "apps/api/src/NEXUS.Modules.Organization/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Organization/bin",
+        "apps/api/src/NEXUS.Modules.Organization/obj",
+        "apps/api/src/NEXUS.Modules.PluginManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.PluginManagement/.verification",
+        "apps/api/src/NEXUS.Modules.PluginManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.PluginManagement/bin",
+        "apps/api/src/NEXUS.Modules.PluginManagement/obj",
+        "apps/api/src/NEXUS.Modules.Portfolio/.api-current",
+        "apps/api/src/NEXUS.Modules.Portfolio/.verification",
+        "apps/api/src/NEXUS.Modules.Portfolio/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Portfolio/bin",
+        "apps/api/src/NEXUS.Modules.Portfolio/obj",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/.verification",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/bin",
+        "apps/api/src/NEXUS.Modules.ProjectManagement/obj",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/.verification",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/bin",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning.MppAdapter/obj",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/.api-current",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/.verification",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/bin",
+        "apps/api/src/NEXUS.Modules.ProjectPlanning/obj",
+        "apps/api/src/NEXUS.Modules.Reporting/.api-current",
+        "apps/api/src/NEXUS.Modules.Reporting/.verification",
+        "apps/api/src/NEXUS.Modules.Reporting/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.Reporting/bin",
+        "apps/api/src/NEXUS.Modules.Reporting/obj",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/.verification",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/bin",
+        "apps/api/src/NEXUS.Modules.ResourceManagement/obj",
+        "apps/api/src/NEXUS.Modules.RiskManagement/.api-current",
+        "apps/api/src/NEXUS.Modules.RiskManagement/.verification",
+        "apps/api/src/NEXUS.Modules.RiskManagement/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.RiskManagement/bin",
+        "apps/api/src/NEXUS.Modules.RiskManagement/obj",
+        "apps/api/src/NEXUS.Modules.WorkItems/.api-current",
+        "apps/api/src/NEXUS.Modules.WorkItems/.verification",
+        "apps/api/src/NEXUS.Modules.WorkItems/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.WorkItems/bin",
+        "apps/api/src/NEXUS.Modules.WorkItems/obj",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/.verification",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/apps/api/artifacts",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/bin",
+        "apps/api/src/NEXUS.Modules.WorkflowEngine/obj",
+        "apps/api/src/NEXUS.Persistence/.verification",
+        "apps/api/src/NEXUS.Persistence/apps/api/artifacts",
+        "apps/api/src/NEXUS.Persistence/bin",
+        "apps/api/src/NEXUS.Persistence/obj",
+        "apps/api/src/NEXUS.SharedKernel/.verification",
+        "apps/api/src/NEXUS.SharedKernel/apps/api/artifacts",
+        "apps/api/src/NEXUS.SharedKernel/bin",
+        "apps/api/src/NEXUS.SharedKernel/obj",
+        "apps/api/tests/NEXUS.Api.Tests/.verification",
+        "apps/api/tests/NEXUS.Api.Tests/TestResults",
+        "apps/api/tests/NEXUS.Api.Tests/bin",
+        "apps/api/tests/NEXUS.Api.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.Approvals.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.Approvals.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.ProjectPlanning.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.ProjectPlanning.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.ResourceManagement.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.ResourceManagement.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.WorkItems.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.WorkItems.Tests/obj",
+        "apps/api/tests/NEXUS.Modules.WorkflowEngine.Tests/bin",
+        "apps/api/tests/NEXUS.Modules.WorkflowEngine.Tests/obj",
+        "apps/api/tests/PermissionPolicyTests.Temp/bin",
+        "apps/api/tests/PermissionPolicyTests.Temp/obj",
+        "apps/api/tools/HandoverProbe/bin",
+        "apps/api/tools/HandoverProbe/obj",
+        "apps/api/tools/NEXUS.EFDatabaseGate/bin",
+        "apps/api/tools/NEXUS.EFDatabaseGate/obj",
+        "apps/api/tools/NEXUS.Persistence.DesignTime/bin",
+        "apps/api/tools/NEXUS.Persistence.DesignTime/obj",
+        "apps/web",
+        "apps/web-react/.role-admin-build-check",
+        "apps/web-react/.tmp",
+        "apps/web-react/dist",
+        "apps/web-react/node_modules",
+        "apps/web-react/tmp",
+        "artifacts",
+        "b5bf2e54cb654f7b",
+        "docs",
+        "node_modules",
+        "nul (reserved-windows-name)",
+        "packages/config/node_modules",
+        "packages/localization/node_modules",
+        "packages/shared-types/node_modules",
+        "tmp",
+        "tools/upi/__pycache__",
+        "tools/upi/semantic/csharp/bin",
+        "tools/upi/semantic/csharp/obj",
+        "tools/upi/tests/__pycache__"
+      ],
+      "source_path": "C:\\Projects\\pmo",
+      "source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "staged_at": "2026-12-03T14:01:56Z",
+      "staged_path": "C:\\p33a\\cache\\source-snapshots\\pmo\\repo",
+      "typescript_declared_version": "5.9.3",
+      "typescript_source": "repository",
+      "typescript_supplied_version": "5.9.3",
+      "working_tree_dirty": true,
+      "working_tree_status_sha256": "b9093574a9f2dff8f11681653a63e44d2eb3fdbd0f50a320a4582a83bd33d97c"
+    },
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b:strategic-game": {
+      "app_dir": "apps/web",
+      "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+      "dependency_snapshot_sha256": "bf0fa7d874fa01cb0f9b7c010623d88c80bc1144bcd03c59567ea987ec549e45",
+      "engine_revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "file_count": 225,
+      "git_head": "e500046805676a03108130ef8fb8199204aa9053",
+      "isolated_path": "C:\\p33a\\cache\\work\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\repo",
+      "materialized_source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "repository": "strategic-game",
+      "skipped_embedded_engine_files": [
+        "tools/upi/tests/test_upi.py",
+        "tools/upi/upi.ps1",
+        "tools/upi/upi.py"
+      ],
+      "skipped_generated_entries": [
+        ".agents",
+        ".cursor",
+        ".git",
+        ".kilo",
+        ".kilocode",
+        ".opencode",
+        "apps/web/dist",
+        "apps/web/node_modules",
+        "apps/web/public",
+        "backend/src/StrategicGame.Api/bin",
+        "backend/src/StrategicGame.Api/logs",
+        "backend/src/StrategicGame.Api/obj",
+        "backend/src/StrategicGame.Application/bin",
+        "backend/src/StrategicGame.Application/obj",
+        "backend/src/StrategicGame.Domain/bin",
+        "backend/src/StrategicGame.Domain/obj",
+        "backend/src/StrategicGame.Infrastructure/bin",
+        "backend/src/StrategicGame.Infrastructure/obj",
+        "backend/tests/StrategicGame.Tests/bin",
+        "backend/tests/StrategicGame.Tests/obj",
+        "dist",
+        "docs",
+        "node_modules",
+        "referenced-chatgpt-conversation-this-is-an"
+      ],
+      "source_path": "C:\\Projects\\strategic-game",
+      "source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "staged_at": "2026-12-03T14:02:11Z",
+      "staged_path": "C:\\p33a\\cache\\source-snapshots\\strategic-game\\repo",
+      "typescript_declared_version": "7.0.2",
+      "typescript_source": "harness-typescript-5",
+      "typescript_supplied_version": "5.9.3",
+      "working_tree_dirty": true,
+      "working_tree_status_sha256": "9cf26f258fd807fabc3909d3b6d498b008dc32f3d7d69078ef98d25e61c1193a"
+    }
+  },
+  "results": {
+    "baseline": {
+      "csharp_build": {
+        "built": true,
+        "dll": "C:\\p33a\\cache\\engines\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+        "exit_code": 0,
+        "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\_engine\\csharp-analyzer-build.log",
+        "present": true,
+        "seconds": 2.357,
+        "timed_out": false
+      },
+      "engine": {
+        "archive_sha256": "63a3ef07d7f10d849e5f997a239f646bdc8c0f9bd317bf9641ebd42761ee2ea8",
+        "engine_version": "1.3.1",
+        "fingerprint": "6d3cba08654becbe5b07bb6e1924c8e1ec0d6d7e7d8c04e05c7fd63785c49a29",
+        "revision": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+        "spec": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+        "upi_py_sha256": "666f3c5fa43a3c8001be77115d35350efd87b6181fcd13cb01e52ff36422293f"
+      },
+      "overall_metrics": null,
+      "repositories": {
+        "pmo": {
+          "budget_checks": 1,
+          "budget_violations": 0,
+          "failed_routes": 0,
+          "index": {
+            "cache_key": "30625ca62fed2cdbf15c6768af4832a24881225155ad3d628b0829beecc03ccf",
+            "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+            "index_reuse_seconds": 7.9373,
+            "indexed_edges": 78350,
+            "indexed_files": 1938,
+            "indexed_symbols": 15396,
+            "init_seconds": 788.3964,
+            "mtime_alignment": {
+              "aligned": 1938,
+              "errors": [],
+              "missing": 0,
+              "snapshot": "20261203T131800-6bacb5d"
+            },
+            "reuse_validate_ok": true,
+            "reuse_validate_seconds": 4.4947,
+            "reused": true,
+            "snapshot": "20261203T131800-6bacb5d",
+            "source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+            "status": "ok"
+          },
+          "metrics": null,
+          "providers": {
+            "coverage_percent": 96.7,
+            "execution_path_complete": false,
+            "providers": {
+              "csharp": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 100.0,
+                  "eligible_files": 1235,
+                  "recorded_files": 1235
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 10779,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 23759,
+                  "inferred": 875,
+                  "statically-extracted": 1877
+                },
+                "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+                "installed": true,
+                "last_executed": "2026-12-03T13:12:54+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 1235,
+                "records_fresh": 1235,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 1235,
+                  "dependency_closure": 0,
+                  "reason": "content-changed",
+                  "removed_seeds": 0
+                },
+                "status": "operational"
+              },
+              "typescript": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 89.3,
+                  "eligible_files": 562,
+                  "recorded_files": 502
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 15732,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 23759,
+                  "inferred": 875,
+                  "statically-extracted": 1877
+                },
+                "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+                "installed": true,
+                "last_executed": "2026-12-03T13:15:49+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 504,
+                "records_fresh": 504,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 504,
+                  "full_reindex_reason": "typescript-program-changed"
+                },
+                "status": "operational"
+              }
+            },
+            "providers_operational": [
+              "csharp",
+              "typescript"
+            ],
+            "records": {
+              "records_cached": 1739,
+              "records_fresh": 1739,
+              "records_incompatible": 0,
+              "records_invalidated": 0,
+              "records_legacy": 0,
+              "records_orphaned": 0,
+              "records_removed": 0,
+              "records_stale": 0
+            },
+            "semantic_complete": false
+          },
+          "reuse_probe": {
+            "engine": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+            "index_docs_sha256_after": "5872ede4338d78eff69d75324468b7ce52e8dbdf72193625186cea59352e108e",
+            "index_docs_sha256_before": "5872ede4338d78eff69d75324468b7ce52e8dbdf72193625186cea59352e108e",
+            "index_snapshot": "20261203T131800-6bacb5d",
+            "index_updated": false,
+            "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\pmo-infrastructure-smokereuse-probe.json",
+            "repository": "pmo",
+            "reused": true,
+            "route_seconds": 20.9262,
+            "scenario_id": "pmo-infrastructure-smoke",
+            "status": "ok"
+          },
+          "scenario_count": 1,
+          "scenarios": [
+            {
+              "available_source_budget": 9600,
+              "budget": {
+                "available_cap_within_60_percent": true,
+                "available_source_budget": 9600,
+                "requested_budget": 16000,
+                "source_reading_tokens": 9593,
+                "source_within_available_cap": true,
+                "verified": true,
+                "violation": false
+              },
+              "exit_code": 0,
+              "id": "pmo-infrastructure-smoke",
+              "index_reused_during_route": true,
+              "index_updated": false,
+              "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\route-pmo-infrastructure-smoke.log",
+              "planning_state": "needs-targeted-discovery",
+              "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\pmo-infrastructure-smoke.json",
+              "route_confidence": "low",
+              "route_seconds": 19.3394,
+              "score": null,
+              "score_available": false,
+              "selected_file_count": 17,
+              "source_reading_tokens": 9593,
+              "status": "ok",
+              "timed_out": false,
+              "unscored_reason": "infrastructure-only scenario has no independent labels"
+            }
+          ],
+          "scored_scenarios": 0,
+          "source_reading_tokens_total": 9593,
+          "timeouts": {
+            "index": 0,
+            "route": 0
+          },
+          "unscored_scenarios": 1,
+          "warm_route_latency": {
+            "count": 1,
+            "max": 19.3394,
+            "median": 19.3394,
+            "p95": 19.3394
+          }
+        },
+        "strategic-game": {
+          "budget_checks": 1,
+          "budget_violations": 0,
+          "failed_routes": 0,
+          "index": {
+            "cache_key": "0eb591a6908332ef6784946a53f5e39877cc1f42db3fdfdddf4c43c069810803",
+            "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+            "index_reuse_seconds": 0.9064,
+            "indexed_edges": 2454,
+            "indexed_files": 178,
+            "indexed_symbols": 1875,
+            "init_seconds": 50.3744,
+            "mtime_alignment": {
+              "aligned": 178,
+              "errors": [],
+              "missing": 0,
+              "snapshot": "20261203T132049-c178cd7"
+            },
+            "reuse_validate_ok": true,
+            "reuse_validate_seconds": 1.2511,
+            "reused": true,
+            "snapshot": "20261203T132049-c178cd7",
+            "source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+            "status": "ok"
+          },
+          "metrics": null,
+          "providers": {
+            "coverage_percent": 97.6,
+            "execution_path_complete": false,
+            "providers": {
+              "csharp": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 100.0,
+                  "eligible_files": 112,
+                  "recorded_files": 112
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 727,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 1764,
+                  "inferred": 150,
+                  "statically-extracted": 52
+                },
+                "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+                "installed": true,
+                "last_executed": "2026-12-03T13:20:35+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 112,
+                "records_fresh": 112,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 112,
+                  "dependency_closure": 0,
+                  "reason": "content-changed",
+                  "removed_seeds": 0
+                },
+                "status": "operational"
+              },
+              "typescript": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 92.6,
+                  "eligible_files": 54,
+                  "recorded_files": 50
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 1239,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 1764,
+                  "inferred": 150,
+                  "statically-extracted": 52
+                },
+                "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+                "installed": true,
+                "last_executed": "2026-12-03T13:20:41+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 51,
+                "records_fresh": 51,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 51,
+                  "full_reindex_reason": "typescript-program-changed"
+                },
+                "status": "operational"
+              }
+            },
+            "providers_operational": [
+              "csharp",
+              "typescript"
+            ],
+            "records": {
+              "records_cached": 163,
+              "records_fresh": 163,
+              "records_incompatible": 0,
+              "records_invalidated": 0,
+              "records_legacy": 0,
+              "records_orphaned": 0,
+              "records_removed": 0,
+              "records_stale": 0
+            },
+            "semantic_complete": false
+          },
+          "reuse_probe": {
+            "engine": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+            "index_docs_sha256_after": "022f82aa5242b7e93d9bbe79c54c9f4cf8612a9a498e6db7d24715fb7d1440c4",
+            "index_docs_sha256_before": "022f82aa5242b7e93d9bbe79c54c9f4cf8612a9a498e6db7d24715fb7d1440c4",
+            "index_snapshot": "20261203T132049-c178cd7",
+            "index_updated": false,
+            "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\strategic-game-infrastructure-smokereuse-probe.json",
+            "repository": "strategic-game",
+            "reused": true,
+            "route_seconds": 2.886,
+            "scenario_id": "strategic-game-infrastructure-smoke",
+            "status": "ok"
+          },
+          "scenario_count": 1,
+          "scenarios": [
+            {
+              "available_source_budget": 9600,
+              "budget": {
+                "available_cap_within_60_percent": true,
+                "available_source_budget": 9600,
+                "requested_budget": 16000,
+                "source_reading_tokens": 9584,
+                "source_within_available_cap": true,
+                "verified": true,
+                "violation": false
+              },
+              "exit_code": 0,
+              "id": "strategic-game-infrastructure-smoke",
+              "index_reused_during_route": true,
+              "index_updated": false,
+              "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\route-strategic-game-infrastructure-smoke.log",
+              "planning_state": "needs-targeted-discovery",
+              "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\strategic-game-infrastructure-smoke.json",
+              "route_confidence": "low",
+              "route_seconds": 3.1011,
+              "score": null,
+              "score_available": false,
+              "selected_file_count": 16,
+              "source_reading_tokens": 9584,
+              "status": "ok",
+              "timed_out": false,
+              "unscored_reason": "infrastructure-only scenario has no independent labels"
+            }
+          ],
+          "scored_scenarios": 0,
+          "source_reading_tokens_total": 9584,
+          "timeouts": {
+            "index": 0,
+            "route": 0
+          },
+          "unscored_scenarios": 1,
+          "warm_route_latency": {
+            "count": 1,
+            "max": 3.1011,
+            "median": 3.1011,
+            "p95": 3.1011
+          }
+        }
+      }
+    },
+    "candidate": {
+      "csharp_build": {
+        "built": true,
+        "dll": "C:\\p33a\\cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+        "exit_code": 0,
+        "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\_engine\\csharp-analyzer-build.log",
+        "present": true,
+        "seconds": 2.0933,
+        "timed_out": false
+      },
+      "engine": {
+        "archive_sha256": "387b63f0a25cf210b2b3beded7330cc71f30649d086bb6cb436e36f194f4ee62",
+        "engine_version": "1.3.1",
+        "fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+        "revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+        "spec": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+        "upi_py_sha256": "cb243fff329d5b97fae7303e65f0edad9d6aa60bd7372038311efad26c88170d"
+      },
+      "overall_metrics": null,
+      "repositories": {
+        "pmo": {
+          "budget_checks": 1,
+          "budget_violations": 0,
+          "failed_routes": 0,
+          "index": {
+            "cache_key": "31dbd27b776d783893fdcf651b84f16ff24b5876db8e08a8aba778c4fdf35c56",
+            "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+            "index_reuse_seconds": 6.5054,
+            "indexed_edges": 78350,
+            "indexed_files": 1938,
+            "indexed_symbols": 15396,
+            "init_seconds": 577.8672,
+            "mtime_alignment": {
+              "aligned": 1938,
+              "errors": [],
+              "missing": 0,
+              "snapshot": "20261203T133207-173ff4c"
+            },
+            "reuse_validate_ok": true,
+            "reuse_validate_seconds": 4.7463,
+            "reused": true,
+            "snapshot": "20261203T133207-173ff4c",
+            "source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+            "status": "ok"
+          },
+          "metrics": null,
+          "providers": {
+            "coverage_percent": 96.7,
+            "execution_path_complete": false,
+            "providers": {
+              "csharp": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 100.0,
+                  "eligible_files": 1235,
+                  "recorded_files": 1235
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 10779,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 23759,
+                  "inferred": 875,
+                  "statically-extracted": 1877
+                },
+                "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+                "installed": true,
+                "last_executed": "2026-12-03T13:29:40+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 1235,
+                "records_fresh": 1235,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 1235,
+                  "dependency_closure": 0,
+                  "reason": "content-changed",
+                  "removed_seeds": 0
+                },
+                "status": "operational"
+              },
+              "typescript": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 89.3,
+                  "eligible_files": 562,
+                  "recorded_files": 502
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 15732,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 23759,
+                  "inferred": 875,
+                  "statically-extracted": 1877
+                },
+                "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+                "installed": true,
+                "last_executed": "2026-12-03T13:30:34+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 504,
+                "records_fresh": 504,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 504,
+                  "full_reindex_reason": "typescript-program-changed"
+                },
+                "status": "operational"
+              }
+            },
+            "providers_operational": [
+              "csharp",
+              "typescript"
+            ],
+            "records": {
+              "records_cached": 1739,
+              "records_fresh": 1739,
+              "records_incompatible": 0,
+              "records_invalidated": 0,
+              "records_legacy": 0,
+              "records_orphaned": 0,
+              "records_removed": 0,
+              "records_stale": 0
+            },
+            "semantic_complete": false
+          },
+          "reuse_probe": {
+            "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+            "index_docs_sha256_after": "7f2304d1441629c3f5b933e55ae24d6054fc78f17c2fed686efd63ccb730686e",
+            "index_docs_sha256_before": "7f2304d1441629c3f5b933e55ae24d6054fc78f17c2fed686efd63ccb730686e",
+            "index_snapshot": "20261203T133207-173ff4c",
+            "index_updated": false,
+            "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\pmo-infrastructure-smokereuse-probe.json",
+            "repository": "pmo",
+            "reused": true,
+            "route_seconds": 28.6415,
+            "scenario_id": "pmo-infrastructure-smoke",
+            "status": "ok"
+          },
+          "scenario_count": 1,
+          "scenarios": [
+            {
+              "available_source_budget": 9600,
+              "budget": {
+                "available_cap_within_60_percent": true,
+                "available_source_budget": 9600,
+                "requested_budget": 16000,
+                "source_reading_tokens": 9572,
+                "source_within_available_cap": true,
+                "verified": true,
+                "violation": false
+              },
+              "exit_code": 0,
+              "id": "pmo-infrastructure-smoke",
+              "index_reused_during_route": true,
+              "index_updated": false,
+              "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\route-pmo-infrastructure-smoke.log",
+              "planning_state": "focused",
+              "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\pmo-infrastructure-smoke.json",
+              "route_confidence": "medium",
+              "route_seconds": 31.0077,
+              "score": null,
+              "score_available": false,
+              "selected_file_count": 15,
+              "source_reading_tokens": 9572,
+              "status": "ok",
+              "timed_out": false,
+              "unscored_reason": "infrastructure-only scenario has no independent labels"
+            }
+          ],
+          "scored_scenarios": 0,
+          "source_reading_tokens_total": 9572,
+          "timeouts": {
+            "index": 0,
+            "route": 0
+          },
+          "unscored_scenarios": 1,
+          "warm_route_latency": {
+            "count": 1,
+            "max": 31.0077,
+            "median": 31.0077,
+            "p95": 31.0077
+          }
+        },
+        "strategic-game": {
+          "budget_checks": 1,
+          "budget_violations": 0,
+          "failed_routes": 0,
+          "index": {
+            "cache_key": "a4a6f7c2ae5a908becf8b2aa3812711e601f68125e66491536a40937020e1bf2",
+            "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+            "index_reuse_seconds": 0.7546,
+            "indexed_edges": 2454,
+            "indexed_files": 178,
+            "indexed_symbols": 1875,
+            "init_seconds": 47.2481,
+            "mtime_alignment": {
+              "aligned": 178,
+              "errors": [],
+              "missing": 0,
+              "snapshot": "20261203T133524-482c935"
+            },
+            "reuse_validate_ok": true,
+            "reuse_validate_seconds": 1.2055,
+            "reused": true,
+            "snapshot": "20261203T133524-482c935",
+            "source_snapshot_sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+            "status": "ok"
+          },
+          "metrics": null,
+          "providers": {
+            "coverage_percent": 97.6,
+            "execution_path_complete": false,
+            "providers": {
+              "csharp": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 100.0,
+                  "eligible_files": 112,
+                  "recorded_files": 112
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 727,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 1764,
+                  "inferred": 150,
+                  "statically-extracted": 52
+                },
+                "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+                "installed": true,
+                "last_executed": "2026-12-03T13:35:11+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 112,
+                "records_fresh": 112,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 112,
+                  "dependency_closure": 0,
+                  "reason": "content-changed",
+                  "removed_seeds": 0
+                },
+                "status": "operational"
+              },
+              "typescript": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 92.6,
+                  "eligible_files": 54,
+                  "recorded_files": 50
+                },
+                "degradation": {
+                  "degraded": false,
+                  "detail": "",
+                  "kind": null,
+                  "remediation": ""
+                },
+                "edges": 1239,
+                "edges_by_confidence": {
+                  "compiler-confirmed": 1764,
+                  "inferred": 150,
+                  "statically-extracted": 52
+                },
+                "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+                "installed": true,
+                "last_executed": "2026-12-03T13:35:17+00:00",
+                "operational": true,
+                "operational_reported": true,
+                "previously_executed": true,
+                "provider_errors": [],
+                "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+                "provider_version": "1.3.1",
+                "reason": null,
+                "records_cached": 51,
+                "records_fresh": 51,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 51,
+                  "full_reindex_reason": "typescript-program-changed"
+                },
+                "status": "operational"
+              }
+            },
+            "providers_operational": [
+              "csharp",
+              "typescript"
+            ],
+            "records": {
+              "records_cached": 163,
+              "records_fresh": 163,
+              "records_incompatible": 0,
+              "records_invalidated": 0,
+              "records_legacy": 0,
+              "records_orphaned": 0,
+              "records_removed": 0,
+              "records_stale": 0
+            },
+            "semantic_complete": false
+          },
+          "reuse_probe": {
+            "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+            "index_docs_sha256_after": "520f813b2aa8aa7df0b04b09f97b52b82dcc71ecb5060d35dffff9f9225632d5",
+            "index_docs_sha256_before": "520f813b2aa8aa7df0b04b09f97b52b82dcc71ecb5060d35dffff9f9225632d5",
+            "index_snapshot": "20261203T133524-482c935",
+            "index_updated": false,
+            "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\strategic-game-infrastructure-smokereuse-probe.json",
+            "repository": "strategic-game",
+            "reused": true,
+            "route_seconds": 4.245,
+            "scenario_id": "strategic-game-infrastructure-smoke",
+            "status": "ok"
+          },
+          "scenario_count": 1,
+          "scenarios": [
+            {
+              "available_source_budget": 9600,
+              "budget": {
+                "available_cap_within_60_percent": true,
+                "available_source_budget": 9600,
+                "requested_budget": 16000,
+                "source_reading_tokens": 9558,
+                "source_within_available_cap": true,
+                "verified": true,
+                "violation": false
+              },
+              "exit_code": 0,
+              "id": "strategic-game-infrastructure-smoke",
+              "index_reused_during_route": true,
+              "index_updated": false,
+              "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\route-strategic-game-infrastructure-smoke.log",
+              "planning_state": "needs-targeted-discovery",
+              "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\strategic-game-infrastructure-smoke.json",
+              "route_confidence": "low",
+              "route_seconds": 4.437,
+              "score": null,
+              "score_available": false,
+              "selected_file_count": 10,
+              "source_reading_tokens": 9558,
+              "status": "ok",
+              "timed_out": false,
+              "unscored_reason": "infrastructure-only scenario has no independent labels"
+            }
+          ],
+          "scored_scenarios": 0,
+          "source_reading_tokens_total": 9558,
+          "timeouts": {
+            "index": 0,
+            "route": 0
+          },
+          "unscored_scenarios": 1,
+          "warm_route_latency": {
+            "count": 1,
+            "max": 4.437,
+            "median": 4.437,
+            "p95": 4.437
+          }
+        }
+      }
+    }
+  },
+  "results_files": [
+    "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\pmo-infrastructure-smoke.json",
+    "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\strategic-game-infrastructure-smoke.json",
+    "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\pmo-infrastructure-smoke.json",
+    "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\results\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\strategic-game-infrastructure-smoke.json"
+  ],
+  "reuse_probes": {
+    "baseline:pmo": {
+      "engine": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "index_docs_sha256_after": "5872ede4338d78eff69d75324468b7ce52e8dbdf72193625186cea59352e108e",
+      "index_docs_sha256_before": "5872ede4338d78eff69d75324468b7ce52e8dbdf72193625186cea59352e108e",
+      "index_snapshot": "20261203T131800-6bacb5d",
+      "index_updated": false,
+      "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\pmo-infrastructure-smokereuse-probe.json",
+      "repository": "pmo",
+      "reused": true,
+      "route_seconds": 20.9262,
+      "scenario_id": "pmo-infrastructure-smoke",
+      "status": "ok"
+    },
+    "baseline:strategic-game": {
+      "engine": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+      "index_docs_sha256_after": "022f82aa5242b7e93d9bbe79c54c9f4cf8612a9a498e6db7d24715fb7d1440c4",
+      "index_docs_sha256_before": "022f82aa5242b7e93d9bbe79c54c9f4cf8612a9a498e6db7d24715fb7d1440c4",
+      "index_snapshot": "20261203T132049-c178cd7",
+      "index_updated": false,
+      "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\strategic-game\\strategic-game-infrastructure-smokereuse-probe.json",
+      "repository": "strategic-game",
+      "reused": true,
+      "route_seconds": 2.886,
+      "scenario_id": "strategic-game-infrastructure-smoke",
+      "status": "ok"
+    },
+    "candidate:pmo": {
+      "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "index_docs_sha256_after": "7f2304d1441629c3f5b933e55ae24d6054fc78f17c2fed686efd63ccb730686e",
+      "index_docs_sha256_before": "7f2304d1441629c3f5b933e55ae24d6054fc78f17c2fed686efd63ccb730686e",
+      "index_snapshot": "20261203T133207-173ff4c",
+      "index_updated": false,
+      "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\pmo-infrastructure-smokereuse-probe.json",
+      "repository": "pmo",
+      "reused": true,
+      "route_seconds": 28.6415,
+      "scenario_id": "pmo-infrastructure-smoke",
+      "status": "ok"
+    },
+    "candidate:strategic-game": {
+      "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "index_docs_sha256_after": "520f813b2aa8aa7df0b04b09f97b52b82dcc71ecb5060d35dffff9f9225632d5",
+      "index_docs_sha256_before": "520f813b2aa8aa7df0b04b09f97b52b82dcc71ecb5060d35dffff9f9225632d5",
+      "index_snapshot": "20261203T133524-482c935",
+      "index_updated": false,
+      "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\strategic-game\\strategic-game-infrastructure-smokereuse-probe.json",
+      "repository": "strategic-game",
+      "reused": true,
+      "route_seconds": 4.245,
+      "scenario_id": "strategic-game-infrastructure-smoke",
+      "status": "ok"
+    }
+  },
+  "run_id": "20261203T140013Z",
+  "schema": "upi-benchmark-harness/1",
+  "scoring_verification": {
+    "all_passed": true,
+    "case_count": 11,
+    "cases": [
+      {
+        "case": "complete-retrieval",
+        "detail": {
+          "scores": {
+            "applicable_execution_hop_completeness": {
+              "denominator": 1,
+              "numerator": 1,
+              "value": 1.0
+            },
+            "critical_file_recall": {
+              "denominator": 2,
+              "numerator": 2,
+              "value": 1.0
+            },
+            "critical_symbol_recall": {
+              "denominator": 1,
+              "numerator": 1,
+              "value": 1.0
+            },
+            "labeled_precision": {
+              "denominator": 2,
+              "numerator": 2,
+              "value": 1.0
+            }
+          }
+        },
+        "passed": true,
+        "requirement": "All labeled dimensions score 1.0"
+      },
+      {
+        "case": "partial-retrieval",
+        "detail": {
+          "critical_file_recall": {
+            "denominator": 3,
+            "numerator": 1,
+            "value": 0.33333333
+          }
+        },
+        "passed": true,
+        "requirement": "Raw numerator/denominator retained"
+      },
+      {
+        "case": "zero-retrieval",
+        "detail": {
+          "critical_file_recall": {
+            "denominator": 1,
+            "numerator": 0,
+            "value": 0.0
+          },
+          "labeled_precision": {
+            "denominator": 0,
+            "numerator": 0,
+            "value": null
+          }
+        },
+        "passed": true,
+        "requirement": "Zero recall with undefined precision"
+      },
+      {
+        "case": "duplicate-symbols-and-overlap",
+        "detail": {
+          "counts": {
+            "critical_reference_files": 1,
+            "critical_reference_symbols": 1,
+            "judged_selected_files": 1,
+            "non_applicable_hops": 0,
+            "reference_symbols": 1,
+            "rejected_hop_evidence": 0,
+            "required_hops": 0,
+            "selected_entries": 2,
+            "selected_files": 1,
+            "selected_symbol_evidence": 1,
+            "unjudged_selected_files": 0
+          },
+          "recall": {
+            "denominator": 1,
+            "numerator": 1,
+            "value": 1.0
+          }
+        },
+        "passed": true,
+        "requirement": "Duplicates and overlapping ranges cannot inflate"
+      },
+      {
+        "case": "recall-cap",
+        "detail": {
+          "critical_file_recall": {
+            "denominator": 1,
+            "numerator": 1,
+            "value": 1.0
+          }
+        },
+        "passed": true,
+        "requirement": "Recall cannot exceed 100 percent"
+      },
+      {
+        "case": "directed-hops",
+        "detail": {
+          "completeness": {
+            "denominator": 3,
+            "numerator": 1,
+            "value": 0.33333333
+          },
+          "missing": [
+            [
+              [
+                "file",
+                "src/a.cs"
+              ],
+              [
+                "file",
+                "src/b.cs"
+              ],
+              "calls"
+            ],
+            [
+              [
+                "file",
+                "src/a.cs"
+              ],
+              [
+                "file",
+                "src/c.cs"
+              ],
+              "calls"
+            ]
+          ]
+        },
+        "passed": true,
+        "requirement": "Missing, wrong-direction and non-applicable hops"
+      },
+      {
+        "case": "false-confidence-and-ready",
+        "detail": {
+          "false_confidence": {
+            "assessable": true,
+            "count": 1,
+            "expected_ceiling": "low",
+            "observed": "high"
+          },
+          "false_implementation_ready": {
+            "assessable": true,
+            "count": 1,
+            "expected": false,
+            "missed": 0,
+            "observed": true
+          },
+          "readiness_coverage": {
+            "assessable": true,
+            "denominator": 2,
+            "numerator": 1,
+            "route_value": null,
+            "value": 0.5
+          }
+        },
+        "passed": true,
+        "requirement": "False high confidence and false implementation-ready"
+      },
+      {
+        "case": "unassessable-readiness",
+        "detail": {
+          "readiness_coverage": {
+            "assessable": false,
+            "denominator": 0,
+            "numerator": 0,
+            "value": null
+          }
+        },
+        "passed": true,
+        "requirement": "Absent readiness is unassessable, not a pass"
+      },
+      {
+        "case": "hard-budget",
+        "detail": {
+          "budget": {
+            "available_cap_within_60_percent": false,
+            "available_source_budget": 700,
+            "requested_budget": 1000,
+            "source_reading_tokens": 700,
+            "source_within_available_cap": true,
+            "verified": true,
+            "violation": true
+          }
+        },
+        "passed": true,
+        "requirement": "Budget cap violation is explicit"
+      },
+      {
+        "case": "path-rejection",
+        "detail": {
+          "rejected": [
+            "C:\\repo\\src\\A.cs",
+            "/etc/passwd",
+            "../outside.cs"
+          ]
+        },
+        "passed": true,
+        "requirement": "Absolute and escaping paths are rejected"
+      },
+      {
+        "case": "latency",
+        "detail": {
+          "latency": {
+            "count": 5,
+            "max": 5.0,
+            "median": 3.0,
+            "p95": 5.0
+          }
+        },
+        "passed": true,
+        "requirement": "Nearest-rank median/p95/max"
+      }
+    ],
+    "module": "benchmarks/benchmark_scoring.py",
+    "passed_count": 11,
+    "schema": "upi-phase33a-scoring-verification/1"
+  },
+  "status": "BENCHMARK INFRASTRUCTURE READY — PENDING PO REVIEW"
+}

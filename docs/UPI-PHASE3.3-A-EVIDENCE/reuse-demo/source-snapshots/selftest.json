@@ -1,0 +1,20 @@
+{
+  "app_dir": null,
+  "config_sha256": "c5535fe115b0d10364606b43fc9fdd3b844ecc79232b7b994879ec32553ec20c",
+  "dependency_snapshot_sha256": null,
+  "file_count": 2,
+  "git_head": null,
+  "isolated_path": "C:\\p33a\\resume-cache\\source-snapshots\\selftest\\repo",
+  "repository": "selftest",
+  "skipped_embedded_engine_files": [],
+  "skipped_generated_entries": [],
+  "source_path": "C:\\p33a\\selftest",
+  "source_snapshot_sha256": "27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c",
+  "staged_at": "2026-12-03T13:51:13Z",
+  "staged_path": "C:\\p33a\\resume-cache\\source-snapshots\\selftest\\repo",
+  "typescript_declared_version": null,
+  "typescript_source": null,
+  "typescript_supplied_version": null,
+  "working_tree_dirty": null,
+  "working_tree_status_sha256": null
+}

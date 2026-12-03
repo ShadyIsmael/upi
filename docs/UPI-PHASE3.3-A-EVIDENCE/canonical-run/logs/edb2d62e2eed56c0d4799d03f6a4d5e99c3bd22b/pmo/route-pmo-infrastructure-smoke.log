@@ -1,0 +1,3837 @@
+label: route:pmo-infrastructure-smoke
+started_at: 2026-12-03T13:33:09Z
+cwd: C:\p33a\cache\engines\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b
+timeout_seconds: 300.0
+command: ["C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe", "C:\\p33a\\cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\upi.py", "route", "--task", "Trace uploading a new project document version from the UI through API persistence and permission checks.", "--budget", "16000", "--no-write", "--root", "C:\\p33a\\cache\\work\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\repo"]
+exit_code: 0
+timed_out: False
+seconds: 31.0077
+
+=== stdout ===
+{
+  "task": "Trace uploading a new project document version from the UI through API persistence and permission checks.",
+  "created_at": "2026-12-03T13:33:39Z",
+  "snapshot": "20261203T133207-173ff4c",
+  "primary_module": "documents",
+  "module_selection_basis": "indexed-identifier-and-module-evidence;compound-module:documents; compound-module:permissions; compound-module:persistence",
+  "selected_files": [
+    {
+      "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+      "kind": "ui",
+      "module": "projects",
+      "score": 116.76,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:checkVersionStatus",
+        "symbol-match:documentActionError",
+        "module-phrase-match",
+        "reachability:active-rendered",
+        "semantic-relations:172",
+        "module-ownership:projects",
+        "semantic-symbol-match:fileIcon",
+        "dependency:IMPORTS_SYMBOL via apps/web-react/src/features/projects/DocumentLibraryOverview.tsx (import DocumentLibraryHeader from \"./DocumentLibraryOverview\")"
+      ],
+      "read_mode": "semantic-symbols",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          48,
+          54
+        ],
+        [
+          95,
+          97
+        ],
+        [
+          125,
+          131
+        ],
+        [
+          133,
+          135
+        ],
+        [
+          482,
+          491
+        ]
+      ],
+      "reading_tokens": 657,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "frontend_entry",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "documentActionError",
+          "line": 95
+        },
+        {
+          "name": "checkVersionStatus",
+          "line": 482
+        },
+        {
+          "name": "fileIcon",
+          "line": 48
+        },
+        {
+          "name": "ProjectDocumentsTab",
+          "line": 125
+        },
+        {
+          "name": "DocumentsCenterPage",
+          "line": 133
+        }
+      ],
+      "owner": "frontend"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+      "kind": "ui",
+      "module": "projects",
+      "score": 112.8,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:DocumentLibraryHeader",
+        "symbol-match:DocumentLibraryOverview",
+        "module-phrase-match",
+        "reachability:active-rendered",
+        "reachability:conditional-guard",
+        "semantic-relations:18",
+        "module-ownership:projects",
+        "semantic-symbol-match:LibraryCategory",
+        "dependency:RENDERS_COMPONENT via apps/web-react/src/features/projects/ProjectDocumentsTab.tsx (<DocumentLibraryHeader>)"
+      ],
+      "read_mode": "semantic-symbol-task-excerpts",
+      "line_ranges": [
+        [
+          1,
+          20
+        ],
+        [
+          31,
+          37
+        ],
+        [
+          64,
+          65
+        ],
+        [
+          67,
+          70
+        ],
+        [
+          148,
+          154
+        ]
+      ],
+      "reading_tokens": 718,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": true,
+      "layer": "frontend_entry",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DocumentLibraryHeader",
+          "line": 13
+        },
+        {
+          "name": "DocumentLibraryOverview",
+          "line": 67
+        },
+        {
+          "name": "LibraryCategory",
+          "line": 6
+        }
+      ],
+      "owner": "frontend"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/api/project-financials.ts",
+      "kind": "api",
+      "module": "projects",
+      "score": 108.0,
+      "reasons": [
+        "execution-flow-layer:support",
+        "execution-flow-evidence:alternative-seed:apps/web-react/src/features/projects/api/project-financials.ts"
+      ],
+      "read_mode": "symbols",
+      "line_ranges": [
+        [
+          1,
+          18
+        ],
+        [
+          42,
+          58
+        ],
+        [
+          60,
+          70
+        ],
+        [
+          72,
+          78
+        ],
+        [
+          80,
+          84
+        ]
+      ],
+      "reading_tokens": 546,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "frontend_entry",
+      "role": "supporting",
+      "confidence": "low",
+      "symbols": [
+        {
+          "name": "ProjectFinancialFoundation",
+          "line": 5
+        },
+        {
+          "name": "ProjectFinancialReporting",
+          "line": 42
+        },
+        {
+          "name": "ProjectFinancialActivityEvent",
+          "line": 60
+        },
+        {
+          "name": "ProjectFinancialActivityResponse",
+          "line": 72
+        },
+        {
+          "name": "ProjectFinancialActivityFacets",
+          "line": 80
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 101.63,
+      "reasons": [
+        "filename-match:document",
+        "filename-match:version",
+        "symbol-match:DocumentVersion",
+        "module-phrase-match",
+        "semantic-relations:61",
+        "module-ownership:documents",
+        "semantic-symbol-match:DocumentVersion",
+        "dependency:WRITES_ENTITY via apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (entity DocumentVersion (AddVersionAsync))"
+      ],
+      "read_mode": "semantic-symbols",
+      "line_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "reading_tokens": 108,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DocumentVersion",
+          "line": 6
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx",
+      "kind": "ui",
+      "module": "projects",
+      "score": 99.68,
+      "reasons": [
+        "filename-match:ui",
+        "module-phrase-match",
+        "reachability:active-rendered",
+        "semantic-relations:11",
+        "module-ownership:projects",
+        "semantic-symbol-match:PlanningDetailSection"
+      ],
+      "read_mode": "full-file",
+      "line_ranges": [
+        [
+          1,
+          70
+        ]
+      ],
+      "reading_tokens": 668,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "frontend_entry",
+      "role": "primary",
+      "confidence": "lexical",
+      "symbols": [
+        {
+          "name": "PlanningDetailSection",
+          "line": 5
+        },
+        {
+          "name": "PlanningDetailMetrics",
+          "line": 27
+        },
+        {
+          "name": "PlanningDetailMetric",
+          "line": 31
+        },
+        {
+          "name": "PlanningDetailSummaryItem",
+          "line": 40
+        },
+        {
+          "name": "PlanningDetailField",
+          "line": 49
+        }
+      ],
+      "owner": "frontend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 97.74,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:DocumentFileTypeDetectionResult",
+        "symbol-match:DocumentFileTypeDetectionResult",
+        "module-phrase-match",
+        "semantic-relations:126",
+        "module-ownership:documents",
+        "semantic-symbol-match:AddVersionAsync",
+        "dependency:WRITES_ENTITY via apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (entity DocumentVersion (AddVersionAsync))"
+      ],
+      "read_mode": "semantic-symbol-task-excerpts",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          826,
+          832
+        ],
+        [
+          842,
+          849
+        ],
+        [
+          851,
+          859
+        ],
+        [
+          861,
+          887
+        ],
+        [
+          896,
+          907
+        ],
+        [
+          916,
+          930
+        ],
+        [
+          932,
+          940
+        ],
+        [
+          1388,
+          1395
+        ]
+      ],
+      "reading_tokens": 1536,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": true,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "AddVersionAsync",
+          "line": 826
+        },
+        {
+          "name": "DocumentFileTypeDetectionResult",
+          "line": 1388
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 97.74,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:Document",
+        "module-phrase-match",
+        "semantic-relations:138",
+        "module-ownership:documents",
+        "semantic-symbol-match:Version",
+        "dependency:READS_ENTITY via apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (entity Document (Document))"
+      ],
+      "read_mode": "semantic-symbols",
+      "line_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "reading_tokens": 107,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "Document",
+          "line": 5
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/api/documents.ts",
+      "kind": "api",
+      "module": "projects",
+      "score": 96.72,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:useUploadDocumentVersion",
+        "symbol-match:UploadDocumentVersionInput",
+        "module-phrase-match",
+        "semantic-relations:146",
+        "module-ownership:projects",
+        "semantic-symbol-match:UploadDocumentVersionInput",
+        "dependency:IMPORTS_SYMBOL via apps/web-react/src/features/projects/LibraryDocuments.tsx (import DocumentListItem from \"./api/documents\")"
+      ],
+      "read_mode": "symbols",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          78,
+          80
+        ],
+        [
+          87,
+          90
+        ],
+        [
+          95,
+          102
+        ],
+        [
+          118,
+          139
+        ]
+      ],
+      "reading_tokens": 1018,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "frontend_entry",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "UploadDocumentVersionInput",
+          "line": 8
+        },
+        {
+          "name": "useUploadDocumentVersion",
+          "line": 118
+        },
+        {
+          "name": "UploadDocumentWithProgressInput",
+          "line": 6
+        },
+        {
+          "name": "UploadDocumentInput",
+          "line": 7
+        },
+        {
+          "name": "DocumentListItem",
+          "line": 10
+        },
+        {
+          "name": "useManagedDocumentCategories",
+          "line": 78
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 94.6,
+      "reasons": [
+        "filename-match:document",
+        "filename-match:permission",
+        "symbol-match:DocumentCategoryPermissions",
+        "module-phrase-match",
+        "semantic-relations:40",
+        "module-ownership:documents",
+        "semantic-symbol-match:DocumentCategoryPermissions",
+        "dependency:ACTION_TO_SERVICE via apps/api/src/NEXUS.Modules.Documents/Api/DocumentCategoryController.cs (controller references service/contract type DocumentCategoryPermissions declared here (type-level dependency; invocation not resolved))"
+      ],
+      "read_mode": "full-file",
+      "line_ranges": [
+        [
+          1,
+          15
+        ]
+      ],
+      "reading_tokens": 216,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DocumentCategoryPermissions",
+          "line": 3
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 94.6,
+      "reasons": [
+        "filename-match:document",
+        "filename-match:permission",
+        "symbol-match:DocumentPermissions",
+        "module-phrase-match",
+        "semantic-relations:48",
+        "module-ownership:documents",
+        "semantic-symbol-match:DocumentPermissions",
+        "dependency:ACTION_TO_SERVICE via apps/api/src/NEXUS.Modules.Documents/Api/DocumentCategoryController.cs (controller references service/contract type DocumentPermissions declared here (type-level dependency; invocation not resolved))"
+      ],
+      "read_mode": "full-file",
+      "line_ranges": [
+        [
+          1,
+          18
+        ]
+      ],
+      "reading_tokens": 221,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DocumentPermissions",
+          "line": 3
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 93.76,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:DeleteProjectDocumentAsync",
+        "symbol-match:DocumentDeletionService",
+        "module-phrase-match",
+        "semantic-relations:41",
+        "module-ownership:documents",
+        "semantic-symbol-match:HasEffectivePermission",
+        "dependency:WRITES_ENTITY via apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs (entity Document (DeleteProjectDocumentAsync))"
+      ],
+      "read_mode": "semantic-symbol-task-excerpts",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          42,
+          104
+        ],
+        [
+          113,
+          128
+        ],
+        [
+          143,
+          149
+        ],
+        [
+          152,
+          153
+        ],
+        [
+          155,
+          161
+        ],
+        [
+          163,
+          163
+        ]
+      ],
+      "reading_tokens": 1542,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": true,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DeleteProjectDocumentAsync",
+          "line": 42
+        },
+        {
+          "name": "HasEffectivePermission",
+          "line": 155
+        },
+        {
+          "name": "RollbackAndReturnAsync",
+          "line": 70
+        },
+        {
+          "name": "RollbackAndReturnAsync",
+          "line": 74
+        },
+        {
+          "name": "RollbackAndReturnAsync",
+          "line": 82
+        },
+        {
+          "name": "RollbackAndReturnAsync",
+          "line": 87
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 93.76,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:DocumentFileType",
+        "symbol-match:DocumentFileTypeDetectionResult",
+        "module-phrase-match",
+        "semantic-relations:107",
+        "module-ownership:documents",
+        "semantic-symbol-match:DocumentFileType",
+        "dependency:CALLS_METHOD via apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (DocumentFileTypeValidator.Detect)"
+      ],
+      "read_mode": "semantic-symbols",
+      "line_ranges": [
+        [
+          1,
+          29
+        ],
+        [
+          994,
+          1001
+        ],
+        [
+          1003,
+          1068
+        ],
+        [
+          1070,
+          1107
+        ]
+      ],
+      "reading_tokens": 1450,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DocumentFileType",
+          "line": 13
+        },
+        {
+          "name": "struct",
+          "line": 994
+        },
+        {
+          "name": "CompoundDirectoryReader",
+          "line": 1003
+        },
+        {
+          "name": "CompoundDirectoryReader",
+          "line": 1012
+        },
+        {
+          "name": "TryRead",
+          "line": 1024
+        },
+        {
+          "name": "MiniFatReader",
+          "line": 1070
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentCategoryController.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 92.26,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:DocumentCategoryController",
+        "module-phrase-match",
+        "semantic-relations:43",
+        "module-ownership:documents",
+        "semantic-symbol-match:DocumentCategoryController",
+        "dependency:ACTION_TO_SERVICE via apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs (controller references service/contract type DocumentCategoryPermissions declared here (type-level dependency; invocation not resolved))"
+      ],
+      "read_mode": "semantic-symbols",
+      "line_ranges": [
+        [
+          1,
+          12
+        ],
+        [
+          17,
+          27
+        ],
+        [
+          29,
+          37
+        ],
+        [
+          39,
+          47
+        ],
+        [
+          49,
+          55
+        ]
+      ],
+      "reading_tokens": 637,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "http_endpoint",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DocumentCategoryController",
+          "line": 11
+        },
+        {
+          "name": "StatusCode",
+          "line": 26
+        },
+        {
+          "name": "StatusCode",
+          "line": 36
+        },
+        {
+          "name": "StatusCode",
+          "line": 46
+        },
+        {
+          "name": "GetById",
+          "line": 51
+        },
+        {
+          "name": "StatusCode",
+          "line": 54
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionService.cs",
+      "kind": "api",
+      "module": "documents",
+      "score": 85.96,
+      "reasons": [
+        "filename-match:document",
+        "symbol-match:DeleteProjectDocumentAsync",
+        "symbol-match:IDocumentDeletionService",
+        "module-phrase-match",
+        "semantic-relations:43",
+        "module-ownership:documents",
+        "semantic-symbol-match:IDocumentDeletionService",
+        "dependency:ACTION_TO_SERVICE via apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs (controller action dispatches to service/contract: CALLS_TYPED_METHOD \u2014 _deletion:IDocumentDeletionService.DeleteProjectDocumentAsync at line 25)"
+      ],
+      "read_mode": "symbols",
+      "line_ranges": [
+        [
+          1,
+          8
+        ]
+      ],
+      "reading_tokens": 70,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "service_operation",
+      "role": "supporting",
+      "confidence": "source-evidence",
+      "symbols": [
+        {
+          "name": "DeleteProjectDocumentAsync",
+          "line": 7
+        },
+        {
+          "name": "IDocumentDeletionService",
+          "line": 5
+        }
+      ],
+      "owner": "backend"
+    },
+    {
+      "path": "apps/web-react/src/components/ui/Skeleton.tsx",
+      "kind": "ui",
+      "module": "shared",
+      "score": 79.59,
+      "reasons": [
+        "execution-flow-layer:frontend",
+        "execution-flow-evidence:{'from': 'apps/web-react/src/features/projects/LibraryDocuments.tsx', 'relation': 'RENDERS_COMPONENT', 'evidence': '<Skeleton>', 'confidence': 'compiler-confirmed', 'symbol': 'Skeleton'}"
+      ],
+      "read_mode": "symbols",
+      "line_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "reading_tokens": 78,
+      "token_method": "estimated:chars/3.5",
+      "approximate": true,
+      "budget_truncated": false,
+      "layer": "frontend_entry",
+      "role": "supporting",
+      "confidence": "low",
+      "symbols": [
+        {
+          "name": "Skeleton",
+          "line": 4
+        }
+      ],
+      "owner": "frontend"
+    }
+  ],
+  "dependency_awareness_only": [
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentService.cs",
+      "module": "documents",
+      "relation": "CALLS_TYPED_METHOD",
+      "confidence": "source-call-and-member-type",
+      "evidence": "_documents:IDocumentService.GetByIdAsync at line 55"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Audit/Application/IAuditService.cs",
+      "module": "audit",
+      "relation": "CALLS_TYPED_METHOD",
+      "confidence": "source-call-and-member-type",
+      "evidence": "_audit:IAuditService.LogAsync at line 105"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs",
+      "module": "documents",
+      "relation": "CALLS_TYPED_METHOD",
+      "confidence": "source-call-and-member-type",
+      "evidence": "_references:IDocumentDeletionReferenceValidator.EnsureDeletableAsync at line 85"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentService.cs",
+      "module": "documents",
+      "relation": "IMPLEMENTS_INTERFACE",
+      "confidence": "source-class-declaration",
+      "evidence": "DocumentService declares IDocumentService"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs",
+      "module": "documents",
+      "relation": "CALLS_TYPED_METHOD",
+      "confidence": "source-call-and-member-type",
+      "evidence": "_storage:IStorageProvider.DeleteAsync at line 1738"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Api/Finance/ProjectAnnualBudgetClosingController.cs",
+      "module": "cost-management",
+      "relation": "CALLS_API_ENDPOINT",
+      "confidence": "source-method-and-route-match",
+      "evidence": "POST /api/projects/{var}/annual-budget-closings/{var}/cancel -> Cancel"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Api/Finance/ProjectFinancialFoundationController.cs",
+      "module": "cost-management",
+      "relation": "CALLS_API_ENDPOINT",
+      "confidence": "source-method-and-route-match",
+      "evidence": "PUT /api/projects/{var}/financial-foundation/approval-configuration -> UpdateApprovalConfiguration"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Api/Finance/ProjectFinancialReportingController.cs",
+      "module": "cost-management",
+      "relation": "CALLS_API_ENDPOINT",
+      "confidence": "source-method-and-route-match",
+      "evidence": "GET /api/projects/{var}/financial-reporting -> Get"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Api/Finance/ProjectPaymentRequestController.cs",
+      "module": "cost-management",
+      "relation": "CALLS_API_ENDPOINT",
+      "confidence": "source-method-and-route-match",
+      "evidence": "GET /api/projects/{var}/payment-requests/funding-options -> GetFundingOptions"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+      "module": "documents",
+      "relation": "CALLS_TYPED_METHOD",
+      "confidence": "source-call-and-member-type",
+      "evidence": "_deletion:IDocumentDeletionService.DeleteProjectDocumentAsync at line 25"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+      "module": "persistence",
+      "relation": "PERSISTS_ENTITY",
+      "confidence": "inferred-dbset-name",
+      "evidence": "ProjectAnnualBudgetClosing"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/ChangePhaseSettings.tsx",
+      "module": "projects",
+      "relation": "CALLS_IMPORTED_SYMBOL",
+      "confidence": "source-import-and-call",
+      "evidence": "useUploadDocument"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/ProjectAnnualBudgetWorkspace.tsx",
+      "module": "projects",
+      "relation": "CALLS_IMPORTED_SYMBOL",
+      "confidence": "source-import-and-call",
+      "evidence": "useProjectPaymentRequests"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/ProjectFinanceOverview.tsx",
+      "module": "projects",
+      "relation": "CALLS_IMPORTED_SYMBOL",
+      "confidence": "source-import-and-call",
+      "evidence": "useProjectPaymentRequests"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+      "module": "projects",
+      "relation": "CALLS_IMPORTED_SYMBOL",
+      "confidence": "source-import-and-call",
+      "evidence": "useProjectFinancialReporting"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+      "module": "projects",
+      "relation": "CALLS_IMPORTED_SYMBOL",
+      "confidence": "source-import-and-call",
+      "evidence": "useUpdateProjectFinanceApprovalMode"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/components/ProjectPhaseGateSideSheet.tsx",
+      "module": "projects",
+      "relation": "CALLS_IMPORTED_SYMBOL",
+      "confidence": "source-import-and-call",
+      "evidence": "useUploadDocument"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentController.cs",
+      "module": "documents",
+      "relation": "ACTION_TO_SERVICE",
+      "confidence": "inferred",
+      "evidence": "controller references service/contract type DocumentPermissions declared here (type-level dependency; invocation not resolved)"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+      "module": "documents",
+      "relation": "ACTION_TO_SERVICE",
+      "confidence": "inferred",
+      "evidence": "controller references service/contract type IDocumentDeletionService declared here (type-level dependency; invocation not resolved)"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+      "module": "documents",
+      "relation": "INJECTS_INTO",
+      "confidence": "inferred",
+      "evidence": "ctor param deletion: IDocumentDeletionService"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs",
+      "module": "documents",
+      "relation": "CALLS_METHOD",
+      "confidence": "compiler-confirmed",
+      "evidence": "DocumentFileTypeValidator.IsCompatible"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs",
+      "module": "documents",
+      "relation": "WRITES_ENTITY",
+      "confidence": "compiler-confirmed",
+      "evidence": "entity Document (EnsureDeletableAsync)"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs",
+      "module": "documents",
+      "relation": "READS_ENTITY",
+      "confidence": "compiler-confirmed",
+      "evidence": "entity Document (Document)"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Infrastructure/DocumentRepository.cs",
+      "module": "documents",
+      "relation": "REPOSITORY_TO_DBSET",
+      "confidence": "compiler-confirmed",
+      "evidence": "persistence maps entity/dbset: WRITES_ENTITY \u2014 entity Document (GetByIdAsync)"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Infrastructure/DocumentRepository.cs",
+      "module": "documents",
+      "relation": "WRITES_ENTITY",
+      "confidence": "compiler-confirmed",
+      "evidence": "entity Document (GetByIdAsync)"
+    }
+  ],
+  "related_tests_candidates": [
+    "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentMandatoryPersistenceTests.cs",
+    "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentCategoryDeleteTests.cs",
+    "apps/api/tests/NEXUS.Api.Tests/Security/ProjectDocumentTemplateAssociationHistoryTests.cs",
+    "apps/web-react/src/test/document-center-parity.test.tsx",
+    "apps/web-react/src/test/document-library-overview.test.tsx",
+    "apps/web-react/src/test/template-deletion-document-center.test.tsx"
+  ],
+  "nonprimary_modules_not_read_by_router": [
+    "administration",
+    "ai-planning",
+    "api",
+    "approvals",
+    "audit",
+    "cost-management",
+    "governance",
+    "home",
+    "identity",
+    "integrations",
+    "issues",
+    "management",
+    "meetings",
+    "notifications",
+    "operations",
+    "organization",
+    "permissions",
+    "persistence",
+    "plugins",
+    "portfolios",
+    "programs",
+    "project-planning",
+    "projects",
+    "reports",
+    "resources",
+    "risks",
+    "security",
+    "stakeholder",
+    "tests",
+    "time",
+    "unclassified",
+    "vendors",
+    "work-items",
+    "workflow"
+  ],
+  "critical_path_coverage": null,
+  "selection_summary": {
+    "files": 15,
+    "symbols": 68,
+    "tokens": 9572,
+    "critical_path_coverage_percent": null
+  },
+  "deferred_critical_files": [],
+  "deferred_symbols": [
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentController.cs",
+      "symbols": [
+        "DocumentController",
+        "DocumentController",
+        "GetPaged",
+        "GetOrganizations",
+        "GetCategories",
+        "GetById"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+      "symbols": [
+        "fileAppearance",
+        "LibraryDocuments"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/components/CriticalPathExportDialog.tsx",
+      "symbols": [
+        "Translate",
+        "ExportStatus",
+        "Check",
+        "yieldToUi"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+      "symbols": [
+        "DocumentDeletionController",
+        "DocumentDeletionController",
+        "Delete"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentService.cs",
+      "symbols": [
+        "IDocumentService",
+        "DocumentDownload",
+        "GetByIdAsync",
+        "GetPagedAsync",
+        "GetCategoriesAsync",
+        "GetManagedCategoriesAsync"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDtos.cs",
+      "symbols": [
+        "DocumentListQuery",
+        "DocumentCategoryDto",
+        "DocumentCategoryCreateRequest",
+        "DocumentCategoryUpdateRequest",
+        "DocumentCategoryStatusRequest",
+        "DocumentCategoryOptionDto"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Api/Finance/ProjectAnnualBudgetClosingController.cs",
+      "symbols": [
+        "GetPage"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/components/ui/Button.tsx",
+      "symbols": [
+        "ButtonProps"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentMandatoryPersistenceTests.cs",
+      "symbols": [
+        "DocumentMandatoryPersistenceTests",
+        "DocumentMandatoryPersistenceTests",
+        "Mandatory_designation_survives_database_reload",
+        "Updated_mandatory_designation_survives_database_reload",
+        "Unspecified_mandatory_designation_defaults_to_optional_and_survives_reload",
+        "Dispose"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/i18n/messages.tsx",
+      "symbols": [
+        "useI18n"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/lib/utils.ts",
+      "symbols": [
+        "cn"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/components/ui/StateDisplay.tsx",
+      "symbols": [
+        "ErrorState"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/features/administration/DocumentCategoriesPage.tsx",
+      "symbols": [
+        "categoryDisplayName",
+        "phaseHasCategory",
+        "DocumentCategoriesPage"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/components/ui/SideSheet.tsx",
+      "symbols": [
+        "SideSheet"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Persistence/Configurations/OrganizationPhaseGateConfigurationMapping.cs",
+      "symbols": [
+        "OrganizationPhaseGateConfigurationMapping",
+        "OrganizationPhaseGateConfigurationVersionMapping",
+        "OrganizationPhaseGateRequirementMapping",
+        "Configure",
+        "Configure",
+        "Configure"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Persistence/Configurations/ProjectPhaseGateConfiguration.cs",
+      "symbols": [
+        "ProjectPhaseGateSnapshotConfiguration",
+        "ProjectPhaseGateRequirementSnapshotConfiguration",
+        "ProjectPhaseGateEvidenceConfiguration",
+        "Configure",
+        "ConfigureAuditFields",
+        "Configure"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+      "symbols": [
+        "AppDbContext",
+        "AppDbContext",
+        "Users",
+        "Roles",
+        "Permissions",
+        "UserRoles"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentCategoryDeleteTests.cs",
+      "symbols": [
+        "DocumentCategoryDeleteTests",
+        "TestFixture",
+        "GateReferences",
+        "An_authorized_user_can_delete_an_unused_category_and_success_is_audited",
+        "Delete_is_denied_without_the_dedicated_permission",
+        "Active_deny_overrides_the_delete_permission"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/tests/NEXUS.Api.Tests/Security/ProjectDocumentTemplateAssociationHistoryTests.cs",
+      "symbols": [
+        "ProjectDocumentTemplateAssociationHistoryTests",
+        "Fixture",
+        "Relinking_same_document_version_revalidates_pending_evidence_and_persists_comparison_details",
+        "Matching_document_structure_without_source_template_identity_is_not_reported_compliant",
+        "Linking_unassociated_project_document_preserves_requirement_and_version_history_without_claiming_template_origin",
+        "Dispose"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/components/ui/Label.tsx",
+      "symbols": [
+        "Label"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+      "symbols": [
+        "PlanningActivityDetailsSheet"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/components/ui/ConfirmProvider.tsx",
+      "symbols": [
+        "ConfirmProvider"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/api/client.ts",
+      "symbols": [
+        "setApiErrorLocale"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/lib/formatting/date.ts",
+      "symbols": [
+        "formatDateTimeValue"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/web-react/src/features/account/AccountPages.tsx",
+      "symbols": [
+        "ProfilePage"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs",
+      "symbols": [
+        "DocumentReview",
+        "DocumentId",
+        "Document",
+        "ReviewerId",
+        "Comments",
+        "Status"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanRequest.cs",
+      "symbols": [
+        "AIPlanRequest"
+      ],
+      "reason": "source-budget-exceeded"
+    },
+    {
+      "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanResponse.cs",
+      "symbols": [
+        "AIPlanResponse"
+      ],
+      "reason": "source-budget-exceeded"
+    }
+  ],
+  "continuation": {
+    "budget_exhausted": true,
+    "available_source_budget": 9600,
+    "source_reading_tokens": 9572,
+    "estimated_remaining_tokens": 68800,
+    "deferred_critical_files": [],
+    "deferred_symbols": [
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentController.cs",
+        "symbols": [
+          "DocumentController",
+          "DocumentController",
+          "GetPaged",
+          "GetOrganizations",
+          "GetCategories",
+          "GetById"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+        "symbols": [
+          "fileAppearance",
+          "LibraryDocuments"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/projects/components/CriticalPathExportDialog.tsx",
+        "symbols": [
+          "Translate",
+          "ExportStatus",
+          "Check",
+          "yieldToUi"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+        "symbols": [
+          "DocumentDeletionController",
+          "DocumentDeletionController",
+          "Delete"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentService.cs",
+        "symbols": [
+          "IDocumentService",
+          "DocumentDownload",
+          "GetByIdAsync",
+          "GetPagedAsync",
+          "GetCategoriesAsync",
+          "GetManagedCategoriesAsync"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDtos.cs",
+        "symbols": [
+          "DocumentListQuery",
+          "DocumentCategoryDto",
+          "DocumentCategoryCreateRequest",
+          "DocumentCategoryUpdateRequest",
+          "DocumentCategoryStatusRequest",
+          "DocumentCategoryOptionDto"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Api/Finance/ProjectAnnualBudgetClosingController.cs",
+        "symbols": [
+          "GetPage"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/Button.tsx",
+        "symbols": [
+          "ButtonProps"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentMandatoryPersistenceTests.cs",
+        "symbols": [
+          "DocumentMandatoryPersistenceTests",
+          "DocumentMandatoryPersistenceTests",
+          "Mandatory_designation_survives_database_reload",
+          "Updated_mandatory_designation_survives_database_reload",
+          "Unspecified_mandatory_designation_defaults_to_optional_and_survives_reload",
+          "Dispose"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/i18n/messages.tsx",
+        "symbols": [
+          "useI18n"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/lib/utils.ts",
+        "symbols": [
+          "cn"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/StateDisplay.tsx",
+        "symbols": [
+          "ErrorState"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/administration/DocumentCategoriesPage.tsx",
+        "symbols": [
+          "categoryDisplayName",
+          "phaseHasCategory",
+          "DocumentCategoriesPage"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/SideSheet.tsx",
+        "symbols": [
+          "SideSheet"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Persistence/Configurations/OrganizationPhaseGateConfigurationMapping.cs",
+        "symbols": [
+          "OrganizationPhaseGateConfigurationMapping",
+          "OrganizationPhaseGateConfigurationVersionMapping",
+          "OrganizationPhaseGateRequirementMapping",
+          "Configure",
+          "Configure",
+          "Configure"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Persistence/Configurations/ProjectPhaseGateConfiguration.cs",
+        "symbols": [
+          "ProjectPhaseGateSnapshotConfiguration",
+          "ProjectPhaseGateRequirementSnapshotConfiguration",
+          "ProjectPhaseGateEvidenceConfiguration",
+          "Configure",
+          "ConfigureAuditFields",
+          "Configure"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+        "symbols": [
+          "AppDbContext",
+          "AppDbContext",
+          "Users",
+          "Roles",
+          "Permissions",
+          "UserRoles"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentCategoryDeleteTests.cs",
+        "symbols": [
+          "DocumentCategoryDeleteTests",
+          "TestFixture",
+          "GateReferences",
+          "An_authorized_user_can_delete_an_unused_category_and_success_is_audited",
+          "Delete_is_denied_without_the_dedicated_permission",
+          "Active_deny_overrides_the_delete_permission"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/tests/NEXUS.Api.Tests/Security/ProjectDocumentTemplateAssociationHistoryTests.cs",
+        "symbols": [
+          "ProjectDocumentTemplateAssociationHistoryTests",
+          "Fixture",
+          "Relinking_same_document_version_revalidates_pending_evidence_and_persists_comparison_details",
+          "Matching_document_structure_without_source_template_identity_is_not_reported_compliant",
+          "Linking_unassociated_project_document_preserves_requirement_and_version_history_without_claiming_template_origin",
+          "Dispose"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/Label.tsx",
+        "symbols": [
+          "Label"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+        "symbols": [
+          "PlanningActivityDetailsSheet"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/ConfirmProvider.tsx",
+        "symbols": [
+          "ConfirmProvider"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/api/client.ts",
+        "symbols": [
+          "setApiErrorLocale"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/lib/formatting/date.ts",
+        "symbols": [
+          "formatDateTimeValue"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/account/AccountPages.tsx",
+        "symbols": [
+          "ProfilePage"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs",
+        "symbols": [
+          "DocumentReview",
+          "DocumentId",
+          "Document",
+          "ReviewerId",
+          "Comments",
+          "Status"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanRequest.cs",
+        "symbols": [
+          "AIPlanRequest"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanResponse.cs",
+        "symbols": [
+          "AIPlanResponse"
+        ],
+        "reason": "source-budget-exceeded"
+      }
+    ],
+    "recovery": [
+      "Re-route with a larger --budget to admit deferred critical files.",
+      "Narrow the task to a single exact entry-point symbol and re-route.",
+      "Read deferred symbols independently; they remain indexed and routable."
+    ]
+  },
+  "readiness": {
+    "retrieval": {
+      "score": 0.85,
+      "reasons": [
+        "providers-operational:csharp,typescript",
+        "semantic-edges:17746",
+        "coverage-high:96.7%",
+        "no-unresolved-dependencies"
+      ],
+      "missing": []
+    },
+    "execution_path": {
+      "score": 0.2,
+      "reasons": [
+        "execution-flow:unassessed",
+        "dependency-hops:3",
+        "reachability-active:6",
+        "reachability-inactive:12",
+        "deferred-symbols:28"
+      ],
+      "missing": []
+    },
+    "implementation": {
+      "score": 0.0,
+      "reasons": [
+        "providers-operational:csharp,typescript",
+        "semantic-edges:17746",
+        "coverage-high:96.7%",
+        "no-unresolved-dependencies",
+        "execution-flow:unassessed",
+        "dependency-hops:3",
+        "reachability-active:6",
+        "reachability-inactive:12",
+        "deferred-symbols:28",
+        "execution-path-incomplete"
+      ],
+      "missing": [
+        "Execution path not verified-static"
+      ]
+    },
+    "verification": {
+      "score": 0.2,
+      "reasons": [
+        "route-confidence:medium"
+      ],
+      "missing": [
+        "No verification/test files selected"
+      ]
+    },
+    "readiness_coverage": 1.0,
+    "false_positive_readiness": false,
+    "false_negative_readiness": false,
+    "implementation_ready": false
+  },
+  "semantic_intelligence": {
+    "enabled": true,
+    "module_available": true,
+    "providers_available": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_operational": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_configured": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_installed": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_previously_executed": [
+      "csharp",
+      "typescript"
+    ],
+    "provider_status": {
+      "csharp": {
+        "configured": true,
+        "installed": true,
+        "available": true,
+        "operational": true,
+        "previously_executed": true,
+        "records_fresh": 1235,
+        "edges": 10779,
+        "status": "operational",
+        "reason": null
+      },
+      "typescript": {
+        "configured": true,
+        "installed": true,
+        "available": true,
+        "operational": true,
+        "previously_executed": true,
+        "records_fresh": 504,
+        "edges": 15732,
+        "status": "operational",
+        "reason": null
+      }
+    },
+    "semantic_edges_indexed": 109090,
+    "semantic_edges_used": 17746,
+    "semantic_symbols_indexed": 21661,
+    "coverage": {
+      "coverage_percent": 96.7,
+      "eligible_files": 1797,
+      "graph_edges": 109090,
+      "providers": {
+        "csharp": {
+          "coverage_percent": 100.0,
+          "eligible_files": 1235,
+          "recorded_files": 1235
+        },
+        "typescript": {
+          "coverage_percent": 89.3,
+          "eligible_files": 562,
+          "recorded_files": 502
+        }
+      },
+      "recorded_files": 1737,
+      "semantic_edges": 26511,
+      "semantic_edges_by_confidence": {
+        "compiler-confirmed": 23759,
+        "inferred": 875,
+        "statically-extracted": 1877
+      },
+      "semantic_edges_by_provider": {
+        "csharp": 10779,
+        "typescript": 15732
+      }
+    },
+    "coverage_limits": [
+      "Semantic coverage is 1737/1797 eligible source files; files without records route on heuristic evidence only.",
+      "Unresolved semantic facts remain: analyzer-limitation=198, external-dependency=2.",
+      "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+    ],
+    "unresolved_classification": {
+      "total": 0,
+      "by_class": {
+        "external-dependency": 0,
+        "dynamic-reference": 0,
+        "unsupported-syntax": 0,
+        "analyzer-limitation": 0,
+        "missing-symbol": 0,
+        "stale-data": 0,
+        "genuine-defect": 0,
+        "unclassified": 0
+      }
+    },
+    "unresolved_dependencies": [],
+    "deferred_symbols": [
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentController.cs",
+        "symbols": [
+          "DocumentController",
+          "DocumentController",
+          "GetPaged",
+          "GetOrganizations",
+          "GetCategories",
+          "GetById"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+        "symbols": [
+          "fileAppearance",
+          "LibraryDocuments"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/projects/components/CriticalPathExportDialog.tsx",
+        "symbols": [
+          "Translate",
+          "ExportStatus",
+          "Check",
+          "yieldToUi"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+        "symbols": [
+          "DocumentDeletionController",
+          "DocumentDeletionController",
+          "Delete"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentService.cs",
+        "symbols": [
+          "IDocumentService",
+          "DocumentDownload",
+          "GetByIdAsync",
+          "GetPagedAsync",
+          "GetCategoriesAsync",
+          "GetManagedCategoriesAsync"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDtos.cs",
+        "symbols": [
+          "DocumentListQuery",
+          "DocumentCategoryDto",
+          "DocumentCategoryCreateRequest",
+          "DocumentCategoryUpdateRequest",
+          "DocumentCategoryStatusRequest",
+          "DocumentCategoryOptionDto"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Api/Finance/ProjectAnnualBudgetClosingController.cs",
+        "symbols": [
+          "GetPage"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/Button.tsx",
+        "symbols": [
+          "ButtonProps"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentMandatoryPersistenceTests.cs",
+        "symbols": [
+          "DocumentMandatoryPersistenceTests",
+          "DocumentMandatoryPersistenceTests",
+          "Mandatory_designation_survives_database_reload",
+          "Updated_mandatory_designation_survives_database_reload",
+          "Unspecified_mandatory_designation_defaults_to_optional_and_survives_reload",
+          "Dispose"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/i18n/messages.tsx",
+        "symbols": [
+          "useI18n"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/lib/utils.ts",
+        "symbols": [
+          "cn"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/StateDisplay.tsx",
+        "symbols": [
+          "ErrorState"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/administration/DocumentCategoriesPage.tsx",
+        "symbols": [
+          "categoryDisplayName",
+          "phaseHasCategory",
+          "DocumentCategoriesPage"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/SideSheet.tsx",
+        "symbols": [
+          "SideSheet"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Persistence/Configurations/OrganizationPhaseGateConfigurationMapping.cs",
+        "symbols": [
+          "OrganizationPhaseGateConfigurationMapping",
+          "OrganizationPhaseGateConfigurationVersionMapping",
+          "OrganizationPhaseGateRequirementMapping",
+          "Configure",
+          "Configure",
+          "Configure"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Persistence/Configurations/ProjectPhaseGateConfiguration.cs",
+        "symbols": [
+          "ProjectPhaseGateSnapshotConfiguration",
+          "ProjectPhaseGateRequirementSnapshotConfiguration",
+          "ProjectPhaseGateEvidenceConfiguration",
+          "Configure",
+          "ConfigureAuditFields",
+          "Configure"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+        "symbols": [
+          "AppDbContext",
+          "AppDbContext",
+          "Users",
+          "Roles",
+          "Permissions",
+          "UserRoles"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentCategoryDeleteTests.cs",
+        "symbols": [
+          "DocumentCategoryDeleteTests",
+          "TestFixture",
+          "GateReferences",
+          "An_authorized_user_can_delete_an_unused_category_and_success_is_audited",
+          "Delete_is_denied_without_the_dedicated_permission",
+          "Active_deny_overrides_the_delete_permission"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/tests/NEXUS.Api.Tests/Security/ProjectDocumentTemplateAssociationHistoryTests.cs",
+        "symbols": [
+          "ProjectDocumentTemplateAssociationHistoryTests",
+          "Fixture",
+          "Relinking_same_document_version_revalidates_pending_evidence_and_persists_comparison_details",
+          "Matching_document_structure_without_source_template_identity_is_not_reported_compliant",
+          "Linking_unassociated_project_document_preserves_requirement_and_version_history_without_claiming_template_origin",
+          "Dispose"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/Label.tsx",
+        "symbols": [
+          "Label"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+        "symbols": [
+          "PlanningActivityDetailsSheet"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/components/ui/ConfirmProvider.tsx",
+        "symbols": [
+          "ConfirmProvider"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/api/client.ts",
+        "symbols": [
+          "setApiErrorLocale"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/lib/formatting/date.ts",
+        "symbols": [
+          "formatDateTimeValue"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/web-react/src/features/account/AccountPages.tsx",
+        "symbols": [
+          "ProfilePage"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs",
+        "symbols": [
+          "DocumentReview",
+          "DocumentId",
+          "Document",
+          "ReviewerId",
+          "Comments",
+          "Status"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanRequest.cs",
+        "symbols": [
+          "AIPlanRequest"
+        ],
+        "reason": "source-budget-exceeded"
+      },
+      {
+        "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanResponse.cs",
+        "symbols": [
+          "AIPlanResponse"
+        ],
+        "reason": "source-budget-exceeded"
+      }
+    ],
+    "semantic_complete": false,
+    "execution_path_complete": false
+  },
+  "reachability": {
+    "schema": "upi-reachability/1",
+    "evidence_tier": "statically-extracted",
+    "runtime_proven": false,
+    "summary": {
+      "entry_points": 183,
+      "route_registrations": 138,
+      "active_components": 146,
+      "inactive_candidates": 250,
+      "lazy_loaded": 71,
+      "test_only": 0,
+      "retired_or_duplicate": 59,
+      "shared_dependencies": 82
+    },
+    "selected_evidence": {
+      "entry_points": [
+        {
+          "path": "apps/api/src/NEXUS.Api/Finance/ProjectAnnualBudgetClosingController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (GET, POST)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/api/src/NEXUS.Api/Finance/ProjectFinancialFoundationController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (GET, PUT)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/api/src/NEXUS.Api/Finance/ProjectFinancialReportingController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (GET)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/api/src/NEXUS.Api/Finance/ProjectPaymentRequestController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (GET, POST, PUT)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentCategoryController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (DELETE, GET, PATCH, POST, PUT)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (GET, POST)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Api/DocumentDeletionController.cs",
+          "symbol": "",
+          "kind": "http-entry",
+          "evidence": "attribute-route declaration(s) (DELETE)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+          "symbol": "ProjectDocumentsTab",
+          "kind": "route-target",
+          "evidence": "apps/web-react/src/routes/AppRoutes.tsx:153 route 'documents' renders ProjectDocumentsTab",
+          "evidence_tier": "statically-extracted",
+          "registry": "apps/web-react/src/routes/AppRoutes.tsx"
+        },
+        {
+          "path": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+          "symbol": "ProjectFinanceTab",
+          "kind": "route-target",
+          "evidence": "apps/web-react/src/routes/AppRoutes.tsx:139 route 'financials' renders ProjectFinanceTab",
+          "evidence_tier": "statically-extracted",
+          "registry": "apps/web-react/src/routes/AppRoutes.tsx"
+        }
+      ],
+      "route_registrations": [
+        {
+          "path": "apps/web-react/src/routes/AppRoutes.tsx",
+          "line": 139,
+          "route": "financials",
+          "component": "ProjectFinanceTab",
+          "target": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+          "framework": "react-router",
+          "evidence": "<Route path=\"financials\" element={<Guard permissions={Permissions.ProjectFinance.View}><ProjectFinanceTab /></Guard>} />",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/web-react/src/routes/AppRoutes.tsx",
+          "line": 151,
+          "route": "finance",
+          "component": "ProjectFinanceTab",
+          "target": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+          "framework": "react-router",
+          "evidence": "<Route path=\"finance\" element={<Guard permissions={Permissions.ProjectFinance.View}><ProjectFinanceTab /></Guard>} />",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/web-react/src/routes/AppRoutes.tsx",
+          "line": 153,
+          "route": "documents",
+          "component": "ProjectDocumentsTab",
+          "target": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+          "framework": "react-router",
+          "evidence": "<Route path=\"documents\" element={<ProjectDocumentsTab />} />",
+          "evidence_tier": "statically-extracted"
+        }
+      ],
+      "active_components": [
+        {
+          "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+          "reason": "rendered-by-active-file",
+          "via": [
+            {
+              "from": null,
+              "to": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+              "relation": "ENTRY_POINT",
+              "evidence": "route-target",
+              "confidence": "statically-extracted"
+            }
+          ],
+          "hops": 0,
+          "rendered_by": [
+            {
+              "path": "apps/web-react/src/routes/AppRoutes.tsx",
+              "symbol": "ProjectDocumentsTab",
+              "exported": "ProjectDocumentsTab",
+              "line": null,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "route-element",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/routes/AppRoutes.tsx",
+              "symbol": "ProjectDocumentsTab",
+              "exported": "ProjectDocumentsTab",
+              "line": 153,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            }
+          ],
+          "conditional": false,
+          "conditions": [],
+          "lazy": false,
+          "implementation_status": "rendered",
+          "exports_rendered": [
+            "ProjectDocumentsTab"
+          ],
+          "exports_not_rendered": [
+            "DocumentsCenterPage"
+          ],
+          "entry_kind": "route-target",
+          "evidence_tier": "statically-extracted",
+          "runtime_proven": false
+        },
+        {
+          "path": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+          "reason": "rendered-by-active-file",
+          "via": [
+            {
+              "from": null,
+              "to": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+              "relation": "ENTRY_POINT",
+              "evidence": "route-target",
+              "confidence": "statically-extracted"
+            }
+          ],
+          "hops": 0,
+          "rendered_by": [
+            {
+              "path": "apps/web-react/src/routes/AppRoutes.tsx",
+              "symbol": "ProjectFinanceTab",
+              "exported": "ProjectFinanceTab",
+              "line": null,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "route-element",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/routes/AppRoutes.tsx",
+              "symbol": "ProjectFinanceTab",
+              "exported": "ProjectFinanceTab",
+              "line": 139,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            }
+          ],
+          "conditional": false,
+          "conditions": [],
+          "lazy": false,
+          "implementation_status": "rendered",
+          "exports_rendered": [
+            "ProjectFinanceTab"
+          ],
+          "exports_not_rendered": [],
+          "entry_kind": "route-target",
+          "evidence_tier": "statically-extracted",
+          "runtime_proven": false
+        },
+        {
+          "path": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+          "reason": "rendered-by-active-file-conditionally",
+          "via": [
+            {
+              "from": null,
+              "to": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+              "relation": "ENTRY_POINT",
+              "evidence": "route-target",
+              "confidence": "statically-extracted"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+              "to": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+              "relation": "IMPORTS",
+              "evidence": "./DocumentLibraryOverview",
+              "confidence": "verified-static-import"
+            }
+          ],
+          "hops": 1,
+          "rendered_by": [
+            {
+              "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+              "symbol": "DocumentLibraryHeader",
+              "exported": "DocumentLibraryHeader",
+              "line": 590,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+              "symbol": "DocumentLibraryOverview",
+              "exported": "DocumentLibraryOverview",
+              "line": 591,
+              "conditional": true,
+              "condition": "!compact && canViewDocuments",
+              "condition_kind": "ternary",
+              "lazy": false
+            }
+          ],
+          "conditional": true,
+          "conditions": [
+            "!compact && canViewDocuments"
+          ],
+          "lazy": false,
+          "implementation_status": "rendered",
+          "exports_rendered": [
+            "DocumentLibraryHeader",
+            "DocumentLibraryOverview"
+          ],
+          "exports_not_rendered": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "runtime_proven": false
+        },
+        {
+          "path": "apps/web-react/src/features/projects/ChangePhaseSettings.tsx",
+          "reason": "rendered-by-active-file-conditionally",
+          "via": [
+            {
+              "from": null,
+              "to": "apps/web-react/src/features/projects/ProjectDetailPage.tsx",
+              "relation": "ENTRY_POINT",
+              "evidence": "route-target",
+              "confidence": "statically-extracted"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/ProjectDetailPage.tsx",
+              "to": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "relation": "IMPORTS",
+              "evidence": "./components/ProjectHeader",
+              "confidence": "verified-static-import"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "to": "apps/web-react/src/features/projects/ChangePhaseSettings.tsx",
+              "relation": "IMPORTS",
+              "evidence": "../ChangePhaseSettings",
+              "confidence": "verified-static-import"
+            }
+          ],
+          "hops": 2,
+          "rendered_by": [
+            {
+              "path": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+              "symbol": "ChangePhaseSettings",
+              "exported": "ChangePhaseSettings",
+              "line": 99,
+              "conditional": true,
+              "condition": "canViewProjectSettings",
+              "condition_kind": "ternary",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "symbol": "ChangePhaseSettings",
+              "exported": "ChangePhaseSettings",
+              "line": 181,
+              "conditional": true,
+              "condition": "canChangeProjectPhase",
+              "condition_kind": "ternary",
+              "lazy": false
+            }
+          ],
+          "conditional": true,
+          "conditions": [
+            "canChangeProjectPhase",
+            "canViewProjectSettings"
+          ],
+          "lazy": false,
+          "implementation_status": "rendered",
+          "exports_rendered": [
+            "ChangePhaseSettings"
+          ],
+          "exports_not_rendered": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "runtime_proven": false
+        },
+        {
+          "path": "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx",
+          "reason": "rendered-by-active-file",
+          "via": [
+            {
+              "from": null,
+              "to": "apps/web-react/src/features/projects/ProjectPlanningTabFull.tsx",
+              "relation": "ENTRY_POINT",
+              "evidence": "route-target",
+              "confidence": "statically-extracted"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/ProjectPlanningTabFull.tsx",
+              "to": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "relation": "IMPORTS",
+              "evidence": "./PlanningActivityDetailsSheet",
+              "confidence": "verified-static-import"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "to": "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx",
+              "relation": "IMPORTS",
+              "evidence": "./PlanningActivityDetailsUI",
+              "confidence": "verified-static-import"
+            }
+          ],
+          "hops": 2,
+          "rendered_by": [
+            {
+              "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "symbol": "PlanningDetailSection",
+              "exported": "PlanningDetailSection",
+              "line": 229,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "symbol": "PlanningDetailMetrics",
+              "exported": "PlanningDetailMetrics",
+              "line": 247,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "symbol": "PlanningDetailMetric",
+              "exported": "PlanningDetailMetric",
+              "line": 248,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "symbol": "PlanningDetailField",
+              "exported": "PlanningDetailField",
+              "line": 300,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            },
+            {
+              "path": "apps/web-react/src/features/projects/PlanningActivityDetailsSheet.tsx",
+              "symbol": "PlanningDetailSummaryItem",
+              "exported": "PlanningDetailSummaryItem",
+              "line": 493,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            }
+          ],
+          "conditional": false,
+          "conditions": [],
+          "lazy": false,
+          "implementation_status": "rendered",
+          "exports_rendered": [
+            "PlanningDetailField",
+            "PlanningDetailMetric",
+            "PlanningDetailMetrics",
+            "PlanningDetailSection",
+            "PlanningDetailSummaryItem"
+          ],
+          "exports_not_rendered": [],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "runtime_proven": false
+        },
+        {
+          "path": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+          "reason": "rendered-by-active-file",
+          "via": [
+            {
+              "from": null,
+              "to": "apps/web-react/src/features/projects/ProjectDetailPage.tsx",
+              "relation": "ENTRY_POINT",
+              "evidence": "route-target",
+              "confidence": "statically-extracted"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/ProjectDetailPage.tsx",
+              "to": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "relation": "IMPORTS",
+              "evidence": "./components/ProjectHeader",
+              "confidence": "verified-static-import"
+            },
+            {
+              "from": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "to": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+              "relation": "IMPORTS",
+              "evidence": "../ProjectSettingsTab",
+              "confidence": "verified-static-import"
+            }
+          ],
+          "hops": 2,
+          "rendered_by": [
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "symbol": "ProjectSettingsPanel",
+              "exported": "ProjectSettingsPanel",
+              "line": 300,
+              "conditional": false,
+              "condition": "",
+              "condition_kind": "none",
+              "lazy": false
+            }
+          ],
+          "conditional": false,
+          "conditions": [],
+          "lazy": false,
+          "implementation_status": "rendered",
+          "exports_rendered": [
+            "ProjectSettingsPanel"
+          ],
+          "exports_not_rendered": [
+            "ProjectSettingsTab"
+          ],
+          "entry_kind": "",
+          "evidence_tier": "statically-extracted",
+          "runtime_proven": false
+        }
+      ],
+      "inactive_candidates": [
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs",
+          "symbol": "",
+          "reason": "unreachable-from-entry",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Program.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs (DocumentCategoryPermissions)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs",
+          "symbol": "",
+          "reason": "imported-only-by-unreachable-files",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Program.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs (NEXUS.Modules.Documents.Application)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs",
+          "symbol": "",
+          "reason": "imported-only-by-unreachable-files",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Program.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs (NEXUS.Modules.Documents.Application)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs",
+          "symbol": "",
+          "reason": "unreachable-from-entry",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs (DocumentPermissions); apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs (DocumentPermissions)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs",
+          "symbol": "",
+          "reason": "imported-only-by-unreachable-files",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Program.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs (NEXUS.Modules.Documents.Application)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs",
+          "symbol": "",
+          "reason": "inferred-reference-only",
+          "effect": "name-only-evidence",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Program.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/DocumentTemplateComparison.cs (NEXUS.Modules.Documents.Application)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs",
+          "symbol": "",
+          "reason": "imported-only-by-unreachable-files",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Program.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionReferenceValidator.cs (IDocumentDeletionReferenceValidator)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs",
+          "symbol": "",
+          "reason": "imported-only-by-unreachable-files",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs (IStorageProvider); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs (NEXUS.Modules.Documents.Application); apps/api/src/NEXUS.Api/Documents/TemplateDeletionWorkflowService.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Application/IStorageProvider.cs (IStorageProvider)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs",
+          "symbol": "",
+          "reason": "unreachable-from-entry",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/EfTemplateDeletionReferenceValidator.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs (Document); apps/api/src/NEXUS.Api/Documents/EfTemplateDeletionReferenceValidator.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionNotificationPublisher.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/TemplateDeletionApproverResolver.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs (Document)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs",
+          "symbol": "",
+          "reason": "unreachable-from-entry",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/EfTemplateDeletionReferenceValidator.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs (DocumentReview); apps/api/src/NEXUS.Api/Documents/EfTemplateDeletionReferenceValidator.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionNotificationPublisher.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionReferenceValidator.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs (DocumentReview); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs (NEXUS.Modules.Documents.Domain)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+          "symbol": "",
+          "reason": "unreachable-from-entry",
+          "effect": "unreachable",
+          "evidence": "apps/api/src/NEXUS.Api/Documents/EfTemplateDeletionReferenceValidator.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionNotificationPublisher.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/ITemplateDeletionWorkflowService.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/TemplateDeletionNotificationPublisher.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (NEXUS.Modules.Documents.Domain); apps/api/src/NEXUS.Api/Documents/TemplateDeletionStorageCleanupProcessor.cs --REFERENCES_TYPE--> apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs (DocumentVersion)",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "file",
+          "path": "apps/api/src/NEXUS.Modules.Documents/Infrastructure/DocumentRepository.cs",
+          "symbol": "",
+          "reason": "inferred-reference-only",
+          "effect": "name-only-evidence",
+          "evidence": "apps/api/src/NEXUS.Modules.Documents/ModuleRegistration/DocumentsModuleRegistration.cs --USES_NAMESPACE--> apps/api/src/NEXUS.Modules.Documents/Infrastructure/DocumentRepository.cs (NEXUS.Modules.Documents.Infrastructure)",
+          "evidence_tier": "statically-extracted"
+        }
+      ],
+      "lazy_loaded": [],
+      "test_only": [],
+      "retired_or_duplicate": [
+        {
+          "scope": "symbol",
+          "path": "apps/web-react/src/components/ui/Skeleton.tsx",
+          "symbol": "Skeleton",
+          "reason": "unrendered-component-export",
+          "effect": "dependency-only",
+          "evidence": "no production render site for Skeleton; module has no production importer",
+          "test_render_sites": [],
+          "shared_helper_imports": [],
+          "possible_replacement": null,
+          "note": "static evidence only; retirement or replacement intent is not provable",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "symbol",
+          "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+          "symbol": "DocumentsCenterPage",
+          "reason": "unrendered-component-export",
+          "effect": "dependency-only",
+          "evidence": "no production render site for DocumentsCenterPage; module imported by apps/web-react/src/routes/AppRoutes.tsx",
+          "test_render_sites": [],
+          "shared_helper_imports": [
+            {
+              "path": "apps/web-react/src/routes/AppRoutes.tsx",
+              "symbols": [
+                "ProjectDocumentsTab"
+              ]
+            }
+          ],
+          "possible_replacement": {
+            "rendered_path": "apps/web-react/src/features/delivery/DeliveryPages.tsx",
+            "rendered_symbol": "DocumentsPage",
+            "shared_importer": "apps/web-react/src/routes/AppRoutes.tsx",
+            "shared_terms": [
+              "documents",
+              "page"
+            ],
+            "basis": "same-importer-renders-another-component",
+            "confidence": "inferred"
+          },
+          "note": "static evidence only; retirement or replacement intent is not provable",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "symbol",
+          "path": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+          "symbol": "ProjectSettingsTab",
+          "reason": "unrendered-component-export",
+          "effect": "dependency-only",
+          "evidence": "no production render site for ProjectSettingsTab; module imported by apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+          "test_render_sites": [],
+          "shared_helper_imports": [
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "symbols": [
+                "ProjectSettingsPanel"
+              ]
+            }
+          ],
+          "possible_replacement": {
+            "rendered_path": "apps/web-react/src/features/projects/ChangePhaseSettings.tsx",
+            "rendered_symbol": "ChangePhaseSettings",
+            "shared_importer": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+            "shared_terms": [
+              "settings"
+            ],
+            "basis": "same-importer-renders-another-component",
+            "confidence": "inferred"
+          },
+          "note": "static evidence only; retirement or replacement intent is not provable",
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "scope": "symbol",
+          "path": "apps/web-react/src/features/projects/components/ProjectPhaseGateSideSheet.tsx",
+          "symbol": "ProjectPhaseGateSideSheet",
+          "reason": "unrendered-component-export",
+          "effect": "dependency-only",
+          "evidence": "no production render site for ProjectPhaseGateSideSheet; module imported by apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+          "test_render_sites": [],
+          "shared_helper_imports": [
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "symbols": [
+                "localizedPhaseLabel"
+              ]
+            }
+          ],
+          "possible_replacement": {
+            "rendered_path": "apps/web-react/src/features/projects/components/CreateProjectSheet.tsx",
+            "rendered_symbol": "CreateProjectSheet",
+            "shared_importer": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+            "shared_terms": [
+              "project",
+              "sheet"
+            ],
+            "basis": "same-importer-renders-another-component",
+            "confidence": "inferred"
+          },
+          "note": "static evidence only; retirement or replacement intent is not provable",
+          "evidence_tier": "statically-extracted"
+        }
+      ],
+      "shared_dependencies": [
+        {
+          "path": "apps/web-react/src/features/projects/components/ProjectPhaseGateSideSheet.tsx",
+          "importer_count": 1,
+          "importers": [
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "symbols": [
+                "localizedPhaseLabel"
+              ],
+              "usage": [
+                "call"
+              ]
+            }
+          ],
+          "reason": "imported-for-shared-helpers-not-rendered",
+          "component": true,
+          "rendered_in_production": false,
+          "unrendered_component_exports": [
+            "ProjectPhaseGateSideSheet"
+          ],
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/web-react/src/features/projects/api/documents.ts",
+          "importer_count": 6,
+          "importers": [
+            {
+              "path": "apps/web-react/src/features/projects/ChangePhaseSettings.tsx",
+              "symbols": [
+                "documentApi",
+                "useProjectDocuments",
+                "useUploadDocument"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+              "symbols": [
+                "documentApi",
+                "useActivateDocument",
+                "useArchiveDocument",
+                "useDeleteDocument",
+                "useDocumentCategories",
+                "useManagedDocumentCategories",
+                "useProjectDocument",
+                "useProjectDocuments",
+                "useProjectUploadCategoryOptions",
+                "useTemplateCategoryOptions",
+                "useUploadDocument",
+                "useUploadDocumentVersion"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/api/project-phase-gates.ts",
+              "symbols": [
+                "documentKeys"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/api/templateDeletion.ts",
+              "symbols": [
+                "documentKeys"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectPhaseGateSideSheet.tsx",
+              "symbols": [
+                "documentApi",
+                "useProjectDocument",
+                "useProjectDocuments",
+                "useUploadDocument"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            }
+          ],
+          "reason": "imported-by-multiple-active-files",
+          "component": false,
+          "rendered_in_production": false,
+          "unrendered_component_exports": [],
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/web-react/src/features/projects/api/project-financials.ts",
+          "importer_count": 3,
+          "importers": [
+            {
+              "path": "apps/web-react/src/features/finance/financial-reporting-export.ts",
+              "symbols": [],
+              "usage": [
+                "type"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/ProjectFinanceTab.tsx",
+              "symbols": [
+                "useProjectFinancialReporting"
+              ],
+              "usage": [
+                "call"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+              "symbols": [
+                "useProjectFinancialFoundation",
+                "useUpdateProjectFinanceApprovalMode"
+              ],
+              "usage": [
+                "call",
+                "type"
+              ]
+            }
+          ],
+          "reason": "imported-by-multiple-active-files",
+          "component": false,
+          "rendered_in_production": false,
+          "unrendered_component_exports": [],
+          "evidence_tier": "statically-extracted"
+        },
+        {
+          "path": "apps/web-react/src/features/projects/ChangePhaseSettings.tsx",
+          "importer_count": 2,
+          "importers": [
+            {
+              "path": "apps/web-react/src/features/projects/ProjectSettingsTab.tsx",
+              "symbols": [
+                "ChangePhaseSettings"
+              ],
+              "usage": [
+                "render"
+              ]
+            },
+            {
+              "path": "apps/web-react/src/features/projects/components/ProjectHeader.tsx",
+              "symbols": [
+                "ChangePhaseSettings"
+              ],
+              "usage": [
+                "render"
+              ]
+            }
+          ],
+          "reason": "imported-by-multiple-active-files",
+          "component": true,
+          "rendered_in_production": true,
+          "unrendered_component_exports": [],
+          "evidence_tier": "statically-extracted"
+        }
+      ]
+    },
+    "limitations": [
+      "source scan capped at 900 files; 900 file(s) were not scanned and are classified from index edges only",
+      "1 file(s) exceeded the per-file scan cap (400000 bytes); evidence after the cap is absent",
+      "static reachability follows source import/render/route evidence only; it is not runtime execution and does not prove that a route is visited or a guard passes",
+      "conditional render sites are reported with their guard text but guards are not evaluated; a conditionally rendered component may never mount at runtime",
+      "test files are excluded from production reachability and reported under test_only",
+      "type-only imports and name/token references (REFERENCES_TYPE, USES_NAMESPACE) do not establish reachability",
+      "dynamic lookups (string-keyed component maps, require(variable), container resolution, framework magic) are not resolvable statically",
+      "component detection uses the exported-identifier convention plus JSX/file suffix; namespace imports and anonymous default exports may be under-attributed",
+      "lazy_loaded contains application modules only; unresolved bare-package dynamic imports are counted in summary.lazy_external_specifiers instead",
+      "C# reachability follows using/namespace and call edges; dependency-injection registration is not proof of runtime resolution",
+      "Python reachability uses module-level imports and URL-pattern routes only"
+    ]
+  },
+  "token_plan": {
+    "source_reading_tokens": 9572,
+    "reserved_non_source_budget": 6400,
+    "available_source_budget": 9600,
+    "requested_total_budget": 16000,
+    "hard_budget_enforced": true,
+    "estimation_order": "Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
+    "warning": "An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."
+  },
+  "planning_state": "focused",
+  "route_confidence": {
+    "level": "medium",
+    "basis": [
+      "Selected files have operation-specific terms or source relationships."
+    ]
+  },
+  "handoff": {
+    "objective": "Trace uploading a new project document version from the UI through API persistence and permission checks.",
+    "applicable_rules": [
+      "Carry forward the active request restrictions and applicable AGENTS.md instructions.",
+      "Confirm feature rules in selected source and applicable architecture decisions before editing.",
+      "Verify TypeScript UI, TypeScript, C#/.NET behavior against its authoritative source, contract or configuration in the repository."
+    ],
+    "security": {
+      "evidence_paths": [
+        "apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs",
+        "apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs"
+      ],
+      "checks": [
+        "For features and user actions, verify canonical permissions and matching backend and frontend checks.",
+        "Verify effective resource scope and access boundaries against the authorization source the repository applies."
+      ]
+    },
+    "database": {
+      "impact": "review-required",
+      "evidence_paths": [],
+      "checks": [
+        "For persistence changes, follow the repository's database and migration guidance: identify the data context or schema owner, the migration location, the runtime configuration and the target database.",
+        "Follow repository and active request requirements for any database operation."
+      ]
+    },
+    "assignments": [
+      {
+        "agent": "frontend",
+        "owned_files": [
+          "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx"
+        ],
+        "read_only_files": [
+          "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+          "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+          "apps/web-react/src/components/ui/Skeleton.tsx"
+        ]
+      },
+      {
+        "agent": "backend",
+        "owned_files": [],
+        "read_only_files": [
+          "apps/web-react/src/features/projects/api/project-financials.ts",
+          "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Application/DocumentService.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs",
+          "apps/web-react/src/features/projects/api/documents.ts",
+          "apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Application/DocumentFileTypeValidator.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Api/DocumentCategoryController.cs",
+          "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionService.cs"
+        ]
+      }
+    ],
+    "integration_dependencies": [
+      {
+        "from": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentDeletionService.cs",
+        "to": "apps/api/src/NEXUS.Modules.Documents/Application/IDocumentDeletionService.cs",
+        "relation": "IMPLEMENTS_INTERFACE",
+        "evidence": "DocumentDeletionService declares IDocumentDeletionService",
+        "confidence": "source-class-declaration"
+      },
+      {
+        "from": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+        "to": "apps/web-react/src/components/ui/Skeleton.tsx",
+        "relation": "RENDERS_COMPONENT",
+        "evidence": "<Skeleton>",
+        "confidence": "compiler-confirmed"
+      },
+      {
+        "from": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+        "to": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+        "relation": "RENDERS_COMPONENT",
+        "evidence": "<DocumentLibraryHeader>",
+        "confidence": "compiler-confirmed"
+      }
+    ],
+    "execution_completeness": {
+      "status": "unassessed",
+      "write_intent_detected": false,
+      "required_layers": [],
+      "observed_layers": [
+        "frontend_entry",
+        "api_client",
+        "http_endpoint",
+        "service_operation"
+      ],
+      "missing_layers": [],
+      "selected_file_count": 15,
+      "discovery_expansion_count": 30,
+      "confirmed_dependency_count": 3,
+      "evidence_scope": "selected and dependency-awareness paths",
+      "limitation": "Layer presence is a heuristic and does not prove method-level execution or runtime dependency injection.",
+      "implementation_ready": false,
+      "semantic_layers_observed": [
+        "api-client",
+        "auth",
+        "contract",
+        "controller",
+        "domain",
+        "frontend",
+        "persistence",
+        "service",
+        "support",
+        "verification"
+      ],
+      "semantic_missing_layers": [],
+      "semantic_layer_pairs": [
+        {
+          "from": "api-client",
+          "to": "api-client"
+        },
+        {
+          "from": "api-client",
+          "to": "controller"
+        },
+        {
+          "from": "contract",
+          "to": "domain"
+        },
+        {
+          "from": "controller",
+          "to": "contract"
+        },
+        {
+          "from": "controller",
+          "to": "service"
+        },
+        {
+          "from": "domain",
+          "to": "domain"
+        },
+        {
+          "from": "domain",
+          "to": "persistence"
+        },
+        {
+          "from": "frontend",
+          "to": "api-client"
+        },
+        {
+          "from": "frontend",
+          "to": "auth"
+        },
+        {
+          "from": "frontend",
+          "to": "frontend"
+        },
+        {
+          "from": "frontend",
+          "to": "support"
+        },
+        {
+          "from": "persistence",
+          "to": "domain"
+        },
+        {
+          "from": "service",
+          "to": "contract"
+        },
+        {
+          "from": "service",
+          "to": "domain"
+        },
+        {
+          "from": "service",
+          "to": "service"
+        },
+        {
+          "from": "support",
+          "to": "service"
+        },
+        {
+          "from": "verification",
+          "to": "api-client"
+        },
+        {
+          "from": "verification",
+          "to": "frontend"
+        }
+      ]
+    },
+    "execution_order": [
+      "Coordinator confirms applicable rules, verifies route evidence and grants exclusive write ownership.",
+      "Agents trace assigned ranges in parallel and agree on shared contract changes before dependent edits.",
+      "Owners implement contract changes before integrating consumers. Coordinator reconciles the edits.",
+      "Run the authorized focused verification against the integrated change."
+    ],
+    "targeted_discovery": {
+      "required": false,
+      "missing_steps": [],
+      "missing_relationships": [],
+      "candidate_paths": [],
+      "action": "Verify the missing step or trace the exact call, symbol or HTTP method and route from the selected ranges. Confirm the target in current source."
+    },
+    "scope_expansion": {
+      "record": [
+        "source path and symbol",
+        "missing relationship or requirement",
+        "candidate target and evidence",
+        "proposed owner"
+      ],
+      "action": "Reroute using the verified identifier or HTTP method and route, then have the coordinator add its justified ranges to the assignment and revise ownership.",
+      "discovered_candidates": [
+        {
+          "path": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "DocumentDetail",
+              "line": 38,
+              "end_line": 42
+            },
+            {
+              "name": "DocumentCategory",
+              "line": 39,
+              "end_line": 42
+            },
+            {
+              "name": "DocumentListItem",
+              "line": 40,
+              "end_line": 42
+            },
+            {
+              "name": "documentActionError",
+              "line": 95,
+              "end_line": 97
+            },
+            {
+              "name": "ProjectDocumentsTab",
+              "line": 125,
+              "end_line": 131
+            }
+          ],
+          "provenance": [
+            "filename-match:document",
+            "symbol-match:checkVersionStatus",
+            "symbol-match:documentActionError",
+            "module-phrase-match",
+            "reachability:active-rendered",
+            "semantic-relations:172",
+            "module-ownership:projects",
+            "semantic-symbol-match:fileIcon"
+          ]
+        },
+        {
+          "path": "apps/web-react/src/features/projects/api/project-financials.ts",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "ProjectFinancialFoundation",
+              "line": 5,
+              "end_line": 18
+            },
+            {
+              "name": "ProjectFinancialReporting",
+              "line": 42,
+              "end_line": 58
+            },
+            {
+              "name": "ProjectFinancialActivityEvent",
+              "line": 60,
+              "end_line": 70
+            },
+            {
+              "name": "ProjectFinancialActivityResponse",
+              "line": 72,
+              "end_line": 78
+            },
+            {
+              "name": "ProjectFinancialActivityFacets",
+              "line": 80,
+              "end_line": 84
+            }
+          ],
+          "provenance": "alternative-seed:apps/web-react/src/features/projects/api/project-financials.ts"
+        },
+        {
+          "path": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "DocumentLibraryHeader",
+              "line": 13,
+              "end_line": 50
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<DocumentLibraryHeader>",
+            "confidence": "compiler-confirmed",
+            "symbol": "DocumentLibraryHeader"
+          }
+        },
+        {
+          "path": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "LibraryDocuments",
+              "line": 18,
+              "end_line": 201
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/ProjectDocumentsTab.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<LibraryDocuments>",
+            "confidence": "compiler-confirmed",
+            "symbol": "LibraryDocuments"
+          }
+        },
+        {
+          "path": "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "PlanningDetailSection",
+              "line": 5,
+              "end_line": 25
+            },
+            {
+              "name": "PlanningDetailMetrics",
+              "line": 27,
+              "end_line": 29
+            },
+            {
+              "name": "PlanningDetailMetric",
+              "line": 31,
+              "end_line": 38
+            },
+            {
+              "name": "PlanningDetailSummaryItem",
+              "line": 40,
+              "end_line": 47
+            },
+            {
+              "name": "PlanningDetailField",
+              "line": 49,
+              "end_line": 70
+            }
+          ],
+          "provenance": [
+            "filename-match:ui",
+            "module-phrase-match",
+            "reachability:active-rendered",
+            "semantic-relations:11",
+            "module-ownership:projects",
+            "semantic-symbol-match:PlanningDetailSection"
+          ]
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "DocumentVersion",
+              "line": 6,
+              "end_line": 28
+            }
+          ],
+          "provenance": [
+            "filename-match:document",
+            "filename-match:version",
+            "symbol-match:DocumentVersion",
+            "module-phrase-match",
+            "semantic-relations:61",
+            "module-ownership:documents",
+            "semantic-symbol-match:DocumentVersion"
+          ]
+        },
+        {
+          "path": "apps/web-react/src/features/projects/components/CriticalPathExportDialog.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "CriticalPathExportErrorCode",
+              "line": 14,
+              "end_line": 22
+            },
+            {
+              "name": "CriticalPathExportOptions",
+              "line": 15,
+              "end_line": 22
+            },
+            {
+              "name": "CriticalPathExportSnapshot",
+              "line": 16,
+              "end_line": 22
+            },
+            {
+              "name": "Translate",
+              "line": 19,
+              "end_line": 27
+            },
+            {
+              "name": "ExportStatus",
+              "line": 20,
+              "end_line": 27
+            }
+          ],
+          "provenance": [
+            "symbol-match:yieldToUi",
+            "symbol-match:Check",
+            "module-phrase-match",
+            "reachability:active-rendered",
+            "semantic-relations:43",
+            "module-ownership:projects",
+            "semantic-symbol-match:Check"
+          ]
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentCategoryPermissions.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "DocumentCategoryPermissions",
+              "line": 3,
+              "end_line": 15
+            }
+          ],
+          "provenance": [
+            "filename-match:document",
+            "filename-match:permission",
+            "symbol-match:DocumentCategoryPermissions",
+            "module-phrase-match",
+            "semantic-relations:40",
+            "module-ownership:documents",
+            "semantic-symbol-match:DocumentCategoryPermissions"
+          ]
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Application/DocumentPermissions.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "DocumentPermissions",
+              "line": 3,
+              "end_line": 18
+            }
+          ],
+          "provenance": [
+            "filename-match:document",
+            "filename-match:permission",
+            "symbol-match:DocumentPermissions",
+            "module-phrase-match",
+            "semantic-relations:48",
+            "module-ownership:documents",
+            "semantic-symbol-match:DocumentPermissions"
+          ]
+        },
+        {
+          "path": "apps/api/src/NEXUS.Api/Finance/ProjectAnnualBudgetClosingController.cs",
+          "layer": "controller",
+          "symbols": [
+            {
+              "name": "GetPage",
+              "line": 19,
+              "end_line": 23
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/api/project-financials.ts",
+            "relation": "CALLS_API_ENDPOINT",
+            "evidence": "GET /api/projects/{var}/annual-budget-closings -> GetPage",
+            "confidence": "compiler-confirmed",
+            "symbol": "GetPage"
+          }
+        },
+        {
+          "path": "apps/web-react/src/components/ui/Button.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "ButtonProps",
+              "line": 4,
+              "end_line": 8
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<Button>",
+            "confidence": "compiler-confirmed",
+            "symbol": "Button"
+          }
+        },
+        {
+          "path": "apps/web-react/src/components/ui/Label.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "LabelProps",
+              "line": 4,
+              "end_line": 7
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<Label>",
+            "confidence": "compiler-confirmed",
+            "symbol": "Label"
+          }
+        },
+        {
+          "path": "apps/web-react/src/i18n/messages.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "useI18n",
+              "line": 126,
+              "end_line": 130
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/DocumentLibraryOverview.tsx",
+            "relation": "CALLS_HOOK",
+            "evidence": "useI18n(...)",
+            "confidence": "compiler-confirmed",
+            "symbol": "useI18n"
+          }
+        },
+        {
+          "path": "apps/web-react/src/lib/utils.ts",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "cn",
+              "line": 7,
+              "end_line": 9
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/PlanningActivityDetailsUI.tsx",
+            "relation": "CALLS_FUNCTION",
+            "evidence": "cn(...)",
+            "confidence": "compiler-confirmed",
+            "symbol": "cn"
+          }
+        },
+        {
+          "path": "apps/web-react/src/components/ui/Skeleton.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "Skeleton",
+              "line": 4,
+              "end_line": 11
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<Skeleton>",
+            "confidence": "compiler-confirmed",
+            "symbol": "Skeleton"
+          }
+        },
+        {
+          "path": "apps/web-react/src/components/ui/StateDisplay.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "ErrorState",
+              "line": 34,
+              "end_line": 46
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/LibraryDocuments.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<ErrorState>",
+            "confidence": "compiler-confirmed",
+            "symbol": "ErrorState"
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "Document",
+              "line": 5,
+              "end_line": 36
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+            "relation": "READS_ENTITY",
+            "evidence": "entity Document (Document)",
+            "confidence": "inferred",
+            "symbol": "NEXUS.Modules.Documents.Domain.Document"
+          }
+        },
+        {
+          "path": "apps/web-react/src/components/ui/SideSheet.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "SideSheet",
+              "line": 32,
+              "end_line": 77
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/features/projects/components/CriticalPathExportDialog.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<SideSheet>",
+            "confidence": "compiler-confirmed",
+            "symbol": "SideSheet"
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Persistence/Configurations/OrganizationPhaseGateConfigurationMapping.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "OrganizationPhaseGateConfigurationVersionMapping",
+              "line": 76,
+              "end_line": 114
+            },
+            {
+              "name": "OrganizationPhaseGateConfigurationMapping",
+              "line": 9,
+              "end_line": 74
+            },
+            {
+              "name": "Configure",
+              "line": 12,
+              "end_line": 73
+            },
+            {
+              "name": "Configure",
+              "line": 79,
+              "end_line": 113
+            },
+            {
+              "name": "OrganizationPhaseGateRequirementMapping",
+              "line": 116,
+              "end_line": 170
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+            "relation": "ENTITY_TO_CONFIG",
+            "evidence": "EF configuration OrganizationPhaseGateConfigurationMapping.cs targets entity DocumentVersion",
+            "confidence": "inferred",
+            "symbol": "DocumentVersion"
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Persistence/Configurations/ProjectPhaseGateConfiguration.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "ProjectPhaseGateSnapshotConfiguration",
+              "line": 11,
+              "end_line": 93
+            },
+            {
+              "name": "ProjectPhaseGateRequirementSnapshotConfiguration",
+              "line": 95,
+              "end_line": 154
+            },
+            {
+              "name": "ProjectPhaseGateEvidenceConfiguration",
+              "line": 156,
+              "end_line": 213
+            },
+            {
+              "name": "Configure",
+              "line": 13,
+              "end_line": 82
+            },
+            {
+              "name": "Configure",
+              "line": 98,
+              "end_line": 153
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+            "relation": "ENTITY_TO_CONFIG",
+            "evidence": "EF configuration ProjectPhaseGateConfiguration.cs targets entity DocumentVersion",
+            "confidence": "inferred",
+            "symbol": "DocumentVersion"
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "AppDbContext",
+              "line": 30,
+              "end_line": 512
+            },
+            {
+              "name": "AppDbContext",
+              "line": 32,
+              "end_line": 32
+            },
+            {
+              "name": "OnModelCreating",
+              "line": 247,
+              "end_line": 337
+            },
+            {
+              "name": "SaveChanges",
+              "line": 361,
+              "end_line": 367
+            },
+            {
+              "name": "SaveChanges",
+              "line": 363,
+              "end_line": 367
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentVersion.cs",
+            "relation": "PERSISTS_ENTITY",
+            "evidence": "DocumentVersion",
+            "confidence": "inferred",
+            "symbol": null
+          }
+        },
+        {
+          "path": "apps/web-react/src/components/ui/ConfirmProvider.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "ConfirmProvider",
+              "line": 23,
+              "end_line": 76
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/i18n/messages.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<ConfirmProvider>",
+            "confidence": "compiler-confirmed",
+            "symbol": "ConfirmProvider"
+          }
+        },
+        {
+          "path": "apps/web-react/src/api/client.ts",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "setApiErrorLocale",
+              "line": 45,
+              "end_line": 47
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/i18n/messages.tsx",
+            "relation": "CALLS_FUNCTION",
+            "evidence": "setApiErrorLocale(...)",
+            "confidence": "compiler-confirmed",
+            "symbol": "setApiErrorLocale"
+          }
+        },
+        {
+          "path": "apps/web-react/src/i18n/messages/ar.json",
+          "layer": "support",
+          "symbols": [],
+          "provenance": {
+            "from": "apps/web-react/src/i18n/messages.tsx",
+            "relation": "IMPORTS_SYMBOL",
+            "evidence": "import arMessages from \"./messages/ar.json\"",
+            "confidence": "compiler-confirmed",
+            "symbol": "export="
+          }
+        },
+        {
+          "path": "apps/web-react/src/i18n/messages/en.json",
+          "layer": "support",
+          "symbols": [],
+          "provenance": {
+            "from": "apps/web-react/src/i18n/messages.tsx",
+            "relation": "IMPORTS_SYMBOL",
+            "evidence": "import enMessages from \"./messages/en.json\"",
+            "confidence": "compiler-confirmed",
+            "symbol": "export="
+          }
+        },
+        {
+          "path": "apps/web-react/src/lib/formatting/date.ts",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "formatDateTimeValue",
+              "line": 78,
+              "end_line": 86
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/lib/utils.ts",
+            "relation": "CALLS_IMPORTED_SYMBOL",
+            "evidence": "formatDateTimeValue",
+            "confidence": "compiler-confirmed",
+            "symbol": "formatDateTimeValue"
+          }
+        },
+        {
+          "path": "apps/web-react/src/features/account/AccountPages.tsx",
+          "layer": "frontend",
+          "symbols": [
+            {
+              "name": "ProfilePage",
+              "line": 61,
+              "end_line": 113
+            }
+          ],
+          "provenance": {
+            "from": "apps/web-react/src/components/ui/Label.tsx",
+            "relation": "RENDERS_COMPONENT",
+            "evidence": "<Label>",
+            "confidence": "compiler-confirmed",
+            "symbol": "ProfilePage"
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.Documents/Domain/DocumentReview.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "DocumentReview",
+              "line": 5,
+              "end_line": 14
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Modules.Documents/Domain/Document.cs",
+            "relation": "READS_ENTITY",
+            "evidence": "entity DocumentReview (Reviews)",
+            "confidence": "inferred",
+            "symbol": "NEXUS.Modules.Documents.Domain.DocumentReview"
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanRequest.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "AIPlanRequest",
+              "line": 5,
+              "end_line": 20
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+            "relation": "REPOSITORY_TO_DBSET",
+            "evidence": "persistence maps entity/dbset: PERSISTS_ENTITY \u2014 AIPlanRequest",
+            "confidence": "inferred",
+            "symbol": null
+          }
+        },
+        {
+          "path": "apps/api/src/NEXUS.Modules.AIPlanning/Domain/AIPlanResponse.cs",
+          "layer": "support",
+          "symbols": [
+            {
+              "name": "AIPlanResponse",
+              "line": 5,
+              "end_line": 14
+            }
+          ],
+          "provenance": {
+            "from": "apps/api/src/NEXUS.Persistence/AppDbContext.cs",
+            "relation": "REPOSITORY_TO_DBSET",
+            "evidence": "persistence maps entity/dbset: PERSISTS_ENTITY \u2014 AIPlanResponse",
+            "confidence": "inferred",
+            "symbol": null
+          }
+        }
+      ]
+    },
+    "verification": {
+      "selected_files": [],
+      "candidate_files": [
+        "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentMandatoryPersistenceTests.cs",
+        "apps/api/tests/NEXUS.Api.Tests/Integration/DocumentCategoryDeleteTests.cs",
+        "apps/api/tests/NEXUS.Api.Tests/Security/ProjectDocumentTemplateAssociationHistoryTests.cs",
+        "apps/web-react/src/test/document-center-parity.test.tsx",
+        "apps/web-react/src/test/document-library-overview.test.tsx"
+      ],
+      "acceptance_criteria": [
+        "Trace the task's execution path through the relevant consumers, contracts and implementations.",
+        "Confirm the outcome requested by the task with focused checks allowed by the active request.",
+        "Report unverified requirements, evidence for any scope expansion and focused check results."
+      ]
+    }
+  },
+  "limits": [
+    "Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.",
+    "Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.",
+    "Semantic coverage is reported separately: a structurally valid index and a successful route do not imply complete semantic or execution-path coverage.",
+    "Unknown/unclassified files may require manual targeted inspection.",
+    "Index sources excluded secrets and build outputs."
+  ],
+  "refresh": {
+    "parsed": 0,
+    "unchanged": 1938,
+    "deleted": 0,
+    "new": 0,
+    "changed_existing": 0,
+    "mode": "refresh"
+  },
+  "index_updated": false
+}
+
+
+=== stderr ===

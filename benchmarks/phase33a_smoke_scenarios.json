@@ -1,0 +1,21 @@
+{
+  "schema": "upi-phase33a-scenarios/1",
+  "description": "Infrastructure-only smoke scenarios. They carry no reference labels and are never acceptance evidence.",
+  "budget": 16000,
+  "scenarios": [
+    {
+      "id": "pmo-infrastructure-smoke",
+      "repository": "pmo",
+      "task": "Trace uploading a new project document version from the UI through API persistence and permission checks.",
+      "budget": 16000,
+      "infrastructure_only": true
+    },
+    {
+      "id": "strategic-game-infrastructure-smoke",
+      "repository": "strategic-game",
+      "task": "Trace how treasury settlement updates factory operating-cost funding for a country.",
+      "budget": 16000,
+      "infrastructure_only": true
+    }
+  ]
+}

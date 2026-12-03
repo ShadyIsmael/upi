@@ -1,0 +1,9 @@
+{
+  "built": true,
+  "dll": "C:\\p33a\\cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+  "exit_code": 0,
+  "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\_engine\\csharp-analyzer-build.log",
+  "present": true,
+  "seconds": 2.0933,
+  "timed_out": false
+}

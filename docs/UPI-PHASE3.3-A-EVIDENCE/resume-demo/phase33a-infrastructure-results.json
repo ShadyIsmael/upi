@@ -1,0 +1,267 @@
+{
+  "conditions": {
+    "dotnet": "C:\\Program Files\\dotnet\\dotnet.EXE",
+    "index_timeout_seconds": 300.0,
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "python": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "python_version": "3.12.14",
+    "route_timeout_seconds": 120.0,
+    "typescript_5_source": null,
+    "validate_timeout_seconds": 120.0
+  },
+  "engines": {
+    "selftest": {
+      "archive_sha256": "387b63f0a25cf210b2b3beded7330cc71f30649d086bb6cb436e36f194f4ee62",
+      "directory": "C:\\p33a\\resume-cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "engine_version": "1.3.1",
+      "fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+      "label": "selftest",
+      "revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "spec": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "upi_py_sha256": "cb243fff329d5b97fae7303e65f0edad9d6aa60bd7372038311efad26c88170d"
+    }
+  },
+  "generated_at": "2026-12-03T13:36:59Z",
+  "phase": "UPI Phase 3.3-A",
+  "reference_set": {
+    "executed_scenario_count": 1,
+    "path": "C:\\p33a\\selftest-scenarios.json",
+    "scenario_count": 1,
+    "sha256": "6cc3f589518c0fb4c124e546cb8b559a86eca9d60e8a9a590dc1f5d772229e6a"
+  },
+  "repositories": {
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b:selftest": {
+      "app_dir": null,
+      "config_sha256": "c5535fe115b0d10364606b43fc9fdd3b844ecc79232b7b994879ec32553ec20c",
+      "dependency_snapshot_sha256": null,
+      "engine_revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "file_count": 2,
+      "git_head": null,
+      "isolated_path": "C:\\p33a\\resume-cache\\work\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\repo",
+      "materialized_source_snapshot_sha256": "27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c",
+      "repository": "selftest",
+      "skipped_embedded_engine_files": [],
+      "skipped_generated_entries": [],
+      "source_path": "C:\\p33a\\selftest",
+      "source_snapshot_sha256": "27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c",
+      "staged_at": "2026-12-03T13:36:52Z",
+      "staged_path": "C:\\p33a\\resume-cache\\source-snapshots\\selftest\\repo",
+      "typescript_declared_version": null,
+      "typescript_source": null,
+      "typescript_supplied_version": null,
+      "working_tree_dirty": null,
+      "working_tree_status_sha256": null
+    }
+  },
+  "results": {
+    "selftest": {
+      "csharp_build": {
+        "built": true,
+        "dll": "C:\\p33a\\resume-cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+        "exit_code": 0,
+        "log": "C:\\p33a\\resume-demo\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\_engine\\csharp-analyzer-build.log",
+        "present": true,
+        "seconds": 2.1088,
+        "timed_out": false
+      },
+      "engine": {
+        "archive_sha256": "387b63f0a25cf210b2b3beded7330cc71f30649d086bb6cb436e36f194f4ee62",
+        "engine_version": "1.3.1",
+        "fingerprint": "c4a1b7ee9f66c08feeebd373fcf8831cebfd1ca608fec9fc5f9472c788e17938",
+        "revision": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+        "spec": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+        "upi_py_sha256": "cb243fff329d5b97fae7303e65f0edad9d6aa60bd7372038311efad26c88170d"
+      },
+      "overall_metrics": null,
+      "repositories": {
+        "selftest": {
+          "budget_violations": 0,
+          "failed_routes": 0,
+          "index": {
+            "cache_key": "0b87c34558034fab45ab275514d068b8d6b957cd212a188f15211d12a29afb52",
+            "config_sha256": "c5535fe115b0d10364606b43fc9fdd3b844ecc79232b7b994879ec32553ec20c",
+            "index_reuse_seconds": 0.0635,
+            "indexed_edges": 0,
+            "indexed_files": 1,
+            "indexed_symbols": 2,
+            "init_seconds": 1.4481,
+            "reused": true,
+            "snapshot": "20261203T133646-7f4a69d",
+            "source_snapshot_sha256": "27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c",
+            "status": "ok"
+          },
+          "metrics": null,
+          "providers": {
+            "coverage_percent": 0.0,
+            "execution_path_complete": false,
+            "providers": {
+              "csharp": {
+                "availability_basis": "provider-status",
+                "available": true,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": null,
+                  "eligible_files": 0,
+                  "recorded_files": 0
+                },
+                "degradation": {
+                  "degraded": true,
+                  "detail": "last recorded run is no-work; no successful run for the current provider fingerprint",
+                  "kind": "fingerprint-changed",
+                  "remediation": "run UPI refresh (or init) to execute the C# analyzer"
+                },
+                "edges": 0,
+                "edges_by_confidence": {},
+                "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+                "installed": true,
+                "last_executed": "2026-12-03T13:36:46+00:00",
+                "operational": false,
+                "operational_reported": false,
+                "previously_executed": false,
+                "provider_errors": [],
+                "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+                "provider_version": "1.3.1",
+                "reason": "last recorded run is no-work; no successful run for the current provider fingerprint",
+                "records_cached": 0,
+                "records_fresh": 0,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 0,
+                  "dependency_closure": 0,
+                  "reason": "no-changed-files",
+                  "removed_seeds": 0
+                },
+                "status": "available"
+              },
+              "typescript": {
+                "availability_basis": "provider-status",
+                "available": false,
+                "configured": true,
+                "coverage": {
+                  "coverage_percent": 0.0,
+                  "eligible_files": 1,
+                  "recorded_files": 0
+                },
+                "degradation": {
+                  "degraded": true,
+                  "detail": "typescript package not installed under the app dir or repo root",
+                  "kind": "typescript-missing",
+                  "remediation": "install the app's own typescript 5.x dependency"
+                },
+                "edges": 0,
+                "edges_by_confidence": {},
+                "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+                "installed": true,
+                "last_executed": "2026-12-03T13:36:46+00:00",
+                "operational": false,
+                "operational_reported": false,
+                "previously_executed": false,
+                "provider_errors": [
+                  "typescript package not installed under the app dir or repo root"
+                ],
+                "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+                "provider_version": "1.3.1",
+                "reason": "typescript package not installed under the app dir or repo root",
+                "records_cached": 0,
+                "records_fresh": 0,
+                "records_incompatible": 0,
+                "records_invalidated": 0,
+                "records_legacy": 0,
+                "records_orphaned": 0,
+                "records_removed": 0,
+                "records_stale": 0,
+                "refresh": {
+                  "analyzed": 0,
+                  "reason": "typescript package not installed under the app dir or repo root"
+                },
+                "status": "installed"
+              }
+            },
+            "providers_operational": [],
+            "records": {
+              "records_cached": 0,
+              "records_fresh": 0,
+              "records_incompatible": 0,
+              "records_invalidated": 0,
+              "records_legacy": 0,
+              "records_orphaned": 0,
+              "records_removed": 0,
+              "records_stale": 0
+            },
+            "semantic_complete": false
+          },
+          "reuse_probe": {
+            "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+            "index_docs_sha256_after": "e65fbbace9da27b165f7fbb9fe30c1325d9a85e8405a402cd08d19cfacf3439b",
+            "index_docs_sha256_before": "58ff1732bd4eac6dae8500dd7a798d434c03534e67d81667b5b03fa558fd0e32",
+            "index_snapshot": "20261203T133658-0da0151",
+            "index_updated": true,
+            "raw_manifest": "C:\\p33a\\resume-demo\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\selftest-smokereuse-probe.json",
+            "repository": "selftest",
+            "reused": false,
+            "route_seconds": 1.6538,
+            "scenario_id": "selftest-smoke",
+            "status": "ok"
+          },
+          "scenario_count": 1,
+          "scenarios": [
+            {
+              "available_source_budget": 9600,
+              "id": "selftest-smoke",
+              "log": "C:\\p33a\\resume-demo\\logs\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\route-selftest-smoke.log",
+              "planning_state": "needs-targeted-discovery",
+              "raw_manifest": "C:\\p33a\\resume-demo\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\selftest-smoke.json",
+              "route_confidence": "low",
+              "route_seconds": 0.8519,
+              "score": null,
+              "score_available": false,
+              "selected_file_count": 1,
+              "source_reading_tokens": 38,
+              "status": "ok"
+            }
+          ],
+          "scored_scenarios": 0,
+          "source_reading_tokens_total": 38,
+          "timeouts": {
+            "index": 0,
+            "route": 0
+          },
+          "unscored_scenarios": 1,
+          "warm_route_latency": {
+            "count": 1,
+            "max": 0.8519,
+            "median": 0.8519,
+            "p95": 0.8519
+          }
+        }
+      }
+    }
+  },
+  "results_files": [
+    "C:\\p33a\\resume-demo\\results\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\selftest-smoke.json"
+  ],
+  "reuse_probes": {
+    "selftest:selftest": {
+      "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+      "index_docs_sha256_after": "e65fbbace9da27b165f7fbb9fe30c1325d9a85e8405a402cd08d19cfacf3439b",
+      "index_docs_sha256_before": "58ff1732bd4eac6dae8500dd7a798d434c03534e67d81667b5b03fa558fd0e32",
+      "index_snapshot": "20261203T133658-0da0151",
+      "index_updated": true,
+      "raw_manifest": "C:\\p33a\\resume-demo\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\selftest-smokereuse-probe.json",
+      "repository": "selftest",
+      "reused": false,
+      "route_seconds": 1.6538,
+      "scenario_id": "selftest-smoke",
+      "status": "ok"
+    }
+  },
+  "run_id": "20261203T133651Z",
+  "schema": "upi-benchmark-harness/1",
+  "scoring_verification": null,
+  "status": "BENCHMARK INFRASTRUCTURE READY — PENDING PO REVIEW"
+}

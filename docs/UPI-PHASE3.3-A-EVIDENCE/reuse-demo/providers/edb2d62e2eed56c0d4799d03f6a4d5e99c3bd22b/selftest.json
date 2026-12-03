@@ -1,0 +1,203 @@
+{
+  "record": {
+    "command": [
+      "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "C:\\p33a\\resume-cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\upi.py",
+      "status",
+      "--root",
+      "C:\\p33a\\resume-cache\\work\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\repo"
+    ],
+    "completed": true,
+    "cwd": "C:\\p33a\\resume-cache\\engines\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+    "exit_code": 0,
+    "label": "provider-status",
+    "seconds": 0.8671,
+    "started_at": "2026-12-03T13:51:16Z",
+    "timed_out": false,
+    "timeout_seconds": 120.0
+  },
+  "status": {
+    "completeness_note": "ok=true means the index is structurally coherent. It does not mean semantic coverage is complete or that execution paths are proven.",
+    "edges": 0,
+    "errors": [],
+    "files": 1,
+    "ok": true,
+    "semantic_coverage": {
+      "basis": "Semantic coverage is reported separately from structural integrity; it is never inferred to be complete from a valid index.",
+      "coverage": {
+        "coverage_percent": 0.0,
+        "eligible_files": 1,
+        "graph_edges": 0,
+        "providers": {
+          "csharp": {
+            "coverage_percent": null,
+            "eligible_files": 0,
+            "recorded_files": 0
+          },
+          "typescript": {
+            "coverage_percent": 0.0,
+            "eligible_files": 1,
+            "recorded_files": 0
+          }
+        },
+        "recorded_files": 0,
+        "semantic_edges": 0,
+        "semantic_edges_by_confidence": {},
+        "semantic_edges_by_provider": {}
+      },
+      "coverage_limits": [
+        "No semantic provider produced records or edges for this snapshot; execution intelligence is heuristic only.",
+        "Semantic coverage is 0/1 eligible source files; files without records route on heuristic evidence only.",
+        "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+      ],
+      "enabled": true,
+      "execution_path_complete": false,
+      "provider_fingerprint_changes": [],
+      "providers": {
+        "csharp": {
+          "availability_basis": "provider-status",
+          "available": true,
+          "configured": true,
+          "coverage": {
+            "coverage_percent": null,
+            "eligible_files": 0,
+            "recorded_files": 0
+          },
+          "degradation": {
+            "degraded": true,
+            "detail": "last recorded run is no-work; no successful run for the current provider fingerprint",
+            "kind": "fingerprint-changed",
+            "remediation": "run UPI refresh (or init) to execute the C# analyzer"
+          },
+          "edges": 0,
+          "edges_by_confidence": {},
+          "fingerprint": "8794fed344990159d512b4a1a36511952cedead3e9844fafbddd672ab5ed4761",
+          "installed": true,
+          "last_executed": "2026-12-03T13:36:46+00:00",
+          "operational": false,
+          "operational_reported": false,
+          "previously_executed": false,
+          "provider_errors": [],
+          "provider_fingerprint": "90828d14ca22d5cc85b6866083eac5337af5514d933f8e7d268b1d79fec1144c",
+          "provider_version": "1.3.1",
+          "reason": "last recorded run is no-work; no successful run for the current provider fingerprint",
+          "records_cached": 0,
+          "records_fresh": 0,
+          "records_incompatible": 0,
+          "records_invalidated": 0,
+          "records_legacy": 0,
+          "records_orphaned": 0,
+          "records_removed": 0,
+          "records_stale": 0,
+          "refresh": {
+            "analyzed": 0,
+            "dependency_closure": 0,
+            "reason": "no-changed-files",
+            "removed_seeds": 0
+          },
+          "status": "available"
+        },
+        "typescript": {
+          "availability_basis": "provider-status",
+          "available": false,
+          "configured": true,
+          "coverage": {
+            "coverage_percent": 0.0,
+            "eligible_files": 1,
+            "recorded_files": 0
+          },
+          "degradation": {
+            "degraded": true,
+            "detail": "typescript package not installed under the app dir or repo root",
+            "kind": "typescript-missing",
+            "remediation": "install the app's own typescript 5.x dependency"
+          },
+          "edges": 0,
+          "edges_by_confidence": {},
+          "fingerprint": "87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0",
+          "installed": true,
+          "last_executed": "2026-12-03T13:36:46+00:00",
+          "operational": false,
+          "operational_reported": false,
+          "previously_executed": false,
+          "provider_errors": [
+            "typescript package not installed under the app dir or repo root"
+          ],
+          "provider_fingerprint": "05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c",
+          "provider_version": "1.3.1",
+          "reason": "typescript package not installed under the app dir or repo root",
+          "records_cached": 0,
+          "records_fresh": 0,
+          "records_incompatible": 0,
+          "records_invalidated": 0,
+          "records_legacy": 0,
+          "records_orphaned": 0,
+          "records_removed": 0,
+          "records_stale": 0,
+          "refresh": {
+            "analyzed": 0,
+            "reason": "typescript package not installed under the app dir or repo root"
+          },
+          "status": "installed"
+        }
+      },
+      "providers_configured": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_installed": [
+        "csharp",
+        "typescript"
+      ],
+      "providers_operational": [],
+      "providers_previously_executed": [],
+      "records": {
+        "records_cached": 0,
+        "records_fresh": 0,
+        "records_incompatible": 0,
+        "records_invalidated": 0,
+        "records_legacy": 0,
+        "records_orphaned": 0,
+        "records_removed": 0,
+        "records_stale": 0
+      },
+      "semantic_complete": false,
+      "status": "heuristic-only",
+      "unresolved": {
+        "by_class": {
+          "analyzer-limitation": 0,
+          "dynamic-reference": 0,
+          "external-dependency": 0,
+          "genuine-defect": 0,
+          "missing-symbol": 0,
+          "stale-data": 0,
+          "unclassified": 0,
+          "unsupported-syntax": 0
+        },
+        "examples": {},
+        "stale_records": 0,
+        "total": 0
+      },
+      "warnings": []
+    },
+    "snapshot": "20261203T133646-7f4a69d",
+    "structural_integrity": {
+      "checks": [
+        "manifest-schema",
+        "config-hash",
+        "engine-version",
+        "graph-version",
+        "edge-endpoints",
+        "symbol-owners",
+        "source-freshness"
+      ],
+      "errors": [],
+      "ok": true,
+      "warnings": []
+    },
+    "symbols": 2,
+    "warnings": []
+  },
+  "stderr_tail": "",
+  "stdout_tail": "      \"dependency_closure\": 0,\n          \"reason\": \"no-changed-files\",\n          \"removed_seeds\": 0\n        },\n        \"status\": \"available\"\n      },\n      \"typescript\": {\n        \"availability_basis\": \"provider-status\",\n        \"available\": false,\n        \"configured\": true,\n        \"coverage\": {\n          \"coverage_percent\": 0.0,\n          \"eligible_files\": 1,\n          \"recorded_files\": 0\n        },\n        \"degradation\": {\n          \"degraded\": true,\n          \"detail\": \"typescript package not installed under the app dir or repo root\",\n          \"kind\": \"typescript-missing\",\n          \"remediation\": \"install the app's own typescript 5.x dependency\"\n        },\n        \"edges\": 0,\n        \"edges_by_confidence\": {},\n        \"fingerprint\": \"87d32d190b48771cacf20ee72e6c529623bc83984b19bc25e303179fdd975eb0\",\n        \"installed\": true,\n        \"last_executed\": \"2026-12-03T13:36:46+00:00\",\n        \"operational\": false,\n        \"operational_reported\": false,\n        \"previously_executed\": false,\n        \"provider_errors\": [\n          \"typescript package not installed under the app dir or repo root\"\n        ],\n        \"provider_fingerprint\": \"05e02db87d7024bf4ff1e27218e13f9fe22cb573613ed2fe67fa727318100f7c\",\n        \"provider_version\": \"1.3.1\",\n        \"reason\": \"typescript package not installed under the app dir or repo root\",\n        \"records_cached\": 0,\n        \"records_fresh\": 0,\n        \"records_incompatible\": 0,\n        \"records_invalidated\": 0,\n        \"records_legacy\": 0,\n        \"records_orphaned\": 0,\n        \"records_removed\": 0,\n        \"records_stale\": 0,\n        \"refresh\": {\n          \"analyzed\": 0,\n          \"reason\": \"typescript package not installed under the app dir or repo root\"\n        },\n        \"status\": \"installed\"\n      }\n    },\n    \"providers_operational\": [],\n    \"providers_configured\": [\n      \"csharp\",\n      \"typescript\"\n    ],\n    \"providers_installed\": [\n      \"csharp\",\n      \"typescript\"\n    ],\n    \"providers_previously_executed\": [],\n    \"provider_fingerprint_changes\": [],\n    \"records\": {\n      \"records_cached\": 0,\n      \"records_fresh\": 0,\n      \"records_incompatible\": 0,\n      \"records_invalidated\": 0,\n      \"records_legacy\": 0,\n      \"records_orphaned\": 0,\n      \"records_removed\": 0,\n      \"records_stale\": 0\n    },\n    \"coverage\": {\n      \"coverage_percent\": 0.0,\n      \"eligible_files\": 1,\n      \"graph_edges\": 0,\n      \"providers\": {\n        \"csharp\": {\n          \"coverage_percent\": null,\n          \"eligible_files\": 0,\n          \"recorded_files\": 0\n        },\n        \"typescript\": {\n          \"coverage_percent\": 0.0,\n          \"eligible_files\": 1,\n          \"recorded_files\": 0\n        }\n      },\n      \"recorded_files\": 0,\n      \"semantic_edges\": 0,\n      \"semantic_edges_by_confidence\": {},\n      \"semantic_edges_by_provider\": {}\n    },\n    \"unresolved\": {\n      \"by_class\": {\n        \"analyzer-limitation\": 0,\n        \"dynamic-reference\": 0,\n        \"external-dependency\": 0,\n        \"genuine-defect\": 0,\n        \"missing-symbol\": 0,\n        \"stale-data\": 0,\n        \"unclassified\": 0,\n        \"unsupported-syntax\": 0\n      },\n      \"examples\": {},\n      \"stale_records\": 0,\n      \"total\": 0\n    },\n    \"coverage_limits\": [\n      \"No semantic provider produced records or edges for this snapshot; execution intelligence is heuristic only.\",\n      \"Semantic coverage is 0/1 eligible source files; files without records route on heuristic evidence only.\",\n      \"A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring.\"\n    ],\n    \"semantic_complete\": false,\n    \"execution_path_complete\": false,\n    \"basis\": \"Semantic coverage is reported separately from structural integrity; it is never inferred to be complete from a valid index.\",\n    \"warnings\": []\n  },\n  \"completeness_note\": \"ok=true means the index is structurally coherent. It does not mean semantic coverage is complete or that execution paths are proven.\"\n}\n"
+}

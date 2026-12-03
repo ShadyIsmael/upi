@@ -1,0 +1,221 @@
+{
+  "schema": "upi-phase33a-scoring-verification/1",
+  "module": "benchmarks/benchmark_scoring.py",
+  "case_count": 11,
+  "passed_count": 11,
+  "all_passed": true,
+  "cases": [
+    {
+      "case": "complete-retrieval",
+      "requirement": "All labeled dimensions score 1.0",
+      "passed": true,
+      "detail": {
+        "scores": {
+          "critical_file_recall": {
+            "numerator": 2,
+            "denominator": 2,
+            "value": 1.0
+          },
+          "critical_symbol_recall": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1.0
+          },
+          "labeled_precision": {
+            "numerator": 2,
+            "denominator": 2,
+            "value": 1.0
+          },
+          "applicable_execution_hop_completeness": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1.0
+          }
+        }
+      }
+    },
+    {
+      "case": "partial-retrieval",
+      "requirement": "Raw numerator/denominator retained",
+      "passed": true,
+      "detail": {
+        "critical_file_recall": {
+          "numerator": 1,
+          "denominator": 3,
+          "value": 0.33333333
+        }
+      }
+    },
+    {
+      "case": "zero-retrieval",
+      "requirement": "Zero recall with undefined precision",
+      "passed": true,
+      "detail": {
+        "critical_file_recall": {
+          "numerator": 0,
+          "denominator": 1,
+          "value": 0.0
+        },
+        "labeled_precision": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        }
+      }
+    },
+    {
+      "case": "duplicate-symbols-and-overlap",
+      "requirement": "Duplicates and overlapping ranges cannot inflate",
+      "passed": true,
+      "detail": {
+        "counts": {
+          "selected_files": 1,
+          "selected_entries": 2,
+          "judged_selected_files": 1,
+          "unjudged_selected_files": 0,
+          "critical_reference_files": 1,
+          "critical_reference_symbols": 1,
+          "reference_symbols": 1,
+          "selected_symbol_evidence": 1,
+          "required_hops": 0,
+          "non_applicable_hops": 0,
+          "rejected_hop_evidence": 0
+        },
+        "recall": {
+          "numerator": 1,
+          "denominator": 1,
+          "value": 1.0
+        }
+      }
+    },
+    {
+      "case": "recall-cap",
+      "requirement": "Recall cannot exceed 100 percent",
+      "passed": true,
+      "detail": {
+        "critical_file_recall": {
+          "numerator": 1,
+          "denominator": 1,
+          "value": 1.0
+        }
+      }
+    },
+    {
+      "case": "directed-hops",
+      "requirement": "Missing, wrong-direction and non-applicable hops",
+      "passed": true,
+      "detail": {
+        "completeness": {
+          "numerator": 1,
+          "denominator": 3,
+          "value": 0.33333333
+        },
+        "missing": [
+          [
+            [
+              "file",
+              "src/a.cs"
+            ],
+            [
+              "file",
+              "src/b.cs"
+            ],
+            "calls"
+          ],
+          [
+            [
+              "file",
+              "src/a.cs"
+            ],
+            [
+              "file",
+              "src/c.cs"
+            ],
+            "calls"
+          ]
+        ]
+      }
+    },
+    {
+      "case": "false-confidence-and-ready",
+      "requirement": "False high confidence and false implementation-ready",
+      "passed": true,
+      "detail": {
+        "false_confidence": {
+          "count": 1,
+          "assessable": true,
+          "expected_ceiling": "low",
+          "observed": "high"
+        },
+        "false_implementation_ready": {
+          "count": 1,
+          "missed": 0,
+          "assessable": true,
+          "expected": false,
+          "observed": true
+        },
+        "readiness_coverage": {
+          "numerator": 1,
+          "denominator": 2,
+          "value": 0.5,
+          "assessable": true,
+          "route_value": null
+        }
+      }
+    },
+    {
+      "case": "unassessable-readiness",
+      "requirement": "Absent readiness is unassessable, not a pass",
+      "passed": true,
+      "detail": {
+        "readiness_coverage": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null,
+          "assessable": false
+        }
+      }
+    },
+    {
+      "case": "hard-budget",
+      "requirement": "Budget cap violation is explicit",
+      "passed": true,
+      "detail": {
+        "budget": {
+          "requested_budget": 1000,
+          "source_reading_tokens": 700,
+          "available_source_budget": 700,
+          "verified": true,
+          "source_within_available_cap": true,
+          "available_cap_within_60_percent": false,
+          "violation": true
+        }
+      }
+    },
+    {
+      "case": "path-rejection",
+      "requirement": "Absolute and escaping paths are rejected",
+      "passed": true,
+      "detail": {
+        "rejected": [
+          "C:\\repo\\src\\A.cs",
+          "/etc/passwd",
+          "../outside.cs"
+        ]
+      }
+    },
+    {
+      "case": "latency",
+      "requirement": "Nearest-rank median/p95/max",
+      "passed": true,
+      "detail": {
+        "latency": {
+          "count": 5,
+          "median": 3.0,
+          "p95": 5.0,
+          "max": 5.0
+        }
+      }
+    }
+  ]
+}

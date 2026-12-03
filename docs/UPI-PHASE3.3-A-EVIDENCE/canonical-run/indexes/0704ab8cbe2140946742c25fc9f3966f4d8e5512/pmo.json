@@ -1,0 +1,73 @@
+{
+  "cache_dir": "C:\\p33a\\cache\\indexes\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\30625ca62fed2cdbf15c6768af4832a24881225155ad3d628b0829beecc03ccf",
+  "cache_key": "30625ca62fed2cdbf15c6768af4832a24881225155ad3d628b0829beecc03ccf",
+  "conditions": {
+    "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+    "dotnet": "C:\\Program Files\\dotnet\\dotnet.EXE",
+    "dotnet_version": "11.0.100",
+    "engine_fingerprint": "6d3cba08654becbe5b07bb6e1924c8e1ec0d6d7e7d8c04e05c7fd63785c49a29",
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "node_version": "v24.18.0",
+    "nuget_packages": "C:\\Users\\shady\\.nuget\\packages",
+    "python": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "python_version": "3.12.14",
+    "source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+    "typescript_declared": "5.9.3",
+    "typescript_source": "repository",
+    "typescript_supplied": "5.9.3"
+  },
+  "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+  "created_at": "2026-12-03T13:18:39Z",
+  "csharp_build": {
+    "built": true,
+    "dll": "C:\\p33a\\cache\\engines\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\semantic\\csharp\\bin\\Release\\net10.0\\upi-semantic-cs.dll",
+    "exit_code": 0,
+    "log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\_engine\\csharp-analyzer-build.log",
+    "present": true,
+    "seconds": 2.357,
+    "timed_out": false
+  },
+  "engine_fingerprint": "6d3cba08654becbe5b07bb6e1924c8e1ec0d6d7e7d8c04e05c7fd63785c49a29",
+  "engine_revision": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+  "errors": [],
+  "index_init_log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\index-init.log",
+  "index_reuse_seconds": 7.9373,
+  "index_validate_log": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\logs\\0704ab8cbe2140946742c25fc9f3966f4d8e5512\\pmo\\index-validate.log",
+  "indexed_edges": 78350,
+  "indexed_files": 1938,
+  "indexed_symbols": 15396,
+  "init_seconds": 788.3964,
+  "mtime_alignment": {
+    "aligned": 1938,
+    "errors": [],
+    "missing": 0,
+    "snapshot": "20261203T131800-6bacb5d"
+  },
+  "provider_conditions_sha256": "30625ca62fed2cdbf15c6768af4832a24881225155ad3d628b0829beecc03ccf",
+  "reference_set_sha256": "de91df0a1b7437888561cccd97ca162306b22b9a588d719c7ab86f188381d417",
+  "repository": "pmo",
+  "reuse_validate_exit_code": 0,
+  "reuse_validate_ok": true,
+  "reuse_validate_seconds": 4.4947,
+  "reused": true,
+  "snapshot": "20261203T131800-6bacb5d",
+  "source_snapshot_sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+  "status": "ok",
+  "structural_integrity": {
+    "checks": [
+      "manifest-schema",
+      "config-hash",
+      "engine-version",
+      "graph-version",
+      "edge-endpoints",
+      "symbol-owners",
+      "source-freshness"
+    ],
+    "errors": [],
+    "ok": true,
+    "warnings": []
+  },
+  "validate_exit_code": 0,
+  "validate_seconds": 4.3577,
+  "warnings": []
+}

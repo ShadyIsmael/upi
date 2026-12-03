@@ -1,0 +1,13 @@
+{
+  "engine": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+  "index_docs_sha256_after": "7f2304d1441629c3f5b933e55ae24d6054fc78f17c2fed686efd63ccb730686e",
+  "index_docs_sha256_before": "7f2304d1441629c3f5b933e55ae24d6054fc78f17c2fed686efd63ccb730686e",
+  "index_snapshot": "20261203T133207-173ff4c",
+  "index_updated": false,
+  "raw_manifest": "docs\\UPI-PHASE3.3-A-EVIDENCE\\canonical-run\\raw\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\pmo\\pmo-infrastructure-smokereuse-probe.json",
+  "repository": "pmo",
+  "reused": true,
+  "route_seconds": 28.6415,
+  "scenario_id": "pmo-infrastructure-smoke",
+  "status": "ok"
+}

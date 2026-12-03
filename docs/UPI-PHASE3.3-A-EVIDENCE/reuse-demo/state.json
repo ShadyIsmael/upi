@@ -1,0 +1,10 @@
+{
+  "completed": {
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b|selftest|27bde4525dd7c83550b19e4c3361840eca3f6bcde0e52009120cb93822a9328c|selftest-smoke": {
+      "result": "C:\\p33a\\resume-demo2\\results\\edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b\\selftest\\selftest-smoke.json",
+      "status": "ok",
+      "updated_at": "2026-12-03T13:51:18Z"
+    }
+  },
+  "run_id": "20261203T135112Z"
+}

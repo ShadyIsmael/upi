@@ -1,0 +1,262 @@
+"""Regression tests for the Phase 3.3-A benchmark harness plumbing.
+
+These tests use temporary synthetic directories only. They do not read either
+application repository and they do not invoke a routing engine.
+"""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from benchmarks import phase33a_harness as harness
+
+
+class SnapshotCopyTests(unittest.TestCase):
+    def test_copy_excludes_engine_generated_and_reserved_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "tools" / "upi").mkdir(parents=True)
+            (source / "node_modules").mkdir()
+            (source / "docs").mkdir()
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            (source / "tools" / "upi" / "upi.py").write_text("print('embedded')\n", encoding="utf-8")
+            (source / "tools" / "upi" / "upi_config.json").write_text("{}", encoding="utf-8")
+            (source / "node_modules" / "dep.js").write_text("x\n", encoding="utf-8")
+            (source / "docs" / "notes.md").write_text("x\n", encoding="utf-8")
+            destination = root / "destination"
+
+            meta = harness.copy_repository_snapshot(
+                "demo", source, destination, typescript_5_source=None
+            )
+
+            self.assertTrue((destination / "src" / "App.ts").is_file())
+            self.assertTrue((destination / "tools" / "upi" / "upi_config.json").is_file())
+            self.assertFalse((destination / "tools" / "upi" / "upi.py").exists())
+            self.assertFalse((destination / "node_modules").exists())
+            self.assertFalse((destination / "docs").exists())
+            self.assertEqual(meta["file_count"], 2)
+
+    def test_materialized_snapshots_are_byte_identical(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("const a = 1\n", encoding="utf-8")
+            staged = root / "staged"
+            first = root / "work-a"
+            second = root / "work-b"
+            harness.copy_repository_snapshot(
+                "demo", source, staged, typescript_5_source=None
+            )
+            harness.materialize_snapshot(staged, first)
+            harness.materialize_snapshot(staged, second)
+            self.assertEqual(harness.tree_sha256(first), harness.tree_sha256(second))
+
+    def test_reused_index_mtimes_are_aligned_to_the_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            work = root / "work"
+            (work / "src").mkdir(parents=True)
+            source_file = work / "src" / "App.ts"
+            source_file.write_text("const a = 1\n", encoding="utf-8")
+            docs = root / "docs" / "architecture"
+            indexes = docs / "snapshots" / "snap-1" / "indexes"
+            indexes.mkdir(parents=True)
+            (docs / "CURRENT.json").write_text(
+                json.dumps({"snapshot": "snap-1"}), encoding="utf-8"
+            )
+            desired = 1_700_000_000_000_000_000
+            (indexes / "files.jsonl").write_text(
+                json.dumps({
+                    "path": "src/App.ts", "size_bytes": 11, "mtime_ns": desired,
+                }) + "\n",
+                encoding="utf-8",
+            )
+
+            alignment = harness.align_snapshot_mtimes(docs, work)
+
+            self.assertEqual(alignment["aligned"], 1)
+            self.assertEqual(alignment["missing"], 0)
+            self.assertEqual(source_file.stat().st_mtime_ns, desired)
+
+    def test_reserved_windows_names_are_detected(self):
+        for name in ("nul", "NUL", "con.txt", "COM1", "lpt9.log", "trailing."):
+            self.assertTrue(harness._unsupported_windows_name(name), name)
+        for name in ("null", "console", "app.ts", "nulx"):
+            self.assertFalse(harness._unsupported_windows_name(name), name)
+
+
+class HashingAndPathTests(unittest.TestCase):
+    def test_tree_hash_normalizes_line_endings_and_detects_content(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            (Path(first) / "a.ts").write_bytes(b"one\ntwo\n")
+            (Path(second) / "a.ts").write_bytes(b"one\r\ntwo\r\n")
+            self.assertEqual(
+                harness.tree_sha256(Path(first)),
+                harness.tree_sha256(Path(second)),
+            )
+            (Path(second) / "a.ts").write_bytes(b"one\r\nthree\r\n")
+            self.assertNotEqual(
+                harness.tree_sha256(Path(first)),
+                harness.tree_sha256(Path(second)),
+            )
+
+    def test_safe_key_is_stable_and_bounded(self):
+        self.assertEqual(harness.safe_key("a b/c:d"), "a-b-c-d")
+        self.assertEqual(harness.safe_key("///"), "item")
+        self.assertEqual(harness.safe_key("alpha-1.2_3"), "alpha-1.2_3")
+
+    def test_result_paths_are_scoped_by_engine_and_repository(self):
+        path = harness.scenario_result_path(
+            Path("out"), "engine-a", "repo/one", "scenario:1"
+        )
+        self.assertEqual(
+            path.as_posix(),
+            "out/results/engine-a/repo-one/scenario-1.json",
+        )
+
+    def test_parse_json_output_tolerates_leading_log_noise(self):
+        record = {"stdout": "warning: notice\n{\"ok\": true}\n", "stderr": ""}
+        self.assertEqual(harness.parse_json_output(record), {"ok": True})
+
+
+class EnrichmentTests(unittest.TestCase):
+    def _snapshot(self, root: Path) -> None:
+        docs = root / "docs" / "architecture"
+        indexes = docs / "snapshots" / "snap-1" / "indexes"
+        indexes.mkdir(parents=True)
+        (docs / "CURRENT.json").write_text(
+            json.dumps({"snapshot": "snap-1"}), encoding="utf-8"
+        )
+        (indexes / "symbols.jsonl").write_text(
+            "\n".join([
+                json.dumps({
+                    "file": "src/api/Api.cs", "name": "Save",
+                    "start_line": 10, "end_line": 20,
+                }),
+                json.dumps({
+                    "file": "src/ui/Ui.ts", "name": "submit",
+                    "start_line": 1, "end_line": 5,
+                }),
+            ]) + "\n",
+            encoding="utf-8",
+        )
+        (indexes / "semantic_symbols.jsonl").write_text(
+            json.dumps({
+                "file": "src/api/Api.cs", "name": "Save",
+                "fqname": "Demo.Api.Save",
+                "start_line": 10, "end_line": 20,
+            }) + "\n",
+            encoding="utf-8",
+        )
+        (indexes / "dependencies.jsonl").write_text(
+            json.dumps({
+                "from": "src/ui/Ui.ts", "to": "src/api/Api.cs",
+                "relation": "CALLS_API_ENDPOINT",
+                "from_symbol": "submit", "to_symbol": "Save",
+                "confidence": "same-method-source-call",
+            }) + "\n",
+            encoding="utf-8",
+        )
+        (indexes / "semantic_graph.jsonl").write_text("", encoding="utf-8")
+
+    def test_enrichment_adds_qualified_identity_and_directed_hop(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._snapshot(root)
+            route = {
+                "selected_files": [
+                    {
+                        "path": "src/api/Api.cs",
+                        "line_ranges": [[10, 20]],
+                        "symbols": [{"name": "Save", "line": 12}],
+                    },
+                    {
+                        "path": "src/ui/Ui.ts",
+                        "line_ranges": [[1, 5]],
+                        "symbols": [{"name": "submit", "line": 1}],
+                    },
+                ]
+            }
+            enriched = harness.enrich_route(route, root / "docs" / "architecture")
+            api = next(
+                item for item in enriched["selected_files"]
+                if item["path"].endswith("Api.cs")
+            )
+            self.assertEqual(api["symbols"][0]["qualified_name"], "Demo.Api.Save")
+            self.assertEqual(len(enriched["observed_execution_hops"]), 1)
+            hop = enriched["observed_execution_hops"][0]
+            self.assertEqual(hop["from"], "src/ui/ui.ts")
+            self.assertEqual(hop["to"], "src/api/api.cs")
+            self.assertEqual(hop["relation"], "CALLS_API_ENDPOINT")
+
+    def test_hop_with_unselected_endpoint_is_excluded(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._snapshot(root)
+            route = {
+                "selected_files": [
+                    {
+                        "path": "src/ui/Ui.ts",
+                        "line_ranges": [[1, 5]],
+                        "symbols": [{"name": "submit", "line": 1}],
+                    },
+                ]
+            }
+            enriched = harness.enrich_route(route, root / "docs" / "architecture")
+            self.assertEqual(enriched["observed_execution_hops"], [])
+
+
+class AggregateRowTests(unittest.TestCase):
+    def test_aggregate_reports_timeouts_separately_from_successes(self):
+        rows = [
+            {
+                "status": "ok", "score_available": True,
+                "route_seconds": 1.0, "source_reading_tokens": 10,
+                "score": {"budget": {"violation": False}},
+            },
+            {
+                "status": "ok", "score_available": True,
+                "route_seconds": 3.0, "source_reading_tokens": 20,
+                "score": {"budget": {"violation": True}},
+            },
+            {
+                "status": "route-timeout", "score_available": False,
+                "route_seconds": 240.0,
+            },
+        ]
+        summary = harness.aggregate_rows(rows)
+        self.assertEqual(summary["scenario_count"], 3)
+        self.assertEqual(summary["scored_scenarios"], 2)
+        self.assertEqual(summary["timeouts"]["route"], 1)
+        self.assertEqual(summary["warm_route_latency"]["count"], 2)
+        self.assertEqual(summary["warm_route_latency"]["median"], 1.0)
+        self.assertEqual(summary["budget_violations"], 1)
+
+    def test_aggregate_preserves_index_write_and_unscored_evidence(self):
+        rows = [{
+            "status": "ok", "score_available": False,
+            "unscored_reason": "infrastructure-only scenario has no independent labels",
+            "route_seconds": 1.0, "index_updated": False,
+            "index_reused_during_route": True,
+            "budget": 16_000,
+            "source_reading_tokens": 9_600,
+            "available_source_budget": 9_600,
+        }]
+        summary = harness.aggregate_rows(rows)
+        scenario = summary["scenarios"][0]
+        self.assertIs(scenario["index_updated"], False)
+        self.assertIs(scenario["index_reused_during_route"], True)
+        self.assertEqual(
+            scenario["unscored_reason"],
+            "infrastructure-only scenario has no independent labels",
+        )
+        self.assertEqual(summary["budget_checks"], 1)
+        self.assertEqual(summary["budget_violations"], 0)
+        self.assertIs(scenario["budget"]["verified"], True)
+
+
+if __name__ == "__main__":
+    unittest.main()

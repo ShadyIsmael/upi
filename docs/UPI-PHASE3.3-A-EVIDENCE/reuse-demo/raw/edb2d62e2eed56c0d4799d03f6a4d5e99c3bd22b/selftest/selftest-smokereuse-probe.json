@@ -1,0 +1,369 @@
+{
+  "continuation": null,
+  "created_at": "2026-12-03T13:51:19Z",
+  "critical_path_coverage": null,
+  "deferred_critical_files": [],
+  "deferred_symbols": [],
+  "dependency_awareness_only": [],
+  "handoff": {
+    "applicable_rules": [
+      "Carry forward the active request restrictions and applicable AGENTS.md instructions.",
+      "Confirm feature rules in selected source and applicable architecture decisions before editing.",
+      "Verify TypeScript behavior against its authoritative source, contract or configuration in the repository."
+    ],
+    "assignments": [
+      {
+        "agent": "module-src",
+        "owned_files": [
+          "src/App.ts"
+        ],
+        "read_only_files": []
+      }
+    ],
+    "database": {
+      "checks": [
+        "For persistence changes, follow the repository's database and migration guidance: identify the data context or schema owner, the migration location, the runtime configuration and the target database.",
+        "Follow repository and active request requirements for any database operation."
+      ],
+      "evidence_paths": [],
+      "impact": "review-required"
+    },
+    "execution_completeness": {
+      "confirmed_dependency_count": 0,
+      "discovery_expansion_count": 1,
+      "evidence_scope": "selected and dependency-awareness paths",
+      "implementation_ready": false,
+      "limitation": "Layer presence is a heuristic and does not prove method-level execution or runtime dependency injection.",
+      "missing_layers": [],
+      "observed_layers": [],
+      "required_layers": [],
+      "selected_file_count": 1,
+      "semantic_layer_pairs": [],
+      "semantic_layers_observed": [],
+      "semantic_missing_layers": [],
+      "status": "unassessed",
+      "write_intent_detected": false
+    },
+    "execution_order": [
+      "Coordinator confirms applicable rules, verifies route evidence and grants exclusive write ownership.",
+      "Agents trace assigned ranges in parallel and agree on shared contract changes before dependent edits.",
+      "Owners implement contract changes before integrating consumers. Coordinator reconciles the edits.",
+      "Run the authorized focused verification against the integrated change."
+    ],
+    "integration_dependencies": [],
+    "objective": "Trace saving an invoice from the UI to persistence.",
+    "scope_expansion": {
+      "action": "Reroute using the verified identifier or HTTP method and route, then have the coordinator add its justified ranges to the assignment and revise ownership.",
+      "discovered_candidates": [
+        {
+          "layer": "support",
+          "path": "src/App.ts",
+          "provenance": [
+            "symbol-match:saveInvoice",
+            "symbol-match:persistInvoice"
+          ],
+          "symbols": [
+            {
+              "end_line": 1,
+              "line": 1,
+              "name": "saveInvoice"
+            },
+            {
+              "end_line": 2,
+              "line": 2,
+              "name": "persistInvoice"
+            }
+          ]
+        }
+      ],
+      "record": [
+        "source path and symbol",
+        "missing relationship or requirement",
+        "candidate target and evidence",
+        "proposed owner"
+      ]
+    },
+    "security": {
+      "checks": [
+        "For features and user actions, verify canonical permissions and matching backend and frontend checks.",
+        "Verify effective resource scope and access boundaries against the authorization source the repository applies."
+      ],
+      "evidence_paths": []
+    },
+    "targeted_discovery": {
+      "action": "Verify the missing step or trace the exact call, symbol or HTTP method and route from the selected ranges. Confirm the target in current source.",
+      "candidate_paths": [],
+      "missing_relationships": [],
+      "missing_steps": [],
+      "required": true
+    },
+    "verification": {
+      "acceptance_criteria": [
+        "Trace the task's execution path through the relevant consumers, contracts and implementations.",
+        "Confirm the outcome requested by the task with focused checks allowed by the active request.",
+        "Report unverified requirements, evidence for any scope expansion and focused check results."
+      ],
+      "candidate_files": [],
+      "selected_files": []
+    }
+  },
+  "index_updated": false,
+  "limits": [
+    "Router never prevents an agent from manually opening other files; enforce via agent instructions and audit.",
+    "Semantic provider edges are compiler- or syntax-resolved where labeled; runtime dependency-injection resolution is not proven.",
+    "Semantic coverage is reported separately: a structurally valid index and a successful route do not imply complete semantic or execution-path coverage.",
+    "Unknown/unclassified files may require manual targeted inspection.",
+    "Index sources excluded secrets and build outputs."
+  ],
+  "module_selection_basis": "indexed-identifier-and-module-evidence",
+  "nonprimary_modules_not_read_by_router": [],
+  "planning_state": "needs-targeted-discovery",
+  "primary_module": "unclassified",
+  "reachability": {
+    "evidence_tier": "statically-extracted",
+    "limitations": [
+      "no bootstrap module or route registry was detected; entry points were inferred from import-graph roots and are unconfirmed",
+      "no entry point could be identified; active/inactive classification is unavailable for this index",
+      "static reachability follows source import/render/route evidence only; it is not runtime execution and does not prove that a route is visited or a guard passes",
+      "conditional render sites are reported with their guard text but guards are not evaluated; a conditionally rendered component may never mount at runtime",
+      "test files are excluded from production reachability and reported under test_only",
+      "type-only imports and name/token references (REFERENCES_TYPE, USES_NAMESPACE) do not establish reachability",
+      "dynamic lookups (string-keyed component maps, require(variable), container resolution, framework magic) are not resolvable statically",
+      "component detection uses the exported-identifier convention plus JSX/file suffix; namespace imports and anonymous default exports may be under-attributed",
+      "lazy_loaded contains application modules only; unresolved bare-package dynamic imports are counted in summary.lazy_external_specifiers instead"
+    ],
+    "runtime_proven": false,
+    "schema": "upi-reachability/1",
+    "selected_evidence": {
+      "active_components": [],
+      "entry_points": [],
+      "inactive_candidates": [
+        {
+          "effect": "unreferenced",
+          "evidence": "no incoming dependency edge",
+          "evidence_tier": "statically-extracted",
+          "path": "src/App.ts",
+          "reason": "no-production-importer",
+          "scope": "file",
+          "symbol": ""
+        }
+      ],
+      "lazy_loaded": [],
+      "retired_or_duplicate": [],
+      "route_registrations": [],
+      "shared_dependencies": [],
+      "test_only": []
+    },
+    "summary": {
+      "active_components": 0,
+      "entry_points": 0,
+      "inactive_candidates": 1,
+      "lazy_loaded": 0,
+      "retired_or_duplicate": 0,
+      "route_registrations": 0,
+      "shared_dependencies": 0,
+      "test_only": 0
+    }
+  },
+  "readiness": {
+    "execution_path": {
+      "missing": [],
+      "reasons": [
+        "execution-flow:unassessed",
+        "reachability-inactive:1"
+      ],
+      "score": 0.0
+    },
+    "false_negative_readiness": false,
+    "false_positive_readiness": false,
+    "implementation": {
+      "missing": [
+        "Execution path not verified-static",
+        "Weak retrieval evidence"
+      ],
+      "reasons": [
+        "providers-configured-not-operational",
+        "no-unresolved-dependencies",
+        "execution-flow:unassessed",
+        "reachability-inactive:1",
+        "execution-path-incomplete"
+      ],
+      "score": 0.0
+    },
+    "implementation_ready": false,
+    "readiness_coverage": 1.0,
+    "retrieval": {
+      "missing": [
+        "No operational semantic provider",
+        "Few exact symbol anchors",
+        "No explicit task-symbol anchors in source"
+      ],
+      "reasons": [
+        "providers-configured-not-operational",
+        "no-unresolved-dependencies"
+      ],
+      "score": 0.2
+    },
+    "verification": {
+      "missing": [
+        "No verification/test files selected"
+      ],
+      "reasons": [],
+      "score": 0.0
+    }
+  },
+  "refresh": {
+    "changed_existing": 0,
+    "deleted": 0,
+    "mode": "refresh",
+    "new": 0,
+    "parsed": 0,
+    "unchanged": 1
+  },
+  "related_tests_candidates": [],
+  "route_confidence": {
+    "basis": [
+      "The route lacks enough evidence to establish the implementation path."
+    ],
+    "level": "low"
+  },
+  "selected_files": [
+    {
+      "approximate": true,
+      "budget_truncated": false,
+      "confidence": "lexical",
+      "kind": "source",
+      "layer": "support",
+      "line_ranges": [
+        [
+          1,
+          2
+        ]
+      ],
+      "module": "unclassified",
+      "owner": "module-src",
+      "path": "src/App.ts",
+      "read_mode": "full-file",
+      "reading_tokens": 38,
+      "reasons": [
+        "symbol-match:saveInvoice",
+        "symbol-match:persistInvoice"
+      ],
+      "role": "primary",
+      "score": 2.0,
+      "symbols": [
+        {
+          "line": 1,
+          "name": "saveInvoice"
+        },
+        {
+          "line": 2,
+          "name": "persistInvoice"
+        }
+      ],
+      "token_method": "estimated:chars/3.5"
+    }
+  ],
+  "selection_summary": {
+    "critical_path_coverage_percent": null,
+    "files": 1,
+    "symbols": 2,
+    "tokens": 38
+  },
+  "semantic_intelligence": {
+    "coverage": {
+      "coverage_percent": 0.0,
+      "eligible_files": 1,
+      "graph_edges": 0,
+      "providers": {
+        "csharp": {
+          "coverage_percent": null,
+          "eligible_files": 0,
+          "recorded_files": 0
+        },
+        "typescript": {
+          "coverage_percent": 0.0,
+          "eligible_files": 1,
+          "recorded_files": 0
+        }
+      },
+      "recorded_files": 0,
+      "semantic_edges": 0,
+      "semantic_edges_by_confidence": {},
+      "semantic_edges_by_provider": {}
+    },
+    "coverage_limits": [
+      "No semantic provider produced records or edges for this snapshot; execution intelligence is heuristic only.",
+      "Semantic coverage is 0/1 eligible source files; files without records route on heuristic evidence only.",
+      "A structurally valid index does not prove semantic coverage, and static edges do not prove execution-path completeness or runtime dependency-injection wiring."
+    ],
+    "deferred_symbols": [],
+    "enabled": true,
+    "execution_path_complete": false,
+    "module_available": true,
+    "provider_status": {
+      "csharp": {
+        "available": true,
+        "configured": true,
+        "edges": 0,
+        "installed": true,
+        "operational": false,
+        "previously_executed": false,
+        "reason": "last recorded run is no-work; no successful run for the current provider fingerprint",
+        "records_fresh": 0,
+        "status": "available"
+      },
+      "typescript": {
+        "available": false,
+        "configured": true,
+        "edges": 0,
+        "installed": true,
+        "operational": false,
+        "previously_executed": false,
+        "reason": "typescript package not installed under the app dir or repo root",
+        "records_fresh": 0,
+        "status": "installed"
+      }
+    },
+    "providers_available": [],
+    "providers_configured": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_installed": [
+      "csharp",
+      "typescript"
+    ],
+    "providers_operational": [],
+    "providers_previously_executed": [],
+    "semantic_complete": false,
+    "semantic_edges_indexed": 0,
+    "semantic_edges_used": 0,
+    "semantic_symbols_indexed": 0,
+    "unresolved_classification": {
+      "by_class": {
+        "analyzer-limitation": 0,
+        "dynamic-reference": 0,
+        "external-dependency": 0,
+        "genuine-defect": 0,
+        "missing-symbol": 0,
+        "stale-data": 0,
+        "unclassified": 0,
+        "unsupported-syntax": 0
+      },
+      "total": 0
+    },
+    "unresolved_dependencies": []
+  },
+  "snapshot": "20261203T133646-7f4a69d",
+  "task": "Trace saving an invoice from the UI to persistence.",
+  "token_plan": {
+    "available_source_budget": 9600,
+    "estimation_order": "Critical-path coverage is evaluated before reading-cost calculation and optional file ranking. Selected source reading never exceeds available_source_budget; critical files are range-truncated or deferred when they do not fit.",
+    "hard_budget_enforced": true,
+    "requested_total_budget": 16000,
+    "reserved_non_source_budget": 6400,
+    "source_reading_tokens": 38,
+    "warning": "An estimate of selected source reading, NOT full task execution or model hidden reasoning. Some counts may be approximate."
+  }
+}
