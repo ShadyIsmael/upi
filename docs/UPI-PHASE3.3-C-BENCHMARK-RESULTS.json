@@ -1,15 +1,8 @@
 {
   "schema": "upi-phase33c-benchmark-results/1",
-  "generated_at": "2026-12-03T21:40:00Z",
+  "generated_at": "2026-12-03T22:25:00Z",
   "status": "CONTROLLED BENCHMARK EXECUTION — PENDING PO REVIEW",
   "completion": "PARTIAL COMPLETION",
-  "blocker": {
-    "type": "material-integrity-failure",
-    "description": "Raw-byte SHA-256 hashes for sealed Phase 3.3-B artifacts do not match expected seal hashes. LF-normalized hashes match all expected values. Cause: core.autocrlf=true line-ending conversion on Windows. Execution stopped before acceptance scenarios per task instructions.",
-    "core_autocrlf": "true",
-    "private_reference_content_inspected": false,
-    "acceptance_scenarios_executed": 0
-  },
   "evaluated_revisions": {
     "baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
     "candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
@@ -28,125 +21,252 @@
     "index_updated": false,
     "snapshot": "20261203T212926-c8dffeb"
   },
-  "preflight": {
-    "raw_hash_verification": "FAIL",
-    "lf_normalized_hash_verification": "PASS",
-    "dataset_count": 40,
-    "distribution": {
-      "pmo": 15,
-      "strategic-game": 15,
-      "orders-demo-fixture": 10
-    },
-    "dataset_prep_commit_verified": true,
-    "private_reference_in_repo": false,
-    "engine_revisions_verified": true,
-    "snapshot_identities_verified": true,
-    "cached_indexes_matching_required_snapshots": true,
-    "provider_conditions_runtime_verified": false
+  "seal_closure": {
+    "status": "PASS",
+    "po_authorized": true,
+    "method": "CRLF->LF only; canonical copies created outside repo; raw hashes of canonical copies match original seal",
+    "all_seven_match": true,
+    "evidence": "docs/UPI-PHASE3.3-C-EVIDENCE/seal-canonicalization.json"
+  },
+  "provider_gate": {
+    "status": "PASS",
+    "evidence": "docs/UPI-PHASE3.3-C-EVIDENCE/provider-equivalence.json"
   },
   "execution": {
-    "acceptance_scenarios_executed": 0,
-    "acceptance_evaluations_completed": 0,
+    "acceptance_scenarios_executed_total": 40,
+    "valid_acceptance_evaluations_completed": 20,
+    "invalid_evaluations": 60,
     "required_evaluations": 80,
     "regression_runs_executed": 0,
     "per_repository": {
       "pmo": {
-        "baseline_completed": 0,
-        "candidate_completed": 0,
-        "required_per_engine": 15
+        "baseline_valid": 0,
+        "candidate_valid": 0,
+        "required_per_engine": 15,
+        "status": "BLOCKED_snapshot_loss"
       },
       "strategic-game": {
-        "baseline_completed": 0,
-        "candidate_completed": 0,
-        "required_per_engine": 15
+        "baseline_valid": 0,
+        "candidate_valid": 0,
+        "required_per_engine": 15,
+        "status": "BLOCKED_snapshot_loss"
       },
       "orders-demo-fixture": {
-        "baseline_completed": 0,
-        "candidate_completed": 0,
-        "required_per_engine": 10
+        "baseline_valid": 10,
+        "candidate_valid": 10,
+        "required_per_engine": 10,
+        "status": "PARTIAL_COMPLETE_FIXTURE_ONLY"
       }
-    }
+    },
+    "invalid_run": {
+      "path": "C:\\p33a\\phase33c-run",
+      "run_id": "20261204T152155Z",
+      "reason": "Harness staged from same source/destination path destroying PMO/SG staged snapshots; PMO/SG routes ran against empty repos (0 selected files/tokens). Fixture results valid."
+    },
+    "incident": "docs/UPI-PHASE3.3-C-EVIDENCE/snapshot-loss-incident.json"
   },
   "metrics": {
-    "aggregate": null,
-    "per_repository": {},
-    "per_scenario": [],
+    "aggregate_acceptance": null,
+    "per_repository_acceptance": {},
+    "per_scenario_acceptance": [],
+    "fixture_partial_only": {
+      "0704ab8cbe2140946742c25fc9f3966f4d8e5512": {
+        "scenario_count": 10,
+        "metrics": {
+          "scenario_count": 10,
+          "critical_file_recall": {
+            "numerator": 14,
+            "denominator": 14,
+            "value": 1.0
+          },
+          "critical_symbol_recall": {
+            "numerator": 13,
+            "denominator": 18,
+            "value": 0.72222222
+          },
+          "labeled_precision": {
+            "numerator": 30,
+            "denominator": 31,
+            "value": 0.96774194
+          },
+          "applicable_execution_hop_completeness": {
+            "numerator": 0,
+            "denominator": 15,
+            "value": 0.0
+          },
+          "false_confidence_cases": {
+            "numerator": 2,
+            "denominator": 10
+          },
+          "false_implementation_ready_cases": {
+            "numerator": 0,
+            "denominator": 0,
+            "missed": 0
+          },
+          "readiness_coverage": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "hard_budget_violations": 0,
+          "zero_critical_file_recall_routes": 0,
+          "nonzero_denominator_scenarios": {
+            "critical_file_recall": 10,
+            "critical_symbol_recall": 10,
+            "labeled_precision": 10,
+            "applicable_execution_hop_completeness": 9
+          }
+        },
+        "warm_route_latency": {
+          "count": 10,
+          "median": 0.2825,
+          "p95": 0.3231,
+          "max": 0.3231
+        },
+        "source_reading_tokens_total": 7476,
+        "status_counts": {
+          "ok": 10
+        }
+      },
+      "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b": {
+        "scenario_count": 10,
+        "metrics": {
+          "scenario_count": 10,
+          "critical_file_recall": {
+            "numerator": 14,
+            "denominator": 14,
+            "value": 1.0
+          },
+          "critical_symbol_recall": {
+            "numerator": 14,
+            "denominator": 18,
+            "value": 0.77777778
+          },
+          "labeled_precision": {
+            "numerator": 33,
+            "denominator": 35,
+            "value": 0.94285714
+          },
+          "applicable_execution_hop_completeness": {
+            "numerator": 0,
+            "denominator": 15,
+            "value": 0.0
+          },
+          "false_confidence_cases": {
+            "numerator": 2,
+            "denominator": 10
+          },
+          "false_implementation_ready_cases": {
+            "numerator": 0,
+            "denominator": 10,
+            "missed": 2
+          },
+          "readiness_coverage": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "hard_budget_violations": 0,
+          "zero_critical_file_recall_routes": 0,
+          "nonzero_denominator_scenarios": {
+            "critical_file_recall": 10,
+            "critical_symbol_recall": 10,
+            "labeled_precision": 10,
+            "applicable_execution_hop_completeness": 9
+          }
+        },
+        "warm_route_latency": {
+          "count": 10,
+          "median": 0.304,
+          "p95": 0.3189,
+          "max": 0.3189
+        },
+        "source_reading_tokens_total": 13370,
+        "status_counts": {
+          "ok": 10
+        }
+      }
+    },
     "regression": null
   },
   "acceptance_gates": [
     {
       "metric": "Critical-file recall",
       "target": ">=75%",
-      "result": null,
+      "result": "fixture-only 100%/100%",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Critical-symbol recall",
       "target": ">=60%",
-      "result": null,
+      "result": "fixture-only 72.22%/77.78%",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Labeled precision",
       "target": ">=60%",
-      "result": null,
+      "result": "fixture-only 96.77%/94.29%",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Applicable execution-hop completeness",
       "target": ">=80%",
-      "result": null,
+      "result": "fixture-only 0%/0%",
       "status": "UNVERIFIED"
     },
     {
       "metric": "False implementation-ready classifications",
       "target": "0",
-      "result": null,
+      "result": "fixture-only 0/0, 0/10",
       "status": "UNVERIFIED"
     },
     {
       "metric": "False-confidence cases",
       "target": "0",
-      "result": null,
+      "result": "fixture-only 2/10, 2/10",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Zero critical-file recall routes",
       "target": "0",
-      "result": null,
+      "result": "fixture-only 0, 0",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Median warm routing latency",
       "target": "<=7 seconds",
-      "result": null,
+      "result": "fixture-only 0.2825s/0.3040s",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Hard-budget violations",
       "target": "0",
-      "result": null,
+      "result": "fixture-only 0, 0",
       "status": "UNVERIFIED"
     },
     {
       "metric": "Benchmark leakage",
       "target": "0",
-      "result": null,
-      "status": "UNVERIFIED"
+      "result": "no private refs exposed; scoring separated",
+      "status": "PARTIAL"
     },
     {
       "metric": "Graphify dependencies",
       "target": "0",
-      "result": null,
-      "status": "UNVERIFIED"
+      "result": "none",
+      "status": "PASS"
     }
   ],
   "evidence": {
     "report": "docs/UPI-PHASE3.3-C-BENCHMARK-EXECUTION-REPORT.md",
     "results": "docs/UPI-PHASE3.3-C-BENCHMARK-RESULTS.json",
     "preflight_evidence": "docs/UPI-PHASE3.3-C-EVIDENCE/preflight-evidence.json",
-    "route_manifest": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.json",
-    "route_report": "docs/architecture/task-scopes/20261203T212943-phase-3-3-c-controlled-acceptance-benchmark-execut-9c4d1.md"
+    "seal_canonicalization": "docs/UPI-PHASE3.3-C-EVIDENCE/seal-canonicalization.json",
+    "provider_equivalence": "docs/UPI-PHASE3.3-C-EVIDENCE/provider-equivalence.json",
+    "snapshot_loss_incident": "docs/UPI-PHASE3.3-C-EVIDENCE/snapshot-loss-incident.json",
+    "fixture_score_summary": "docs/UPI-PHASE3.3-C-EVIDENCE/fixture-partial-score-summary.json",
+    "fixture_scores_full_outside_repo": "C:\\p33a\\phase33c-run\\fixture-scores-full.json",
+    "raw_run_outside_repo": "C:\\p33a\\phase33c-run"
   },
-  "recommended_disposition": "Do not proceed to Phase 3.3-D. Resolve raw-byte vs LF-normalized seal hash discrepancy with PO disposition, then rerun Phase 3.3-C preflight and controlled execution."
+  "recommended_disposition": "Do not proceed to Phase 3.3-D. Restore original PMO/SG staged snapshots matching sealed hashes or obtain PO authorization for re-snapshot+reindex; then rerun 60 PMO/SG evaluations (and optional fixture rerun) with corrected harness invocation, complete adjudication/regressions/scoring."
 }

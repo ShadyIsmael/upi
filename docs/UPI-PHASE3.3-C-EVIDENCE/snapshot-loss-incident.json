@@ -1,0 +1,32 @@
+{
+  "schema": "upi-phase33c-incident/1",
+  "generated_at": "2026-12-03T22:10:00Z",
+  "incident": "Destroyed cached staged PMO/SG source snapshots by passing cache staging path as harness --repository source",
+  "cause": "Harness copy_repository_snapshot() deletes destination then copies from source; source and destination were the same path (C:\\p33a\\cache\\source-snapshots\\pmo\\repo and strategic-game\\repo).",
+  "impact": {
+    "destroyed": [
+      "C:\\p33a\\cache\\source-snapshots\\pmo\\repo (was hash 4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa)",
+      "C:\\p33a\\cache\\source-snapshots\\strategic-game\\repo (was hash 8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2)"
+    ],
+    "intact": [
+      "C:\\p33a\\cache\\indexes (all cached indexes intact)",
+      "C:\\p33a\\cache\\source-snapshots\\orders-demo-fixture not affected (fixture used original path)",
+      "Original application repos untouched (read-only)"
+    ],
+    "bogus_results": "C:\\p33a\\phase33c-run contains 80 result files marked ok but with 0 selected files / 0 tokens because routes ran against empty materialized repos; these are INVALID and must not be treated as benchmark evidence."
+  },
+  "recovery_options": [
+    "Restore staged snapshots from an external backup if one exists (none known).",
+    "Re-stage from live repos ONLY if live repos can reproduce exact required snapshot hashes (currently impossible: PMO HEAD changed to c9148a5 and both repos have different dirty state; live hashes differ).",
+    "PO-authorized re-snapshot: capture new source snapshots, update seal/provenance, rebuild indexes (invalidates original snapshot identity).",
+    "Run fixture-only evaluations (20) on unchanged fixture snapshot while PMO/SG remain blocked."
+  ],
+  "live_repo_hashes_now": {
+    "pmo": "ee4a4c1f8233d1f9dbffae3f0c3c4c949139f623d7fa13afd2c1a8670660b235",
+    "strategic-game": "5baf581c076019b665fa58be099e85048018e4f5dd2d2b712aea49a7edfb516e"
+  },
+  "required_snapshot_hashes": {
+    "pmo": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+    "strategic-game": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2"
+  }
+}

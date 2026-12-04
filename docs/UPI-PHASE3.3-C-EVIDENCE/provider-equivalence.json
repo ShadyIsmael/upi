@@ -1,0 +1,78 @@
+{
+  "schema": "upi-phase33c-provider-equivalence/1",
+  "generated_at": "2026-12-03T21:55:00Z",
+  "status": "PASS_WITH_DOCUMENTED_ENGINE_DIFFERENCE",
+  "runtimes": {
+    "python": "3.12.14",
+    "python_path": "C:\\Users\\shady\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "dotnet": "11.0.100",
+    "node": "v24.18.0",
+    "typescript_supplied": "5.9.3",
+    "typescript_source": "C:\\Projects\\pmo\\apps\\web-react\\node_modules\\typescript"
+  },
+  "engine_revisions": {
+    "baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+    "candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b",
+    "same_engine_version": "1.3.1"
+  },
+  "source_snapshots": {
+    "pmo": {
+      "sha256": "4919745538b4dce7c709092ed2b89d1888f3a5684408806545e0af27c3fbd9fa",
+      "config_sha256": "ba0e236a198ffdc96e077f431d717c20b6742d695f5ae97a0e7c6dc7046da8f2",
+      "staged_path": "C:\\p33a\\cache\\source-snapshots\\pmo\\repo"
+    },
+    "strategic-game": {
+      "sha256": "8840bc6a15cf141dfbf2cfbf270b752c9c76f3cb41dfbc5344f690460fff5ba2",
+      "config_sha256": "e03f78ac32a160009aff35821446595804f18dc19a1ab98bf5c105455d3e1ebe",
+      "staged_path": "C:\\p33a\\cache\\source-snapshots\\strategic-game\\repo"
+    },
+    "orders-demo-fixture": {
+      "sha256": "aeb1e15448fe093c6199ac440240d6ffdcb1e4615dc23fbba9a01ea43f5d13fc",
+      "path": "C:\\Projects\\upi\\benchmarks\\fixtures\\orders-demo"
+    }
+  },
+  "context_budgets": {
+    "default_budget": 16000,
+    "source_cap_percent": 60,
+    "available_source_budget": 9600
+  },
+  "cached_indexes": {
+    "pmo": {
+      "baseline": {
+        "cache_key": "30625ca62fed2cdbf15c6768af4832a24881225155ad3d628b0829beecc03ccf",
+        "status": "ok",
+        "snapshot": "20261203T131800-6bacb5d"
+      },
+      "candidate": {
+        "cache_key": "31dbd27b776d783893fdcf651b84f16ff24b5876db8e08a8aba778c4fdf35c56",
+        "status": "ok",
+        "snapshot": "20261203T133207-173ff4c"
+      },
+      "config_match": true,
+      "source_match": true
+    },
+    "strategic-game": {
+      "baseline": {
+        "cache_key": "0eb591a6908332ef6784946a53f5e39877cc1f42db3fdfdddf4c43c069810803",
+        "status": "ok",
+        "snapshot": "20261203T132049-c178cd7"
+      },
+      "candidate": {
+        "cache_key": "a4a6f7c2ae5a908becf8b2aa3812711e601f68125e66491536a40937020e1bf2",
+        "status": "ok",
+        "snapshot": "20261203T133524-482c935"
+      },
+      "config_match": true,
+      "source_match": true
+    }
+  },
+  "equivalence_notes": [
+    "Same host runtimes used for both engines (Python 3.12.14, dotnet 11.0.100, node v24.18.0).",
+    "Same TS 5.9.3 package supplied for both engines and both repos requiring TS 5.x compatibility.",
+    "PMO/SG source snapshot hashes and config hashes identical across both engine cache entries.",
+    "Provider-condition cache keys differ only because engine fingerprint is part of the key; runtime/provider inputs are equivalent.",
+    "Engine-specific provider implementation differences are limited to the frozen baseline/candidate revisions themselves (both 1.3.1); no engine changes made.",
+    "Phase 3.3-A previously verified both providers operational for all 4 engine/repo combinations; this run reuses verified cached indexes and will record provider status from harness output."
+  ],
+  "gate_result": "PASS - equivalent runtime/snapshot/config/budget conditions established; indexes compatible for PMO/SG reuse; fixture indexes to be initialized by harness if required."
+}
