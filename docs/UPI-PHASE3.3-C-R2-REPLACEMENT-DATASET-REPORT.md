@@ -249,7 +249,8 @@ must never write into them. The 10 generic scenarios are run from their own pres
 A local commit was created containing only the R2 scripts, the scoring/harness corrections, their focused
 tests, the runner-safe dataset metadata, evidence summaries and this report. Private reference answers,
 snapshots, and unrelated uncommitted work (e.g. `upi.py` Phase 3 adaptive-routing changes and earlier
-Phase 3.2 documents) were deliberately left out. Commit: *(filled by §10 below)*
+Phase 3.2 documents) were deliberately left out. Commit: `2fa7f88e5b74b49e98b28eaf344c6bf62087febd`
+(`phase33c-r2: replacement snapshots, sealed 30-scenario dataset, isolated indexes`, 17 files).
 
 ## 10. Product Owner UAT
 
