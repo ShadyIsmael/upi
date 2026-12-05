@@ -1,0 +1,122 @@
+{
+  "schema": "upi-phase33c-fixture-score-summary-corrected/1",
+  "note": "Rescored from preserved raw manifests after enrichment + relation-normalization fix. No routes rerun.",
+  "engines": {
+    "0704ab8cbe2140946742c25fc9f3966f4d8e5512": {
+      "scenario_count": 10,
+      "metrics": {
+        "scenario_count": 10,
+        "critical_file_recall": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "critical_symbol_recall": {
+          "numerator": 13,
+          "denominator": 18,
+          "value": 0.72222222
+        },
+        "labeled_precision": {
+          "numerator": 30,
+          "denominator": 31,
+          "value": 0.96774194
+        },
+        "applicable_execution_hop_completeness": {
+          "numerator": 12,
+          "denominator": 15,
+          "value": 0.8
+        },
+        "false_confidence_cases": {
+          "numerator": 2,
+          "denominator": 10
+        },
+        "false_implementation_ready_cases": {
+          "numerator": 0,
+          "denominator": 0,
+          "missed": 0
+        },
+        "readiness_coverage": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "hard_budget_violations": 0,
+        "zero_critical_file_recall_routes": 0,
+        "nonzero_denominator_scenarios": {
+          "critical_file_recall": 10,
+          "critical_symbol_recall": 10,
+          "labeled_precision": 10,
+          "applicable_execution_hop_completeness": 9
+        }
+      },
+      "warm_route_latency": {
+        "count": 10,
+        "median": 0.2825,
+        "p95": 0.3231,
+        "max": 0.3231
+      },
+      "source_reading_tokens_total": 7476,
+      "status_counts": {
+        "ok": 10
+      }
+    },
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b": {
+      "scenario_count": 10,
+      "metrics": {
+        "scenario_count": 10,
+        "critical_file_recall": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "critical_symbol_recall": {
+          "numerator": 14,
+          "denominator": 18,
+          "value": 0.77777778
+        },
+        "labeled_precision": {
+          "numerator": 33,
+          "denominator": 35,
+          "value": 0.94285714
+        },
+        "applicable_execution_hop_completeness": {
+          "numerator": 12,
+          "denominator": 15,
+          "value": 0.8
+        },
+        "false_confidence_cases": {
+          "numerator": 2,
+          "denominator": 10
+        },
+        "false_implementation_ready_cases": {
+          "numerator": 0,
+          "denominator": 10,
+          "missed": 2
+        },
+        "readiness_coverage": {
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1.0
+        },
+        "hard_budget_violations": 0,
+        "zero_critical_file_recall_routes": 0,
+        "nonzero_denominator_scenarios": {
+          "critical_file_recall": 10,
+          "critical_symbol_recall": 10,
+          "labeled_precision": 10,
+          "applicable_execution_hop_completeness": 9
+        }
+      },
+      "warm_route_latency": {
+        "count": 10,
+        "median": 0.304,
+        "p95": 0.3189,
+        "max": 0.3189
+      },
+      "source_reading_tokens_total": 13370,
+      "status_counts": {
+        "ok": 10
+      }
+    }
+  }
+}

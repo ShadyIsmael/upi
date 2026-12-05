@@ -283,6 +283,42 @@ def _hop_node(value: Any, repo_root: str | None) -> tuple[str, str]:
     return "symbol", text
 
 
+def _normalize_relation(value: Any) -> str:
+    return normalize_symbol_identity(value).casefold().replace("-", "_").replace(" ", "_")
+
+
+_RELATION_FAMILIES = {
+    "calls": {
+        "calls", "calls_api", "calls_api_endpoint", "calls_api_route",
+        "calls_imported_symbol", "calls_method", "calls_typed_method",
+        "component_to_hook", "service_to_repository", "action_to_service",
+        "endpoint_to_action", "invokes",
+    },
+    "uses_type": {
+        "uses_type", "references_type", "uses_namespace", "imports",
+        "implements_interface", "type_reference",
+    },
+}
+
+
+def _relations_match(required: str, observed: str) -> bool:
+    req = _normalize_relation(required)
+    obs = _normalize_relation(observed)
+    if not req or not obs:
+        return req == obs
+    if req == obs:
+        return True
+    for family in _RELATION_FAMILIES.values():
+        if req in family and obs in family:
+            return True
+    # Generic prefix family: "calls" matches "calls_*".
+    if req == "calls" and obs.startswith("calls_"):
+        return True
+    if obs == "calls" and req.startswith("calls_"):
+        return True
+    return False
+
+
 def _hop_identity(item: Any, repo_root: str | None) -> tuple[tuple[str, str], tuple[str, str], str]:
     if not isinstance(item, dict):
         raise BenchmarkInputError("execution hop must be an object")
@@ -290,7 +326,7 @@ def _hop_identity(item: Any, repo_root: str | None) -> tuple[tuple[str, str], tu
     target = item.get("to", item.get("target", item.get("to_path")))
     if source is None or target is None:
         raise BenchmarkInputError("execution hop requires from and to")
-    relation = normalize_symbol_identity(item.get("relation", "")).casefold()
+    relation = _normalize_relation(item.get("relation", ""))
     return _hop_node(source, repo_root), _hop_node(target, repo_root), relation
 
 
@@ -474,7 +510,18 @@ def score_scenario(
     observed_hops, rejected_hops = _observed_hops(
         route, repo_root, selected_paths, route_symbols
     )
-    found_hops = required_hops & observed_hops
+    found_hops = set()
+    missing_hops = []
+    for req in required_hops:
+        matched = any(
+            req[0] == obs[0] and req[1] == obs[1] and _relations_match(req[2], obs[2])
+            for obs in observed_hops
+        )
+        if matched:
+            found_hops.add(req)
+        else:
+            missing_hops.append(req)
+    missing_hops = sorted(missing_hops, key=str)
 
     confidence_ceiling = scenario.get("confidence_ceiling")
     confidence = _confidence_level(route)
@@ -548,7 +595,7 @@ def score_scenario(
             for item in critical_symbols if item not in matched_symbols
         ),
         "found_execution_hops": [list(hop) for hop in sorted(found_hops, key=str)],
-        "missing_execution_hops": [list(hop) for hop in sorted(required_hops - observed_hops, key=str)],
+        "missing_execution_hops": [list(hop) for hop in missing_hops],
         "non_applicable_execution_hops": non_applicable_hops,
         "budget": budget,
     }

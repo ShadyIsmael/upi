@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import uuid
 import time
 from io import BytesIO
 from pathlib import Path
@@ -69,6 +70,132 @@ def _unsupported_windows_name(name: str) -> bool:
     """Return True for names Windows cannot store as ordinary files."""
     stem = name.split(".", 1)[0].casefold()
     return stem in _RESERVED_WINDOWS_NAMES or name.rstrip(" .") != name
+
+
+OWNERSHIP_MARKER = ".upi-harness-owned.json"
+
+
+def _norm_abs(path: Path) -> Path:
+    try:
+        return path.resolve()
+    except OSError:
+        return path.absolute()
+
+
+def _path_key(path: Path) -> str:
+    return os.path.normcase(os.path.normpath(str(_norm_abs(path))))
+
+
+def _is_same_or_inside(candidate: Path, root: Path) -> bool:
+    candidate_key = _path_key(candidate)
+    root_key = _path_key(root)
+    if candidate_key == root_key:
+        return True
+    root_prefix = root_key.rstrip("\\/") + os.sep
+    return candidate_key.startswith(root_prefix)
+
+
+def _paths_overlap(a: Path, b: Path) -> bool:
+    return _is_same_or_inside(a, b) or _is_same_or_inside(b, a)
+
+
+def _write_ownership_marker(root: Path, *, purpose: str, source: str | None = None) -> None:
+    payload = {
+        "schema": "upi-phase33a-owned-dir/1",
+        "purpose": purpose,
+        "created_at": utc_now(),
+        "source": source,
+    }
+    root.mkdir(parents=True, exist_ok=True)
+    (root / OWNERSHIP_MARKER).write_text(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _read_ownership_marker(root: Path) -> dict | None:
+    path = root / OWNERSHIP_MARKER
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _assert_safe_copy_paths(
+    source: Path,
+    destination: Path,
+    *,
+    protected_roots: Iterable[Path] = (),
+    purpose: str,
+) -> None:
+    src = _norm_abs(source)
+    dst = _norm_abs(destination)
+    if _paths_overlap(src, dst):
+        raise SystemExit(
+            f"refusing unsafe {purpose}: source and destination overlap: source={src} destination={dst}"
+        )
+    for root in protected_roots:
+        if not root:
+            continue
+        root_path = Path(root)
+        if _is_same_or_inside(dst, root_path):
+            raise SystemExit(
+                f"refusing unsafe {purpose}: destination is inside protected root: destination={dst} protected_root={_norm_abs(root_path)}"
+            )
+
+
+def _verify_owned_destination(destination: Path, *, purpose: str) -> None:
+    marker = _read_ownership_marker(destination)
+    if marker is None:
+        raise SystemExit(
+            f"refusing to clean unowned destination for {purpose}: {destination} (missing {OWNERSHIP_MARKER})"
+        )
+    if marker.get("purpose") not in {purpose, "materialized-snapshot", "staged-snapshot"}:
+        raise SystemExit(
+            f"refusing to clean destination with unexpected ownership purpose for {purpose}: {destination}"
+        )
+
+
+def _cleanup_owned_destination(destination: Path, *, purpose: str, protected_roots: Iterable[Path] = ()) -> None:
+    if not destination.exists():
+        return
+    # never clean protected roots
+    for root in protected_roots:
+        if root and _is_same_or_inside(destination, Path(root)):
+            raise SystemExit(
+                f"refusing to clean protected destination for {purpose}: destination={_norm_abs(destination)} protected_root={_norm_abs(Path(root))}"
+            )
+    _verify_owned_destination(destination, purpose=purpose)
+    shutil.rmtree(destination)
+
+
+def _atomic_publish_directory(prepared: Path, destination: Path, *, purpose: str, protected_roots: Iterable[Path] = ()) -> None:
+    for root in protected_roots:
+        if root and _is_same_or_inside(destination, Path(root)):
+            raise SystemExit(
+                f"refusing to publish into protected destination for {purpose}: destination={_norm_abs(destination)} protected_root={_norm_abs(Path(root))}"
+            )
+    if destination.exists():
+        marker = _read_ownership_marker(destination)
+        if marker is None:
+            # Allow replacing only an empty, non-protected leftover directory.
+            try:
+                entries = list(destination.iterdir())
+            except OSError:
+                entries = [object()]
+            if entries:
+                raise SystemExit(
+                    f"refusing to replace unowned non-empty destination for {purpose}: {destination}"
+                )
+            destination.rmdir()
+        else:
+            shutil.rmtree(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(str(prepared), str(destination))
+
 
 
 def utc_now() -> str:
@@ -405,14 +532,23 @@ def _typescript_version(package: Path) -> str | None:
     return payload.get("version")
 
 
-def materialize_snapshot(staged: Path, destination: Path) -> None:
+def materialize_snapshot(
+    staged: Path,
+    destination: Path,
+    *,
+    protected_roots: Iterable[Path] = (),
+) -> None:
     """Copy a staged source snapshot verbatim so every engine sees identical bytes."""
     if not staged.is_dir():
         raise SystemExit(f"staged snapshot is missing: {staged}")
-    if destination.exists():
-        shutil.rmtree(destination)
+    _assert_safe_copy_paths(staged, destination, protected_roots=protected_roots, purpose="materialize-snapshot")
+    temp_dir = destination.parent / f".tmp-{destination.name}-{uuid.uuid4().hex}"
+    if temp_dir.exists():
+        shutil.rmtree(temp_dir)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(staged, destination)
+    shutil.copytree(staged, temp_dir)
+    _write_ownership_marker(temp_dir, purpose="materialized-snapshot", source=str(staged))
+    _atomic_publish_directory(temp_dir, destination, purpose="materialized-snapshot", protected_roots=protected_roots)
 
 
 def copy_repository_snapshot(
@@ -421,13 +557,18 @@ def copy_repository_snapshot(
     destination: Path,
     *,
     typescript_5_source: Path | None,
+    protected_roots: Iterable[Path] = (),
 ) -> dict[str, Any]:
     """Copy an application source snapshot, excluding generated state and engines."""
     if not source.is_dir():
         raise SystemExit(f"repository does not exist: {source}")
-    if destination.exists():
-        shutil.rmtree(destination)
-    destination.mkdir(parents=True)
+    _assert_safe_copy_paths(source, destination, protected_roots=protected_roots, purpose="copy-repository-snapshot")
+    temp_dir = destination.parent / f".tmp-{destination.name}-{uuid.uuid4().hex}"
+    if temp_dir.exists():
+        shutil.rmtree(temp_dir)
+    temp_dir.mkdir(parents=True)
+    _write_ownership_marker(temp_dir, purpose="staged-snapshot", source=str(source))
+    destination_work = temp_dir
 
     source_config_path = (
         source / "tools" / "upi" / "upi_config.json"
@@ -471,7 +612,7 @@ def copy_repository_snapshot(
                 if name != "upi_config.json":
                     skipped_engine_files.append(rel)
                     continue
-            target = destination / rel
+            target = destination_work / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(child, target)
             copied += 1
@@ -490,7 +631,7 @@ def copy_repository_snapshot(
             typescript_source = "harness-typescript-5"
         if supplied_package:
             target_package = (
-                destination / ts_parent.relative_to(source) / "node_modules" / "typescript"
+                destination_work / ts_parent.relative_to(source) / "node_modules" / "typescript"
             )
             if target_package.exists():
                 shutil.rmtree(target_package)
@@ -500,20 +641,23 @@ def copy_repository_snapshot(
     app_dir = ts_parent.relative_to(source).as_posix() if ts_parent else None
     config_path = source / "tools" / "upi" / "upi_config.json"
     if config_path.is_file():
-        shutil.copyfile(config_path, destination / "tools" / "upi" / "upi_config.json")
+        shutil.copyfile(config_path, destination_work / "tools" / "upi" / "upi_config.json")
     elif (source / "upi_config.json").is_file():
-        shutil.copyfile(source / "upi_config.json", destination / "upi_config.json")
+        shutil.copyfile(source / "upi_config.json", destination_work / "upi_config.json")
 
     source_hash = tree_sha256(
-        destination, exclude_prefixes=("docs/architecture", "node_modules")
+        destination_work, exclude_prefixes=("docs/architecture", "node_modules")
     )
-    dependency_hash = tree_sha256(destination / "node_modules") if (destination / "node_modules").is_dir() else None
-    if ts_parent is not None and (destination / ts_parent.relative_to(source) / "node_modules").is_dir():
-        dependency_hash = tree_sha256(destination / ts_parent.relative_to(source) / "node_modules")
+    dependency_hash = tree_sha256(destination_work / "node_modules") if (destination_work / "node_modules").is_dir() else None
+    if ts_parent is not None and (destination_work / ts_parent.relative_to(source) / "node_modules").is_dir():
+        dependency_hash = tree_sha256(destination_work / ts_parent.relative_to(source) / "node_modules")
 
     status = git(source, "status", "--porcelain=v1")
     head = git(source, "rev-parse", "HEAD")
-    return {
+    # copy-and-verify before publication
+    if not source_hash or source_hash == sha256_bytes(b""):
+        raise SystemExit(f"refusing to publish empty source snapshot for {repository}")
+    meta = {
         "repository": repository,
         "source_path": str(source),
         "isolated_path": str(destination),
@@ -529,14 +673,18 @@ def copy_repository_snapshot(
         "typescript_source": typescript_source,
         "skipped_embedded_engine_files": sorted(skipped_engine_files),
         "skipped_generated_entries": sorted(skipped_generated)[:200],
-        "config_sha256": sha256_file(destination / "tools" / "upi" / "upi_config.json")
-        if (destination / "tools" / "upi" / "upi_config.json").is_file()
-        else sha256_file(destination / "upi_config.json")
-        if (destination / "upi_config.json").is_file()
+        "config_sha256": sha256_file(destination_work / "tools" / "upi" / "upi_config.json")
+        if (destination_work / "tools" / "upi" / "upi_config.json").is_file()
+        else sha256_file(destination_work / "upi_config.json")
+        if (destination_work / "upi_config.json").is_file()
         else None,
     }
-
-
+    (destination_work / ".snapshot-meta.json").write_text(
+        json.dumps(meta, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    _atomic_publish_directory(destination_work, destination, purpose="staged-snapshot", protected_roots=protected_roots)
+    return meta
 def provider_conditions(
     python: str, engine: dict[str, Any], repo_meta: dict[str, Any], env: dict[str, str]
 ) -> dict[str, Any]:
@@ -1035,6 +1183,98 @@ def validate_repository_source(name: str, path: Path, allow_fixture: bool) -> No
         )
 
 
+def _count_source_files(root: Path) -> int:
+    return sum(1 for path in root.rglob("*") if path.is_file() and not _is_same_or_inside(path, root / "docs" / "architecture"))
+
+
+def _snapshot_has_config(root: Path) -> bool:
+    return (root / "tools" / "upi" / "upi_config.json").is_file() or (root / "upi_config.json").is_file()
+
+
+def validate_source_integrity(
+    *,
+    repository: str,
+    work_repo: Path,
+    expected_source_hash: str | None = None,
+    expected_file_count: int | None = None,
+    require_config: bool = True,
+) -> dict[str, Any]:
+    if not work_repo.is_dir():
+        raise SystemExit(f"source integrity failure for {repository}: missing work repo {work_repo}")
+    file_count = _count_source_files(work_repo)
+    config_present = _snapshot_has_config(work_repo)
+    source_hash = tree_sha256(work_repo, exclude_prefixes=("docs/architecture", "node_modules"))
+    errors: list[str] = []
+    if file_count <= 0:
+        errors.append("source repository is empty")
+    if require_config and not config_present:
+        errors.append("required upi_config.json is missing")
+    if expected_source_hash and source_hash != expected_source_hash:
+        errors.append(
+            f"source snapshot hash mismatch: expected {expected_source_hash} got {source_hash}"
+        )
+    if expected_file_count is not None and file_count != int(expected_file_count):
+        errors.append(
+            f"eligible source file count mismatch: expected {expected_file_count} got {file_count}"
+        )
+    if source_hash == sha256_bytes(b""):
+        errors.append("source snapshot hash is empty-content hash")
+    return {
+        "repository": repository,
+        "work_repo": str(work_repo),
+        "source_snapshot_sha256": source_hash,
+        "file_count": file_count,
+        "config_present": config_present,
+        "expected_source_hash": expected_source_hash,
+        "expected_file_count": expected_file_count,
+        "ok": not errors,
+        "errors": errors,
+    }
+
+
+def validate_index_integrity(*, index: dict[str, Any], source_integrity: dict[str, Any]) -> dict[str, Any]:
+    errors: list[str] = []
+    if index.get("status") != "ok":
+        errors.append(f"index status is not ok: {index.get('status')}")
+    indexed_files = index.get("indexed_files")
+    if isinstance(indexed_files, int) and indexed_files <= 0:
+        errors.append("index contains zero indexed files")
+    if source_integrity.get("source_snapshot_sha256") and index.get("source_snapshot_sha256"):
+        if source_integrity["source_snapshot_sha256"] != index["source_snapshot_sha256"]:
+            errors.append("index/source snapshot hash mismatch")
+    if source_integrity.get("config_sha256") and index.get("config_sha256"):
+        if source_integrity["config_sha256"] != index["config_sha256"]:
+            errors.append("index/config hash mismatch")
+    return {"ok": not errors, "errors": errors}
+
+
+def classify_route_result(result: dict[str, Any], *, source_integrity: dict[str, Any], index_integrity: dict[str, Any]) -> dict[str, Any]:
+    out = dict(result)
+    reasons: list[str] = []
+    if not source_integrity.get("ok"):
+        reasons.extend([f"source:{e}" for e in source_integrity.get("errors", [])])
+    if not index_integrity.get("ok"):
+        reasons.extend([f"index:{e}" for e in index_integrity.get("errors", [])])
+    if out.get("status") == "ok":
+        selected = out.get("selected_file_count")
+        tokens = out.get("source_reading_tokens")
+        source_empty = not source_integrity.get("ok") or int(source_integrity.get("file_count") or 0) <= 0
+        # Explicit required gate: exit code 0 against empty/incompatible repo/index is INVALID.
+        if (source_empty or not index_integrity.get("ok")) and selected == 0 and (tokens == 0 or tokens is None):
+            reasons.append("route-exit-0-against-empty-or-incompatible-repository")
+    if reasons:
+        out["integrity_status"] = "INVALID"
+        out["integrity_reasons"] = reasons
+        if out.get("status") == "ok":
+            out["status"] = "invalid-result"
+            out["score_available"] = False
+            out["unscored_reason"] = "invalid-result: " + "; ".join(reasons)
+    else:
+        out["integrity_status"] = "VALID"
+        out["integrity_reasons"] = []
+    return out
+
+
 def collect_results(output_dir: Path, engine_key: str, repository: str) -> list[dict[str, Any]]:
     root = output_dir / "results" / engine_key / safe_key(repository)
     if not root.is_dir():
@@ -1153,10 +1393,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenario", action="append", default=None,
                         help="limit to scenario ids (repeatable)")
     parser.add_argument("--max-work-bytes", type=int, default=None)
+    parser.add_argument("--expected-snapshot", action="append", default=None,
+                        help="name=sha256 expected source snapshot hash (repeatable)")
+    parser.add_argument("--expected-file-count", action="append", default=None,
+                        help="name=count expected eligible source file count (repeatable)")
+    parser.add_argument("--protected-root", action="append", default=None,
+                        help="path that must never be deleted or overwritten by the harness (repeatable)")
     args = parser.parse_args(argv)
 
     engines = parse_named(args.engine, "--engine")
     repositories = parse_named(args.repository, "--repository")
+    expected_snapshots = parse_named(args.expected_snapshot, "--expected-snapshot")
+    expected_file_counts = {k: int(v) for k, v in parse_named(args.expected_file_count, "--expected-file-count").items()}
+    protected_roots = [Path(p).resolve() for p in (args.protected_root or [])]
     scenarios_doc = load_scenarios(args.scenarios)
     reference_set_sha = sha256_file(args.scenarios)
     python = find_python(args.python)
@@ -1201,6 +1450,14 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if not scenarios:
         raise SystemExit("no matching scenarios")
+    for item in scenarios:
+        repo = item.get("repository")
+        snap = item.get("snapshot_id") or item.get("source_snapshot_sha256")
+        if repo and snap:
+            prior = expected_snapshots.get(repo)
+            if prior and prior != snap:
+                raise SystemExit(f"conflicting expected snapshot ids for {repo}: {prior} vs {snap}")
+            expected_snapshots.setdefault(repo, snap)
 
     staged_meta: dict[str, dict[str, Any]] = {}
     for repo_name, repo_path in repositories.items():
@@ -1210,6 +1467,7 @@ def main(argv: list[str] | None = None) -> int:
         meta = copy_repository_snapshot(
             repo_name, source, staged_dir,
             typescript_5_source=args.typescript_5_source,
+            protected_roots=protected_roots,
         )
         meta["staged_path"] = str(staged_dir)
         meta["staged_at"] = utc_now()
@@ -1235,7 +1493,7 @@ def main(argv: list[str] | None = None) -> int:
             destination = (
                 args.cache_dir / "work" / engine_key / safe_key(repo_name) / "repo"
             )
-            materialize_snapshot(staged_dir, destination)
+            materialize_snapshot(staged_dir, destination, protected_roots=protected_roots)
             meta = dict(source_meta)
             meta["isolated_path"] = str(destination)
             meta["engine_revision"] = engine["revision"]
@@ -1247,6 +1505,18 @@ def main(argv: list[str] | None = None) -> int:
                     f"snapshot mismatch for {repo_name} under {label}: "
                     f"{meta['materialized_source_snapshot_sha256']} != "
                     f"{meta['source_snapshot_sha256']}"
+                )
+            source_integrity = validate_source_integrity(
+                repository=repo_name,
+                work_repo=destination,
+                expected_source_hash=expected_snapshots.get(repo_name),
+                expected_file_count=expected_file_counts.get(repo_name),
+                require_config=True,
+            )
+            json_dump(args.output_dir / "source-integrity" / engine_key / f"{safe_key(repo_name)}.json", source_integrity)
+            if not source_integrity["ok"]:
+                raise SystemExit(
+                    f"source integrity gate failed for {repo_name} under {label}: {source_integrity['errors']}"
                 )
             repo_meta[meta_key] = meta
             json_dump(
@@ -1268,13 +1538,17 @@ def main(argv: list[str] | None = None) -> int:
                 args.output_dir / "indexes" / engine_key / f"{safe_key(repo_name)}.json",
                 index,
             )
-            if index.get("status") != "ok":
+            index_integrity = validate_index_integrity(index=index, source_integrity=source_integrity)
+            json_dump(args.output_dir / "index-integrity" / engine_key / f"{safe_key(repo_name)}.json", index_integrity)
+            if index.get("status") != "ok" or not index_integrity["ok"]:
                 all_results.append({
                     "engine": engine["revision"],
                     "repository": repo_name,
                     "scenario_id": None,
-                    "status": index.get("status"),
+                    "status": index.get("status") if index.get("status") != "ok" else "index-integrity-failed",
                     "index": index,
+                    "index_integrity": index_integrity,
+                    "source_integrity": source_integrity,
                 })
                 continue
 
@@ -1320,6 +1594,8 @@ def main(argv: list[str] | None = None) -> int:
                     scenario=scenario, mandate=scenarios_doc, python=python, env=env,
                     timeout=args.route_timeout, output_dir=args.output_dir,
                 )
+                result = classify_route_result(result, source_integrity=source_integrity, index_integrity=index_integrity)
+                json_dump(scenario_result_path(args.output_dir, engine_key, repo_name, scenario["id"]), result)
                 state.setdefault("completed", {})[key] = {
                     "status": result.get("status"),
                     "result": str(scenario_result_path(

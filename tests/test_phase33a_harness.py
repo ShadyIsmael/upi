@@ -258,5 +258,141 @@ class AggregateRowTests(unittest.TestCase):
         self.assertIs(scenario["budget"]["verified"], True)
 
 
+
+class SafetyRegressionTests(unittest.TestCase):
+    def test_copy_refuses_source_destination_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "repo"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                harness.copy_repository_snapshot(
+                    "demo", source, source, typescript_5_source=None
+                )
+            # source must remain intact
+            self.assertTrue((source / "src" / "App.ts").is_file())
+            self.assertEqual((source / "src" / "App.ts").read_text(encoding="utf-8"), "export const a = 1\n")
+
+    def test_copy_refuses_destination_inside_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            destination = source / "nested"
+            with self.assertRaises(SystemExit):
+                harness.copy_repository_snapshot(
+                    "demo", source, destination, typescript_5_source=None
+                )
+            self.assertTrue((source / "src" / "App.ts").is_file())
+
+    def test_copy_refuses_source_inside_destination(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            destination = root / "dest"
+            source = destination / "repo"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                harness.copy_repository_snapshot(
+                    "demo", source, destination, typescript_5_source=None
+                )
+            self.assertTrue((source / "src" / "App.ts").is_file())
+
+    def test_materialize_refuses_overlap(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staged = root / "staged"
+            (staged / "src").mkdir(parents=True)
+            (staged / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                harness.materialize_snapshot(staged, staged)
+            self.assertTrue((staged / "src" / "App.ts").is_file())
+
+    def test_copy_refuses_case_insensitive_identity_on_windows(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "Repo"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            alias = root / "repo"
+            # On case-insensitive Windows this is the same path; on other OS this may be different.
+            # The guard must refuse when paths resolve to same location.
+            if harness._path_key(source) == harness._path_key(alias):
+                with self.assertRaises(SystemExit):
+                    harness.copy_repository_snapshot("demo", source, alias, typescript_5_source=None)
+                self.assertTrue((source / "src" / "App.ts").is_file())
+            else:
+                self.skipTest("case-insensitive path identity not applicable on this filesystem")
+
+    def test_protected_root_blocks_destination(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            protected = root / "protected"
+            destination = protected / "staged"
+            protected.mkdir(parents=True)
+            with self.assertRaises(SystemExit):
+                harness.copy_repository_snapshot(
+                    "demo", source, destination, typescript_5_source=None, protected_roots=[protected]
+                )
+            self.assertFalse(destination.exists())
+
+    def test_publish_refuses_unowned_nonempty_destination(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            prepared = root / "prepared"
+            destination = root / "dest"
+            prepared.mkdir()
+            (prepared / "x.txt").write_text("x", encoding="utf-8")
+            destination.mkdir()
+            (destination / "keep.txt").write_text("keep", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                harness._atomic_publish_directory(prepared, destination, purpose="staged-snapshot")
+            self.assertEqual((destination / "keep.txt").read_text(encoding="utf-8"), "keep")
+
+    def test_copy_replaces_only_empty_unowned_leftover(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            destination = root / "dest"
+            destination.mkdir()  # empty leftover
+            meta = harness.copy_repository_snapshot(
+                "demo", source, destination, typescript_5_source=None
+            )
+            self.assertTrue((destination / "src" / "App.ts").is_file())
+            self.assertEqual(meta["file_count"], 1)
+            self.assertTrue((destination / harness.OWNERSHIP_MARKER).is_file())
+
+    def test_source_integrity_rejects_empty_repo(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            work = root / "repo"
+            work.mkdir()
+            result = harness.validate_source_integrity(
+                repository="demo", work_repo=work, expected_source_hash=None, expected_file_count=None
+            )
+            self.assertFalse(result["ok"])
+            self.assertTrue(any("empty" in e for e in result["errors"]))
+
+    def test_classify_marks_empty_repo_route_invalid(self):
+        result = {
+            "status": "ok",
+            "selected_file_count": 0,
+            "source_reading_tokens": 0,
+            "score_available": True,
+        }
+        source_integrity = {"ok": False, "errors": ["source repository is empty"], "file_count": 0, "source_snapshot_sha256": "x"}
+        index_integrity = {"ok": False, "errors": ["index contains zero indexed files"]}
+        classified = harness.classify_route_result(result, source_integrity=source_integrity, index_integrity=index_integrity)
+        self.assertEqual(classified["status"], "invalid-result")
+        self.assertEqual(classified["integrity_status"], "INVALID")
+
+
 if __name__ == "__main__":
     unittest.main()
