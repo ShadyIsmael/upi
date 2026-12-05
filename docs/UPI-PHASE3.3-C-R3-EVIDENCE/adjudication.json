@@ -1,0 +1,14 @@
+{
+  "coverage": "100% of unjudged selected pairs; 0 uncertain",
+  "label_counts": {
+    "irrelevant": 273,
+    "relevant": 109,
+    "supporting": 198
+  },
+  "leakage_note": "per-pair path/judgment/reason rows are deliberately excluded from this repository artifact",
+  "method": "engine-blinded independent review by seven isolated reviewers over unjudged selected files (path + metadata, sampled file reads); judgments stored separately from the sealed reference",
+  "pairs": 580,
+  "per_pair_judgments_location": "C:\\upi-r2-work\\r3\\adjudication-output (operator workspace, outside the engine repository); not committed to avoid benchmark-answer exposure",
+  "schema": "upi-phase33c-r3-adjudication/1",
+  "uncertainty": "single-pass LLM adjudication; relevant/supporting boundary is judgment-based; no human double-labeling"
+}

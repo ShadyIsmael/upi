@@ -1,0 +1,26 @@
+{
+  "pmo:master": {
+    "snapshot_hash": "862cda421e8190c5cbca68aa5e2f61699c8b4a4a54c47fafa12de25cee70988a",
+    "expected": "862cda421e8190c5cbca68aa5e2f61699c8b4a4a54c47fafa12de25cee70988a",
+    "match": true,
+    "writable_files": 0
+  },
+  "pmo:recovery": {
+    "snapshot_hash": "862cda421e8190c5cbca68aa5e2f61699c8b4a4a54c47fafa12de25cee70988a",
+    "expected": "862cda421e8190c5cbca68aa5e2f61699c8b4a4a54c47fafa12de25cee70988a",
+    "match": true,
+    "writable_files": 0
+  },
+  "strategic-game:master": {
+    "snapshot_hash": "ad86550fc9ef50fecee282f107d17ad773fccfe2734ac5225f442f66e28fe025",
+    "expected": "ad86550fc9ef50fecee282f107d17ad773fccfe2734ac5225f442f66e28fe025",
+    "match": true,
+    "writable_files": 0
+  },
+  "strategic-game:recovery": {
+    "snapshot_hash": "ad86550fc9ef50fecee282f107d17ad773fccfe2734ac5225f442f66e28fe025",
+    "expected": "ad86550fc9ef50fecee282f107d17ad773fccfe2734ac5225f442f66e28fe025",
+    "match": true,
+    "writable_files": 0
+  }
+}

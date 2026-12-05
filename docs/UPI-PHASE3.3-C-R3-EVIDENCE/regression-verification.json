@@ -1,0 +1,132 @@
+{
+  "baseline": {
+    "change_phase": {
+      "primary_module": "projects",
+      "reachability_classification": {
+        "apps/web-react/src/features/projects/ChangePhaseSettings.tsx": [
+          {
+            "bucket": "active_components",
+            "reason": "rendered-by-active-file-conditionally"
+          },
+          {
+            "bucket": "shared_dependencies",
+            "reason": "imported-by-multiple-active-files"
+          }
+        ],
+        "apps/web-react/src/features/projects/components/ProjectPhaseGateSideSheet.tsx": [
+          {
+            "bucket": "retired_or_duplicate",
+            "reason": "unrendered-component-export"
+          },
+          {
+            "bucket": "shared_dependencies",
+            "reason": "imported-for-shared-helpers-not-rendered"
+          }
+        ]
+      },
+      "selected_change_phase_settings": true,
+      "selected_inactive_side_sheet": true,
+      "selected_project_header": false
+    },
+    "payment_requests": {
+      "client_to_controller_hops": [
+        {
+          "from": "apps/web-react/src/features/my-work/api/myWork.ts",
+          "relation": "CALLS_API_ENDPOINT",
+          "to": "apps/api/src/NEXUS.Api/Finance/ProjectPaymentRequestAssignedApprovalsController.cs"
+        },
+        {
+          "from": "apps/web-react/src/features/my-work/api/myWork.ts",
+          "relation": "CALLS_API_ENDPOINT",
+          "to": "apps/api/src/NEXUS.Api/Finance/ProjectPaymentRequestController.cs"
+        }
+      ],
+      "component_selected": false,
+      "component_to_client_hop": [],
+      "documented_chain_hop_retrieved": false,
+      "payment_controllers_selected": [
+        "apps/api/src/NEXUS.Api/Finance/ProjectPaymentRequestAssignedApprovalsController.cs",
+        "apps/api/src/NEXUS.Api/Finance/ProjectPaymentRequestController.cs"
+      ],
+      "planned_payments_client_selected": false,
+      "project_financials_client_selected": false
+    },
+    "semantic_and_cross_module": {
+      "cross_module_hop_count": 38,
+      "semantic_provider_evidence": [
+        "(True, ('csharp', 'typescript'), 17750)",
+        "(True, ('csharp', 'typescript'), 895)"
+      ]
+    },
+    "strategic_game_modules": {
+      "REG-SG-api-contract": {
+        "primary_module": "countries",
+        "route_confidence": "medium"
+      },
+      "REG-SG-economy": {
+        "primary_module": "economy",
+        "route_confidence": "medium"
+      },
+      "REG-SG-world-map": {
+        "primary_module": "world-map",
+        "route_confidence": "medium"
+      }
+    }
+  },
+  "candidate": {
+    "change_phase": {
+      "primary_module": "projects",
+      "reachability_classification": {
+        "apps/web-react/src/features/projects/ChangePhaseSettings.tsx": [
+          {
+            "bucket": "active_components",
+            "reason": "rendered-by-active-file-conditionally"
+          },
+          {
+            "bucket": "shared_dependencies",
+            "reason": "imported-by-multiple-active-files"
+          }
+        ],
+        "apps/web-react/src/features/projects/components/ProjectHeader.tsx": [
+          {
+            "bucket": "active_components",
+            "reason": "rendered-by-active-file"
+          }
+        ]
+      },
+      "selected_change_phase_settings": true,
+      "selected_inactive_side_sheet": false,
+      "selected_project_header": true
+    },
+    "payment_requests": {
+      "client_to_controller_hops": [],
+      "component_selected": true,
+      "component_to_client_hop": [],
+      "documented_chain_hop_retrieved": false,
+      "payment_controllers_selected": [],
+      "planned_payments_client_selected": true,
+      "project_financials_client_selected": false
+    },
+    "semantic_and_cross_module": {
+      "cross_module_hop_count": 69,
+      "semantic_provider_evidence": [
+        "(True, ('csharp', 'typescript'), 17750)",
+        "(True, ('csharp', 'typescript'), 895)"
+      ]
+    },
+    "strategic_game_modules": {
+      "REG-SG-api-contract": {
+        "primary_module": "shared-contracts",
+        "route_confidence": "low"
+      },
+      "REG-SG-economy": {
+        "primary_module": "economy",
+        "route_confidence": "medium"
+      },
+      "REG-SG-world-map": {
+        "primary_module": "world-map",
+        "route_confidence": "medium"
+      }
+    }
+  }
+}
