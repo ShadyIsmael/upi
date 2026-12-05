@@ -1,0 +1,253 @@
+{
+  "coverage_tag_counts": {
+    "authorization": 6,
+    "background_processing": 3,
+    "compound_task": 4,
+    "cross_layer_http": 9,
+    "cross_module_dependency": 9,
+    "frontend": 9,
+    "generated_contract": 2,
+    "persistence": 7,
+    "production_reachability": 4,
+    "readiness_negative": 8,
+    "security": 4,
+    "shared_infrastructure": 4
+  },
+  "dataset": "phase33c-r2-replacement",
+  "evaluation_composition": {
+    "generic_fixture_scenarios": 10,
+    "generic_origin": "Phase 3.3-B preserved seal (unchanged)",
+    "replacement_origin": "Phase 3.3-C-R2 seal (this record)",
+    "replacement_real_repository_scenarios": 30,
+    "total": 40
+  },
+  "frozen": {
+    "baseline": "0704ab8cbe2140946742c25fc9f3966f4d8e5512",
+    "candidate": "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b"
+  },
+  "private_reference": {
+    "canonical_sha256": "836d6aadad46e912873d7b97db5326f2c634e7bd3ed6ef4aa458323706f6bc0f",
+    "raw_sha256": "fb6a77098c8e5890e3b96f3d7f3fa67cb878c9319d112389cae5bebaa9a75632",
+    "stored_outside_repository": true
+  },
+  "readiness": {
+    "negative": 8,
+    "positive": 22
+  },
+  "runner_safe_file": "C:\\Projects\\upi\\benchmarks\\phase33c-r2\\runner-safe-scenarios.json",
+  "runner_safe_sha256": "6181a32f255f869bb12c5f62087861f44554ff0a816e17331f33a83d47937fdd",
+  "scenarios": [
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-PMO-01",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-PMO-02",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "low",
+      "confidence_ceiling": "high",
+      "id": "R2-PMO-03",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-04",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-05",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-PMO-06",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-07",
+      "implementation_ready": false,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "low",
+      "id": "R2-PMO-08",
+      "implementation_ready": false,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-PMO-09",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "low",
+      "confidence_ceiling": "high",
+      "id": "R2-PMO-10",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-11",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-12",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "low",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-13",
+      "implementation_ready": false,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "medium",
+      "id": "R2-PMO-14",
+      "implementation_ready": true,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "low",
+      "id": "R2-PMO-15",
+      "implementation_ready": false,
+      "repository": "pmo"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-01",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-02",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-03",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-04",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-05",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-06",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "low",
+      "id": "R2-SG-07",
+      "implementation_ready": false,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "low",
+      "id": "R2-SG-08",
+      "implementation_ready": false,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-09",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "low",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-10",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-11",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "medium",
+      "id": "R2-SG-12",
+      "implementation_ready": false,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-13",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "high",
+      "confidence_ceiling": "high",
+      "id": "R2-SG-14",
+      "implementation_ready": true,
+      "repository": "strategic-game"
+    },
+    {
+      "complexity": "medium",
+      "confidence_ceiling": "low",
+      "id": "R2-SG-15",
+      "implementation_ready": false,
+      "repository": "strategic-game"
+    }
+  ],
+  "schema": "upi-phase33c-r2-manifest/1",
+  "validation_sha256": "bcfee30e7ce6ddc7a39a5dfe44bf33aec04b59d1e1426507175b10f73e201494"
+}

@@ -26,6 +26,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -107,7 +108,12 @@ def _write_ownership_marker(root: Path, *, purpose: str, source: str | None = No
         "source": source,
     }
     root.mkdir(parents=True, exist_ok=True)
-    (root / OWNERSHIP_MARKER).write_text(
+    marker = root / OWNERSHIP_MARKER
+    if marker.exists():
+        # A materialized copy of a read-only master inherits the read-only
+        # attribute; the marker belongs to the copy, not the frozen source.
+        os.chmod(marker, stat.S_IWRITE)
+    marker.write_text(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
@@ -147,6 +153,17 @@ def _assert_safe_copy_paths(
             )
 
 
+def _rmtree_owned(path: Path) -> None:
+    """Remove a harness-owned tree, including read-only copies of a master."""
+    def _onerror(func, target, _exc):
+        try:
+            os.chmod(target, stat.S_IWRITE)
+            func(target)
+        except OSError:
+            raise
+    shutil.rmtree(path, onerror=_onerror)
+
+
 def _verify_owned_destination(destination: Path, *, purpose: str) -> None:
     marker = _read_ownership_marker(destination)
     if marker is None:
@@ -169,7 +186,7 @@ def _cleanup_owned_destination(destination: Path, *, purpose: str, protected_roo
                 f"refusing to clean protected destination for {purpose}: destination={_norm_abs(destination)} protected_root={_norm_abs(Path(root))}"
             )
     _verify_owned_destination(destination, purpose=purpose)
-    shutil.rmtree(destination)
+    _rmtree_owned(destination)
 
 
 def _atomic_publish_directory(prepared: Path, destination: Path, *, purpose: str, protected_roots: Iterable[Path] = ()) -> None:
@@ -192,7 +209,7 @@ def _atomic_publish_directory(prepared: Path, destination: Path, *, purpose: str
                 )
             destination.rmdir()
         else:
-            shutil.rmtree(destination)
+            _rmtree_owned(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     os.replace(str(prepared), str(destination))
 
@@ -230,6 +247,19 @@ def tree_sha256(root: Path, *, exclude_prefixes: Iterable[str] = ()) -> str:
         digest.update(normalized_bytes(path))
         digest.update(b"\0")
     return digest.hexdigest()
+
+
+# Harness-owned metadata files carry per-copy timestamps and must never enter a
+# content identity, otherwise identical source trees hash differently.
+SNAPSHOT_METADATA_FILES = (".upi-harness-owned.json", ".snapshot-meta.json")
+
+
+def snapshot_tree_sha256(root: Path) -> str:
+    """Deterministic content identity for a snapshot or materialized work repo."""
+    return tree_sha256(
+        root,
+        exclude_prefixes=("docs/architecture", "node_modules", *SNAPSHOT_METADATA_FILES),
+    )
 
 
 def json_dump(path: Path, payload: Any) -> None:
@@ -492,6 +522,38 @@ def _copy_ignore(directory: str, names: list[str]) -> set[str]:
     return ignored
 
 
+# Snapshot hygiene policy (documented in the Phase 3.3-C-R2 report):
+# credential-bearing files never enter a benchmark snapshot, and generated
+# archive duplicates are skipped because they are not indexable source.
+_SENSITIVE_FILE_NAMES = {
+    ".env", ".npmrc", ".pypirc", "secrets.json", "credentials.json",
+    "service-account.json",
+}
+_SENSITIVE_FILE_SUFFIXES = (".pfx", ".snk", ".pem", ".key")
+_SENSITIVE_FILE_PREFIXES = ("id_rsa", "id_ed25519", "id_ecdsa")
+_ENV_TEMPLATE_SUFFIXES = (".example", ".sample", ".template", ".dist", ".md")
+_GENERATED_ARCHIVE_SUFFIXES = (".zip",)
+
+
+def _is_sensitive_file(name: str) -> bool:
+    lower = name.casefold()
+    if lower.startswith(".env."):
+        return not lower.endswith(_ENV_TEMPLATE_SUFFIXES)
+    if lower == ".env":
+        return True
+    if lower in _SENSITIVE_FILE_NAMES:
+        return True
+    if lower.startswith("appsettings.") and lower.endswith(".local.json"):
+        return True
+    if lower.startswith(_SENSITIVE_FILE_PREFIXES):
+        return True
+    return lower.endswith(_SENSITIVE_FILE_SUFFIXES)
+
+
+def _is_generated_archive(name: str) -> bool:
+    return name.casefold().endswith(_GENERATED_ARCHIVE_SUFFIXES)
+
+
 def _find_typescript_package(repo: Path) -> tuple[Path | None, Path | None]:
     """Return (tsconfig parent, typescript package) for the nearest app program.
 
@@ -544,7 +606,7 @@ def materialize_snapshot(
     _assert_safe_copy_paths(staged, destination, protected_roots=protected_roots, purpose="materialize-snapshot")
     temp_dir = destination.parent / f".tmp-{destination.name}-{uuid.uuid4().hex}"
     if temp_dir.exists():
-        shutil.rmtree(temp_dir)
+        _rmtree_owned(temp_dir)
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(staged, temp_dir)
     _write_ownership_marker(temp_dir, purpose="materialized-snapshot", source=str(staged))
@@ -558,14 +620,16 @@ def copy_repository_snapshot(
     *,
     typescript_5_source: Path | None,
     protected_roots: Iterable[Path] = (),
+    extra_excluded_dirs: Iterable[str] = (),
 ) -> dict[str, Any]:
-    """Copy an application source snapshot, excluding generated state and engines."""
+    """Copy an application source snapshot, excluding generated state, engines,
+    credential-bearing files and generated archive duplicates."""
     if not source.is_dir():
         raise SystemExit(f"repository does not exist: {source}")
     _assert_safe_copy_paths(source, destination, protected_roots=protected_roots, purpose="copy-repository-snapshot")
     temp_dir = destination.parent / f".tmp-{destination.name}-{uuid.uuid4().hex}"
     if temp_dir.exists():
-        shutil.rmtree(temp_dir)
+        _rmtree_owned(temp_dir)
     temp_dir.mkdir(parents=True)
     _write_ownership_marker(temp_dir, purpose="staged-snapshot", source=str(source))
     destination_work = temp_dir
@@ -579,10 +643,12 @@ def copy_repository_snapshot(
     configured_exclusions = {
         str(name).casefold() for name in (source_config or {}).get("excluded_directories", [])
     }
+    configured_exclusions.update(str(name).casefold() for name in extra_excluded_dirs)
     ignored_dirs = _IGNORED_DIRS | configured_exclusions
 
     skipped_engine_files: list[str] = []
     skipped_generated: list[str] = []
+    skipped_sensitive: list[str] = []
     copied = 0
     for current, dirs, files in os.walk(source, followlinks=False):
         current_path = Path(current)
@@ -603,6 +669,12 @@ def copy_repository_snapshot(
                 skipped_generated.append(f"{rel} (reserved-windows-name)")
                 continue
             if child.is_symlink():
+                skipped_generated.append(rel)
+                continue
+            if _is_sensitive_file(name):
+                skipped_sensitive.append(rel)
+                continue
+            if _is_generated_archive(name):
                 skipped_generated.append(rel)
                 continue
             if rel.startswith("docs/architecture/"):
@@ -645,9 +717,7 @@ def copy_repository_snapshot(
     elif (source / "upi_config.json").is_file():
         shutil.copyfile(source / "upi_config.json", destination_work / "upi_config.json")
 
-    source_hash = tree_sha256(
-        destination_work, exclude_prefixes=("docs/architecture", "node_modules")
-    )
+    source_hash = snapshot_tree_sha256(destination_work)
     dependency_hash = tree_sha256(destination_work / "node_modules") if (destination_work / "node_modules").is_dir() else None
     if ts_parent is not None and (destination_work / ts_parent.relative_to(source) / "node_modules").is_dir():
         dependency_hash = tree_sha256(destination_work / ts_parent.relative_to(source) / "node_modules")
@@ -673,6 +743,8 @@ def copy_repository_snapshot(
         "typescript_source": typescript_source,
         "skipped_embedded_engine_files": sorted(skipped_engine_files),
         "skipped_generated_entries": sorted(skipped_generated)[:200],
+        "skipped_sensitive_entries": sorted(skipped_sensitive),
+        "extra_excluded_dirs": sorted(str(name) for name in extra_excluded_dirs),
         "config_sha256": sha256_file(destination_work / "tools" / "upi" / "upi_config.json")
         if (destination_work / "tools" / "upi" / "upi_config.json").is_file()
         else sha256_file(destination_work / "upi_config.json")
@@ -759,7 +831,7 @@ def _parse_snapshot(index_root: Path) -> str | None:
 
 def _copy_index(source: Path, destination: Path) -> None:
     if destination.exists():
-        shutil.rmtree(destination)
+        _rmtree_owned(destination)
     shutil.copytree(source, destination)
 
 
@@ -963,16 +1035,34 @@ def _index_snapshot_dir(docs: Path) -> Path | None:
 
 
 def enrich_route(route: dict[str, Any], docs: Path) -> dict[str, Any]:
-    """Add qualified symbol identities and index-backed directed hops."""
+    """Add qualified symbol identities and the manifest's own directed hops.
+
+    Hop evidence is restricted to relationships the route itself emitted in
+    ``handoff.integration_dependencies``. Index edges between two selected
+    files are never promoted to observed hops: selecting both endpoints does
+    not prove the route retrieved the relationship.
+    """
     enriched = json.loads(json.dumps(route))
+    emitted: list[dict[str, Any]] = []
+    handoff = enriched.get("handoff")
+    if isinstance(handoff, dict):
+        for item in handoff.get("integration_dependencies") or []:
+            if not isinstance(item, dict) or item.get("from") is None or item.get("to") is None:
+                continue
+            emitted.append({
+                "from": item.get("from"),
+                "to": item.get("to"),
+                "relation": item.get("relation"),
+                "confidence": item.get("confidence"),
+                "evidence": item.get("evidence"),
+                "source": "handoff.integration_dependencies",
+            })
+    enriched["observed_execution_hops"] = emitted
+    enriched["observed_execution_hops_source"] = "handoff.integration_dependencies"
     snapshot = _index_snapshot_dir(docs)
     if not snapshot:
         return enriched
     indexes = snapshot / "indexes"
-    selected_paths = {
-        str(item.get("path", "")).replace("\\", "/").casefold()
-        for item in enriched.get("selected_files") or [] if item.get("path")
-    }
 
     symbols_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for name in ("semantic_symbols.jsonl", "symbols.jsonl"):
@@ -1008,41 +1098,6 @@ def enrich_route(route: dict[str, Any], docs: Path) -> dict[str, Any]:
                         break
             if chosen and chosen.get("fqname"):
                 symbol["qualified_name"] = chosen["fqname"]
-
-    edges: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, str, str, str]] = set()
-    for name in ("dependencies.jsonl", "semantic_graph.jsonl"):
-        path = indexes / name
-        if not path.is_file():
-            continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            source = str(record.get("from", "")).replace("\\", "/").casefold()
-            target = str(record.get("to", "")).replace("\\", "/").casefold()
-            if source not in selected_paths or target not in selected_paths:
-                continue
-            relation = str(record.get("relation", ""))
-            key = (
-                source, target, relation,
-                str(record.get("from_symbol", "")), str(record.get("to_symbol", "")),
-            )
-            if key in seen:
-                continue
-            seen.add(key)
-            edges.append({
-                "from": source,
-                "to": target,
-                "relation": relation,
-                "from_symbol": record.get("from_symbol"),
-                "to_symbol": record.get("to_symbol"),
-                "confidence": record.get("confidence"),
-                "evidence": record.get("evidence"),
-                "source": name,
-            })
-    enriched["observed_execution_hops"] = edges
     return enriched
 
 
@@ -1184,7 +1239,12 @@ def validate_repository_source(name: str, path: Path, allow_fixture: bool) -> No
 
 
 def _count_source_files(root: Path) -> int:
-    return sum(1 for path in root.rglob("*") if path.is_file() and not _is_same_or_inside(path, root / "docs" / "architecture"))
+    return sum(
+        1 for path in root.rglob("*")
+        if path.is_file()
+        and not _is_same_or_inside(path, root / "docs" / "architecture")
+        and path.name not in SNAPSHOT_METADATA_FILES
+    )
 
 
 def _snapshot_has_config(root: Path) -> bool:
@@ -1203,7 +1263,7 @@ def validate_source_integrity(
         raise SystemExit(f"source integrity failure for {repository}: missing work repo {work_repo}")
     file_count = _count_source_files(work_repo)
     config_present = _snapshot_has_config(work_repo)
-    source_hash = tree_sha256(work_repo, exclude_prefixes=("docs/architecture", "node_modules"))
+    source_hash = snapshot_tree_sha256(work_repo)
     errors: list[str] = []
     if file_count <= 0:
         errors.append("source repository is empty")
@@ -1497,9 +1557,7 @@ def main(argv: list[str] | None = None) -> int:
             meta = dict(source_meta)
             meta["isolated_path"] = str(destination)
             meta["engine_revision"] = engine["revision"]
-            meta["materialized_source_snapshot_sha256"] = tree_sha256(
-                destination, exclude_prefixes=("docs/architecture", "node_modules")
-            )
+            meta["materialized_source_snapshot_sha256"] = snapshot_tree_sha256(destination)
             if meta["materialized_source_snapshot_sha256"] != meta["source_snapshot_sha256"]:
                 raise SystemExit(
                     f"snapshot mismatch for {repo_name} under {label}: "

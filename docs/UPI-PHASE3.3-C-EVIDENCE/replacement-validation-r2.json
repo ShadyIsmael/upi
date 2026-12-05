@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "expected_count": 30,
+  "scenario_count": 30,
+  "counts_by_repository": {
+    "pmo": 15,
+    "strategic-game": 15
+  },
+  "readiness": {
+    "positive": 22,
+    "negative": 8
+  },
+  "coverage_tag_counts": {
+    "cross_layer_http": 9,
+    "security": 4,
+    "authorization": 6,
+    "persistence": 7,
+    "frontend": 9,
+    "shared_infrastructure": 4,
+    "cross_module_dependency": 9,
+    "compound_task": 4,
+    "production_reachability": 4,
+    "readiness_negative": 8,
+    "generated_contract": 2,
+    "background_processing": 3
+  },
+  "required_minima": {
+    "cross_module_dependency": 6,
+    "compound_task": 4,
+    "cross_layer_http": 8,
+    "production_reachability": 4,
+    "background_processing": 3,
+    "readiness_negative": 8,
+    "security": 4,
+    "authorization": 6,
+    "persistence": 7,
+    "frontend": 9,
+    "shared_infrastructure": 4,
+    "generated_contract": 2
+  },
+  "errors": [],
+  "warnings": [],
+  "runner_sha256": "b578faa28d286dd0d389d2100810a1aa85b4af2ef71fa272d692b60c49028e1e",
+  "reference_sha256": "fb6a77098c8e5890e3b96f3d7f3fa67cb878c9319d112389cae5bebaa9a75632"
+}

@@ -304,6 +304,123 @@ class ConfidenceAndReadinessTests(unittest.TestCase):
         self.assertFalse(score["false_implementation_ready"]["assessable"])
 
 
+class RouteEmittedHopTests(unittest.TestCase):
+    """Hops must be attributable to relationships the route actually emitted."""
+
+    def test_handoff_integration_dependency_credits_directed_hop(self):
+        scenario = {"execution_hops": [
+            {"from": "src/api.ts", "to": "src/db.cs", "relation": "calls"},
+        ]}
+        route = route_with(
+            "src/api.ts", "src/db.cs",
+            handoff={"integration_dependencies": [
+                {"from": "src/api.ts", "to": "src/db.cs",
+                 "relation": "CALLS_TYPED_METHOD", "evidence": "save"},
+            ]},
+        )
+        score = score_scenario(scenario, route)
+        self.assertEqual(score["applicable_execution_hop_completeness"]["numerator"], 1)
+        self.assertEqual(score["counts"]["rejected_hop_evidence"], 0)
+
+    def test_selected_endpoints_without_emitted_relationship_are_not_a_hop(self):
+        scenario = {"execution_hops": [
+            {"from": "src/api.ts", "to": "src/db.cs", "relation": "calls"},
+        ]}
+        # Both files selected, but the route emitted no relationship evidence.
+        route = route_with("src/api.ts", "src/db.cs")
+        score = score_scenario(scenario, route)
+        self.assertEqual(score["applicable_execution_hop_completeness"]["numerator"], 0)
+        self.assertEqual(score["counts"]["required_hops"], 1)
+
+    def test_reversed_emitted_hop_does_not_match(self):
+        scenario = {"execution_hops": [
+            {"from": "src/api.ts", "to": "src/db.cs", "relation": "calls"},
+        ]}
+        route = route_with(
+            "src/api.ts", "src/db.cs",
+            handoff={"integration_dependencies": [
+                {"from": "src/db.cs", "to": "src/api.ts", "relation": "CALLS_TYPED_METHOD"},
+            ]},
+        )
+        score = score_scenario(scenario, route)
+        self.assertEqual(score["applicable_execution_hop_completeness"]["numerator"], 0)
+
+    def test_emitted_hop_with_unselected_endpoint_is_rejected(self):
+        scenario = {"execution_hops": [
+            {"from": "src/api.ts", "to": "src/db.cs", "relation": "calls"},
+        ]}
+        route = route_with(
+            "src/api.ts",
+            handoff={"integration_dependencies": [
+                {"from": "src/api.ts", "to": "src/db.cs", "relation": "CALLS_TYPED_METHOD"},
+            ]},
+        )
+        score = score_scenario(scenario, route)
+        self.assertEqual(score["applicable_execution_hop_completeness"]["numerator"], 0)
+        self.assertEqual(score["counts"]["rejected_hop_evidence"], 1)
+
+    def test_relation_families_do_not_match_across_families(self):
+        cases = [
+            ("uses_type", "CALLS_API_ENDPOINT", False),
+            ("imports", "CALLS_IMPORTED_SYMBOL", False),
+            ("calls", "CALLS_TYPED_METHOD", True),
+            ("uses_type", "REFERENCES_TYPE", True),
+        ]
+        for required, emitted, expected in cases:
+            with self.subTest(required=required, emitted=emitted):
+                scenario = {"execution_hops": [
+                    {"from": "src/a.ts", "to": "src/b.ts", "relation": required},
+                ]}
+                route = route_with(
+                    "src/a.ts", "src/b.ts",
+                    handoff={"integration_dependencies": [
+                        {"from": "src/a.ts", "to": "src/b.ts", "relation": emitted},
+                    ]},
+                )
+                score = score_scenario(scenario, route)
+                self.assertEqual(
+                    score["applicable_execution_hop_completeness"]["numerator"],
+                    1 if expected else 0,
+                )
+
+
+class ReadinessScopeTests(unittest.TestCase):
+    def test_component_readiness_reports_dimensions_not_scenarios(self):
+        route = {"readiness": {
+            "implementation_ready": False,
+            "retrieval": {"score": 0.1},
+            "execution_path": {"score": 0.4},
+            "implementation": {"score": 0.0},
+            "verification": {"score": 0.2},
+        }}
+        score = score_scenario({}, route)
+        coverage = score["readiness_coverage"]
+        self.assertTrue(coverage["scenario_assessed"])
+        self.assertEqual(coverage["numerator"], 4)
+        self.assertEqual(coverage["denominator"], 4)
+        self.assertEqual(coverage["dimension_basis"], "readiness_components")
+
+    def test_aggregate_separates_assessed_dimensions_from_scenarios(self):
+        route = {"readiness": {
+            "retrieval": {"score": 0.1},
+            "execution_path": {"score": 0.4},
+            "implementation": {"score": 0.0},
+            "verification": {"score": 0.2},
+        }}
+        scores = [score_scenario({"id": f"s{index}"}, route) for index in range(2)]
+        aggregate = aggregate_scores(scores)
+        self.assertEqual(aggregate["readiness_coverage"]["dimensions_assessed"], 8)
+        self.assertEqual(aggregate["readiness_coverage"]["dimensions_total"], 8)
+        self.assertEqual(aggregate["readiness_coverage"]["scenarios_assessed"], 2)
+        self.assertEqual(aggregate["readiness_scenarios_assessed"], 2)
+
+    def test_scalar_only_readiness_is_flagged_as_scalar(self):
+        score = score_scenario({}, {"readiness": {"readiness_coverage": 1.0}})
+        coverage = score["readiness_coverage"]
+        self.assertEqual(coverage["dimension_basis"], "reported_scalar")
+        self.assertEqual(coverage["dimensions"], {})
+
+
 class BudgetAndLatencyTests(unittest.TestCase):
     def test_budget_violations_are_explicit(self):
         ok = score_scenario({}, {

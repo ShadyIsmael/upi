@@ -38,6 +38,41 @@ class SnapshotCopyTests(unittest.TestCase):
             self.assertFalse((destination / "docs").exists())
             self.assertEqual(meta["file_count"], 2)
 
+    def test_copy_excludes_sensitive_files_generated_archives_and_extra_dirs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "stray-bundle").mkdir()
+            (source / "src" / "App.ts").write_text("export const a = 1\n", encoding="utf-8")
+            (source / ".env").write_text("TOKEN=secret\n", encoding="utf-8")
+            (source / ".env.example").write_text("TOKEN=\n", encoding="utf-8")
+            (source / "id_rsa").write_text("private\n", encoding="utf-8")
+            (source / "cert.pem").write_text("cert\n", encoding="utf-8")
+            (source / "appsettings.Production.local.json").write_text("{}", encoding="utf-8")
+            (source / "assets.zip").write_bytes(b"PK\x03\x04")
+            (source / "stray-bundle" / "runtime.dll").write_bytes(b"MZ")
+            destination = root / "destination"
+
+            meta = harness.copy_repository_snapshot(
+                "demo", source, destination, typescript_5_source=None,
+                extra_excluded_dirs=["stray-bundle"],
+            )
+
+            self.assertTrue((destination / "src" / "App.ts").is_file())
+            self.assertTrue((destination / ".env.example").is_file())
+            self.assertFalse((destination / ".env").exists())
+            self.assertFalse((destination / "id_rsa").exists())
+            self.assertFalse((destination / "cert.pem").exists())
+            self.assertFalse((destination / "appsettings.Production.local.json").exists())
+            self.assertFalse((destination / "assets.zip").exists())
+            self.assertFalse((destination / "stray-bundle").exists())
+            self.assertEqual(
+                meta["skipped_sensitive_entries"],
+                [".env", "appsettings.Production.local.json", "cert.pem", "id_rsa"],
+            )
+            self.assertIn("assets.zip", meta["skipped_generated_entries"])
+
     def test_materialized_snapshots_are_byte_identical(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -52,7 +87,33 @@ class SnapshotCopyTests(unittest.TestCase):
             )
             harness.materialize_snapshot(staged, first)
             harness.materialize_snapshot(staged, second)
-            self.assertEqual(harness.tree_sha256(first), harness.tree_sha256(second))
+            self.assertEqual(
+                harness.snapshot_tree_sha256(first),
+                harness.snapshot_tree_sha256(second),
+            )
+
+    def test_snapshot_identity_is_stable_across_copies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "src").mkdir(parents=True)
+            (source / "src" / "App.ts").write_text("const a = 1\n", encoding="utf-8")
+            first = root / "first"
+            second = root / "second"
+            meta_first = harness.copy_repository_snapshot(
+                "demo", source, first, typescript_5_source=None
+            )
+            meta_second = harness.copy_repository_snapshot(
+                "demo", source, second, typescript_5_source=None
+            )
+            self.assertEqual(
+                meta_first["source_snapshot_sha256"],
+                meta_second["source_snapshot_sha256"],
+            )
+            self.assertEqual(
+                harness.snapshot_tree_sha256(first),
+                harness.snapshot_tree_sha256(second),
+            )
 
     def test_reused_index_mtimes_are_aligned_to_the_snapshot(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -162,7 +223,7 @@ class EnrichmentTests(unittest.TestCase):
         )
         (indexes / "semantic_graph.jsonl").write_text("", encoding="utf-8")
 
-    def test_enrichment_adds_qualified_identity_and_directed_hop(self):
+    def test_enrichment_qualifies_symbols_and_keeps_only_emitted_hops(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self._snapshot(root)
@@ -178,7 +239,11 @@ class EnrichmentTests(unittest.TestCase):
                         "line_ranges": [[1, 5]],
                         "symbols": [{"name": "submit", "line": 1}],
                     },
-                ]
+                ],
+                "handoff": {"integration_dependencies": [{
+                    "from": "src/ui/Ui.ts", "to": "src/api/Api.cs",
+                    "relation": "CALLS_API_ENDPOINT", "evidence": "submit -> Save",
+                }]},
             }
             enriched = harness.enrich_route(route, root / "docs" / "architecture")
             api = next(
@@ -188,9 +253,24 @@ class EnrichmentTests(unittest.TestCase):
             self.assertEqual(api["symbols"][0]["qualified_name"], "Demo.Api.Save")
             self.assertEqual(len(enriched["observed_execution_hops"]), 1)
             hop = enriched["observed_execution_hops"][0]
-            self.assertEqual(hop["from"], "src/ui/ui.ts")
-            self.assertEqual(hop["to"], "src/api/api.cs")
+            self.assertEqual(hop["from"], "src/ui/Ui.ts")
+            self.assertEqual(hop["to"], "src/api/Api.cs")
             self.assertEqual(hop["relation"], "CALLS_API_ENDPOINT")
+
+    def test_index_edge_between_selected_files_is_not_promoted_to_a_hop(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._snapshot(root)
+            # The index contains Ui.ts -> Api.cs, but the manifest emitted no
+            # relationship; selecting both files is not a retrieved hop.
+            route = {
+                "selected_files": [
+                    {"path": "src/api/Api.cs", "line_ranges": [[10, 20]]},
+                    {"path": "src/ui/Ui.ts", "line_ranges": [[1, 5]]},
+                ]
+            }
+            enriched = harness.enrich_route(route, root / "docs" / "architecture")
+            self.assertEqual(enriched["observed_execution_hops"], [])
 
     def test_hop_with_unselected_endpoint_is_excluded(self):
         with tempfile.TemporaryDirectory() as temporary:

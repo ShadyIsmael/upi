@@ -1,0 +1,116 @@
+{
+  "schema": "upi-phase33c-fixture-score-summary-corrected-r2/1",
+  "generated_at": "2026-12-05",
+  "note": "R2 final audit rescore of the preserved 20 generic-fixture route manifests (10 scenarios x 2 engines). No routes were rerun and no scenarios were regenerated. Earlier summaries (fixture-partial-score-summary.json, fixture-partial-score-summary.corrected.json) are preserved unchanged.",
+  "scoring_methodology": {
+    "observed_hops_source": "handoff.integration_dependencies only",
+    "index_edge_promotion": "disabled",
+    "relation_normalization": "calls family, uses_type family, calls_* prefix; cross-family relations do not match",
+    "hop_direction": "directed; reversed hops do not count",
+    "hop_endpoint_identity": "both endpoints must appear in selected evidence",
+    "applicable_hop_scope": "applicable=true hops form the denominator; applicable=false hops are excluded",
+    "readiness_reporting": "assessed readiness dimensions are reported separately from assessed scenarios (dimension_scope=readiness_dimensions_not_scenarios)"
+  },
+  "source_manifests": {
+    "routes": "C:\\p33a\\phase33c-run\\raw\\{revision}\\orders-demo-fixture\\GEN-*.json",
+    "references": "C:\\p33a\\phase33b-sealed\\references\\phase33b-private-reference.json (private, outside repo)",
+    "rescore_output": "C:\\upi-r2-work\\fixture-rescore-r2.json (operator workspace)"
+  },
+  "engines": {
+    "0704ab8cbe2140946742c25fc9f3966f4d8e5512": {
+      "scenario_count": 10,
+      "metrics": {
+        "scenario_count": 10,
+        "critical_file_recall": {"numerator": 14, "denominator": 14, "value": 1.0},
+        "critical_symbol_recall": {"numerator": 13, "denominator": 18, "value": 0.72222222},
+        "labeled_precision": {"numerator": 30, "denominator": 31, "value": 0.96774194},
+        "applicable_execution_hop_completeness": {"numerator": 9, "denominator": 15, "value": 0.6},
+        "false_confidence_cases": {"numerator": 2, "denominator": 10},
+        "false_implementation_ready_cases": {"numerator": 0, "denominator": 0, "missed": 0},
+        "readiness_coverage": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null,
+          "dimensions_assessed": 0,
+          "dimensions_total": 0,
+          "scenarios_assessed": 0,
+          "dimension_scope": "readiness_dimensions_not_scenarios"
+        },
+        "hard_budget_violations": 0,
+        "zero_critical_file_recall_routes": 0,
+        "nonzero_denominator_scenarios": {
+          "critical_file_recall": 10,
+          "critical_symbol_recall": 10,
+          "labeled_precision": 10,
+          "applicable_execution_hop_completeness": 9
+        }
+      },
+      "hop_rows": {
+        "GEN-01": {"numerator": 0, "denominator": 1},
+        "GEN-02": {"numerator": 0, "denominator": 2},
+        "GEN-03": {"numerator": 2, "denominator": 2},
+        "GEN-04": {"numerator": 0, "denominator": 2},
+        "GEN-05": {"numerator": 1, "denominator": 1},
+        "GEN-06": {"numerator": 0, "denominator": 1},
+        "GEN-07": {"numerator": 2, "denominator": 2},
+        "GEN-08": {"numerator": 0, "denominator": 0},
+        "GEN-09": {"numerator": 1, "denominator": 1},
+        "GEN-10": {"numerator": 3, "denominator": 3}
+      }
+    },
+    "edb2d62e2eed56c0d4799d03f6a4d5e99c3bd22b": {
+      "scenario_count": 10,
+      "metrics": {
+        "scenario_count": 10,
+        "critical_file_recall": {"numerator": 14, "denominator": 14, "value": 1.0},
+        "critical_symbol_recall": {"numerator": 14, "denominator": 18, "value": 0.77777778},
+        "labeled_precision": {"numerator": 33, "denominator": 35, "value": 0.94285714},
+        "applicable_execution_hop_completeness": {"numerator": 9, "denominator": 15, "value": 0.6},
+        "false_confidence_cases": {"numerator": 2, "denominator": 10},
+        "false_implementation_ready_cases": {"numerator": 0, "denominator": 10, "missed": 2},
+        "readiness_coverage": {
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1.0,
+          "dimensions_assessed": 40,
+          "dimensions_total": 40,
+          "scenarios_assessed": 10,
+          "dimension_scope": "readiness_dimensions_not_scenarios"
+        },
+        "hard_budget_violations": 0,
+        "zero_critical_file_recall_routes": 0,
+        "nonzero_denominator_scenarios": {
+          "critical_file_recall": 10,
+          "critical_symbol_recall": 10,
+          "labeled_precision": 10,
+          "applicable_execution_hop_completeness": 9
+        }
+      },
+      "hop_rows": {
+        "GEN-01": {"numerator": 0, "denominator": 1},
+        "GEN-02": {"numerator": 0, "denominator": 2},
+        "GEN-03": {"numerator": 2, "denominator": 2},
+        "GEN-04": {"numerator": 0, "denominator": 2},
+        "GEN-05": {"numerator": 1, "denominator": 1},
+        "GEN-06": {"numerator": 0, "denominator": 1},
+        "GEN-07": {"numerator": 2, "denominator": 2},
+        "GEN-08": {"numerator": 0, "denominator": 0},
+        "GEN-09": {"numerator": 1, "denominator": 1},
+        "GEN-10": {"numerator": 3, "denominator": 3}
+      }
+    }
+  },
+  "changes_vs_r1_corrected": {
+    "applicable_execution_hop_completeness": {
+      "before": {"numerator": 12, "denominator": 15, "value": 0.8},
+      "after": {"numerator": 9, "denominator": 15, "value": 0.6},
+      "reason": "R1 credited index graph edges between selected files; those edges were not emitted by the route and cannot be counted as retrieved execution hops."
+    },
+    "readiness_coverage_candidate": {
+      "before": {"numerator": 40, "denominator": 40, "value": 1.0},
+      "after": {"dimensions_assessed": 40, "dimensions_total": 40, "scenarios_assessed": 10},
+      "reason": "The reported scalar was the fraction of readiness dimensions, not of scenarios; dimensions and scenarios are now reported separately."
+    },
+    "unchanged_metrics": ["critical_file_recall", "critical_symbol_recall", "labeled_precision", "false_confidence_cases", "false_implementation_ready_cases", "hard_budget_violations"]
+  }
+}

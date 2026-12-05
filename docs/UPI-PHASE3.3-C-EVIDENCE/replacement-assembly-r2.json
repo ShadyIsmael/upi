@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "lanes": {
+    "pmo-a.json": 8,
+    "pmo-b.json": 7,
+    "sg-a.json": 8,
+    "sg-b.json": 7
+  },
+  "scenario_count": 30,
+  "by_repository": {
+    "pmo": 15,
+    "strategic-game": 15
+  },
+  "ordered_ids": [
+    "R2-PMO-01",
+    "R2-PMO-02",
+    "R2-PMO-03",
+    "R2-PMO-04",
+    "R2-PMO-05",
+    "R2-PMO-06",
+    "R2-PMO-07",
+    "R2-PMO-08",
+    "R2-PMO-09",
+    "R2-PMO-10",
+    "R2-PMO-11",
+    "R2-PMO-12",
+    "R2-PMO-13",
+    "R2-PMO-14",
+    "R2-PMO-15",
+    "R2-SG-01",
+    "R2-SG-02",
+    "R2-SG-03",
+    "R2-SG-04",
+    "R2-SG-05",
+    "R2-SG-06",
+    "R2-SG-07",
+    "R2-SG-08",
+    "R2-SG-09",
+    "R2-SG-10",
+    "R2-SG-11",
+    "R2-SG-12",
+    "R2-SG-13",
+    "R2-SG-14",
+    "R2-SG-15"
+  ],
+  "reference_out": "C:\\upi-r2-sealed\\references\\working\\combined-reference.json",
+  "runner_out": "C:\\Projects\\upi\\benchmarks\\phase33c-r2\\runner-safe-scenarios.json"
+}
