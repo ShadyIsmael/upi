@@ -1,0 +1,206 @@
+{
+  "schema": "upi-workflow-contract/1",
+  "version": "1.0",
+  "status": "K5",
+  "objective": "Knowledge-first discovery is the mandatory agent workflow; the adaptive router is a justified fallback for structural discovery only.",
+  "storage": "docs/architecture/workflow/",
+  "steps": [
+    {
+      "id": "freshness",
+      "name": "Validate knowledge freshness",
+      "mandatory": true,
+      "enforcement": "mechanical",
+      "evidence": "begin records the active snapshot, whether index and dictionary were refreshed, and the dictionary revision baseline",
+      "failure": "begin refuses to start when the knowledge dictionary is unavailable"
+    },
+    {
+      "id": "memory",
+      "name": "Search relevant engineering memory and approved decisions",
+      "mandatory": true,
+      "enforcement": "mechanical-partial",
+      "evidence": "at least one recorded query; referenced knowledge IDs must resolve in the dictionary",
+      "failure": "step refused without a query"
+    },
+    {
+      "id": "dictionary",
+      "name": "Search dictionary records",
+      "mandatory": true,
+      "enforcement": "mechanical-partial",
+      "evidence": "at least one recorded query",
+      "failure": "step refused without a query"
+    },
+    {
+      "id": "relationships",
+      "name": "Follow typed relationships",
+      "mandatory": true,
+      "enforcement": "mechanical-partial",
+      "evidence": "at least one referenced knowledge record ID",
+      "failure": "step refused without a record ID"
+    },
+    {
+      "id": "source",
+      "name": "Retrieve only required source ranges",
+      "mandatory": true,
+      "enforcement": "mechanical",
+      "evidence": "each entry names an existing repository file, an optional line range and a justification; zero-file reads need a justification",
+      "failure": "step refused for a missing, unsafe or out-of-root path, or without justification"
+    },
+    {
+      "id": "implement",
+      "name": "Implement the authorized task",
+      "mandatory": true,
+      "enforcement": "mechanical",
+      "evidence": "changed files inside the authorized scope; report-only and no-change modes may record a justified no-change instead",
+      "failure": "step refused for out-of-scope or missing files"
+    },
+    {
+      "id": "verify",
+      "name": "Verify implementation",
+      "mandatory": true,
+      "enforcement": "mechanical-recording",
+      "evidence": "commands with integer exit codes; the engine records them and does not re-execute them",
+      "failure": "step refused without a command and exit code"
+    },
+    {
+      "id": "knowledge_update",
+      "name": "Update canonical engineering knowledge",
+      "mandatory": true,
+      "enforcement": "mechanical-partial",
+      "evidence": "one knowledge operation (create, update, replace, merge, supersede, record, report, outcome) with the target record ID; strict ops must match record existence and advance past the task baseline",
+      "failure": "create of an existing record is refused as a duplicate; close blocks when the record did not advance"
+    },
+    {
+      "id": "maintain",
+      "name": "Refresh affected records and relationships",
+      "mandatory": true,
+      "enforcement": "mechanical",
+      "evidence": "performed by close through knowledge finalize; deferred only for a no-change task without a knowledge update",
+      "failure": "close blocks when a required finalize did not run"
+    },
+    {
+      "id": "finalize",
+      "name": "Validate and finalize the task",
+      "mandatory": true,
+      "enforcement": "mechanical",
+      "evidence": "close runs knowledge finalize once and records its validation result and exit code",
+      "failure": "close blocks on validation errors (exit code 2)"
+    }
+  ],
+  "modes": {
+    "implementation": {
+      "finalize_required": true,
+      "no_change_allowed": false,
+      "implement_requires_files": true
+    },
+    "report-only": {
+      "finalize_required": true,
+      "no_change_allowed": false,
+      "implement_requires_files": true
+    },
+    "no-change": {
+      "finalize_required": false,
+      "no_change_allowed": true,
+      "implement_requires_files": false
+    }
+  },
+  "commands": {
+    "begin": "upi.py workflow --root . --action begin --task \"<task>\" --agent <id> [--mode <mode>] [--owns <glob> ...]",
+    "join": "upi.py workflow --root . --action join --task-id <id> --agent <id> [--owns <glob> ...]",
+    "step": "upi.py workflow --root . --action step --task-id <id> --step <step> --agent <id> [evidence flags]",
+    "expand": "upi.py workflow --root . --action expand --task-id <id> --agent <id> --reason \"<why>\" --file <path> ...",
+    "status": "upi.py workflow --root . --action status --task-id <id>",
+    "list": "upi.py workflow --root . --action list",
+    "recover": "upi.py workflow --root . --action recover [--task-id <id>]",
+    "abandon": "upi.py workflow --root . --action abandon --task-id <id> --reason \"<why>\"",
+    "close": "upi.py workflow --root . --action close --task-id <id> [--topic <slug> --summary \"<outcome>\"]",
+    "contract": "upi.py workflow --root . --action contract"
+  },
+  "evidence_flags": {
+    "memory": [
+      "--query",
+      "--id"
+    ],
+    "dictionary": [
+      "--query",
+      "--id"
+    ],
+    "relationships": [
+      "--id",
+      "--query"
+    ],
+    "source": [
+      "--file <path[:ranges]>",
+      "--justification"
+    ],
+    "implement": [
+      "--changed-file",
+      "--no-change <reason>"
+    ],
+    "verify": [
+      "--command",
+      "--exit-code",
+      "--no-change <reason>"
+    ],
+    "knowledge_update": [
+      "--knowledge-op",
+      "--id",
+      "--no-change <reason>"
+    ]
+  },
+  "fallback_router": {
+    "command": "upi.py route --root . --task \"<task>\" --budget <N>",
+    "policy": "fallback only; --manifest at begin or expand requires --fallback-reason"
+  },
+  "exit_codes": {
+    "0": "task closed, or the requested read-only action completed",
+    "2": "invalid request, unsafe path, invalid evidence or unavailable engine state",
+    "4": "closure blocked: mandatory lifecycle steps are missing",
+    "5": "closure blocked: knowledge maintenance or validation is incomplete"
+  },
+  "enforcement_boundaries": {
+    "mechanical": [
+      "index freshness check and one refresh at task start",
+      "mandatory step presence",
+      "path safety, file existence and authorized-scope matching",
+      "knowledge record existence rules and duplicate-create refusal",
+      "knowledge record revision advancement past the task baseline",
+      "finalize execution and validation-error refusal",
+      "atomic ledger publication, locking and recovery"
+    ],
+    "instructional": [
+      "that recorded searches were relevant and complete",
+      "that source reads were minimal",
+      "that recorded verification commands were actually run as reported",
+      "that other agents' knowledge was genuinely reused",
+      "that knowledge updates are faithful"
+    ],
+    "statement": "The engine enforces the checkable lifecycle; it cannot prove agent intent, and documentation alone does not guarantee compliance. Enforcement applies only to agents that use the workflow commands."
+  },
+  "task_fields": [
+    "id",
+    "schema",
+    "objective",
+    "mode",
+    "status",
+    "created_at",
+    "created_epoch",
+    "agents",
+    "scope",
+    "freshness",
+    "knowledge_baseline",
+    "manifest",
+    "steps",
+    "changed_files",
+    "knowledge_evidence",
+    "closure",
+    "history"
+  ],
+  "limitations": [
+    "Instructional requirements are recorded but not proven.",
+    "Route manifests remain advisory; the router is not an access-control boundary.",
+    "Closure validates that verification commands were recorded, not re-executed.",
+    "The workflow ledger is an audit record, not a security boundary.",
+    "No automatic background process enforces the workflow on agents that bypass the CLI.",
+    "Freshness covers source-index staleness; documentation-only edits are picked up by finalize at close."
+  ]
+}

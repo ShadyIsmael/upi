@@ -1,6 +1,6 @@
 ---
 name: universal-project-intelligence
-description: Adapter skill (Codex / .agents convention). Use FIRST for repository coding, architecture, bug-fix, migration or refactor tasks to route the task through the persistent UPI module/file/symbol/dependency index with a hard source-reading budget and critical-flow governance. This file is a pointer only; the canonical instructions live in SKILL.md at the repository root.
+description: Adapter skill (Codex / .agents convention). Use FIRST for repository coding, architecture, bug-fix, migration, report or refactor tasks to run the mandatory UPI knowledge-first workflow (freshness, engineering memory, dictionary records, typed relationships, justified source ranges, verification, knowledge update, enforced closure); the adaptive router is a fallback for structural discovery only. This file is a pointer only; the canonical instructions live in SKILL.md at the repository root.
 ---
 
 # Universal Project Intelligence (.agents adapter)
@@ -13,11 +13,12 @@ cannot drift between runtimes.
 
 1. Locate the repository root that carries UPI: the directory containing `upi.py` (and `upi.ps1` on
    Windows), `upi_config.json`, `SKILL.md` and `AGENTS.md`. Referred to below as `<repo>`.
-2. Read `<repo>/SKILL.md` in full. Its workflow, routing protocol, budget rules, critical-flow policy,
-   semantic-layer guidance and anti-patterns are binding.
+2. Read `<repo>/SKILL.md` in full, then `<repo>/integrations/AGENT-WORKFLOW.md`. Their lifecycle,
+   fallback routing, budget, critical-flow, semantic-layer and anti-pattern rules are binding.
 3. Read `<repo>/AGENTS.md` and any project-level agent instructions. Project and Product Owner rules take
    precedence over both files.
-4. Then run the task. Do not route, index or edit anything before step 2 completes.
+4. Then run the task. Register it with `workflow --action begin` before any discovery or edit;
+   do not search the tree first.
 
 ## Installation
 

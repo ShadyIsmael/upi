@@ -1,9 +1,10 @@
-# UPI Knowledge Architecture — K4 Knowledge-First Retrieval
+# UPI Knowledge Architecture — K4 Knowledge-First Retrieval and K5 Agent Governance
 
-Status: **K4 — KNOWLEDGE-FIRST SEARCH & RETRIEVAL VERIFIED — PENDING PO REVIEW**
+Status: **K5 — MANDATORY AGENT INTEGRATION & KNOWLEDGE GOVERNANCE VERIFIED — PENDING PO REVIEW**
 Date: 2026-12-06
-Scope: K4 slice on the K1/K2/K2.1/K3 canonical dictionary. No routing redesign, no application-repository
-change, no database access, no external search or AI dependency. Nothing is pushed or deployed.
+Scope: K4 slice on the K1/K2/K2.1/K3 canonical dictionary, plus the K5 lifecycle and governance layer.
+No routing redesign, no application-repository change, no database access, no external search or AI
+dependency. Nothing is pushed or deployed.
 
 ## 1. Objective and authority
 
@@ -11,18 +12,21 @@ UPI keeps one deterministic, evidence-based knowledge dictionary that agents que
 K1 established canonical records and relationships, K2 stable identities and typed relationship intelligence,
 K2.1 incremental maintenance and atomic publication, K3 engineering memory and living-documentation
 lifecycle. K4 makes retrieval knowledge-first and indexed: relevant engineering memory is found before
-source, and both are read through indexes rather than linear scans.
+source, and both are read through indexes rather than linear scans. K5 makes that order the mandatory agent
+workflow and enforces an auditable task lifecycle around it.
 
 Authority order is unchanged: current source is authoritative for implementation, approved decisions for
 intended behaviour, and reports guide discovery. One topic has one active canonical record.
 
 ## 2. Preserved capabilities
 
-The K1–K3 contracts remain unchanged and their tests still pass: stable IDs from type plus deterministic
+The K1–K4 contracts remain unchanged and their tests still pass: stable IDs from type plus deterministic
 key; typed directional relationships with evidence and verification; on-demand diagrams; byte-span record
 reads; content-fingerprint invalidation; incremental refresh equal to a clean full rebuild; ordered journal
 publication with recovery; engineering memory and lifecycle operations; semantic ingestion that degrades
-to heuristics without failing.
+to heuristics without failing; knowledge-first indexed search, relationship retrieval, progressive context
+and incremental index maintenance. K5 adds a separate lifecycle module and does not change the dictionary
+schema, the router ranking or the engine's index format.
 
 ## 3. Artifacts and schema
 
@@ -164,9 +168,80 @@ not disabled; justified exceptions are recorded in evidence/history.
 `--topic`/`--summary` are supplied, validates documentation, reports conflicts, suspected duplication and
 task-scope archives without linked knowledge, and persists its revision. Agent participation remains
 required to author reports, resolve suspected duplication, approve decisions and judge re-verification;
-external enforcement is K5 scope.
+K5 adds lifecycle enforcement around it (sections 9–12).
 
-## 9. Verification
+## 9. Mandatory knowledge-first workflow (K5)
+
+`workflow.py` defines the contract `upi-workflow-contract/1` (version 1.0) and a per-task ledger. The
+machine-readable contract is emitted by `workflow --action contract` and shipped byte-identical as
+`integrations/workflow-contract.json`; a test fails if the two drift.
+
+| # | Step | Mechanical evidence |
+|---|---|---|
+| 1 | Validate knowledge freshness | `begin` records snapshot, refresh status and dictionary revision baseline |
+| 2 | Search engineering memory and approved decisions | recorded query; referenced record IDs must resolve |
+| 3 | Search dictionary records | recorded query |
+| 4 | Follow typed relationships | at least one referenced record ID |
+| 5 | Retrieve only required source ranges | existing in-root file, optional ranges, justification |
+| 6 | Implement the authorized task | changed files inside authorized scope, or a justified no-change |
+| 7 | Verify implementation | command plus integer exit code (recorded, not re-executed) |
+| 8 | Update canonical engineering knowledge | knowledge op plus record ID with existence rule |
+| 9 | Refresh affected records and relationships | `close` runs knowledge finalize |
+| 10 | Validate and finalize | `close` records validation result and exit code |
+
+Modes: `implementation` (all steps), `report-only` (document deliverable, knowledge update mandatory) and
+`no-change` (justified skips, finalize deferred). State lives under `docs/architecture/workflow/`:
+`tasks/<id>.json` plus an append-only `journal.jsonl`. Writes use temp-file replacement with a `.bak`
+backup, a per-task lock, and `--action recover`; an unreadable ledger without a valid backup is reported,
+never fabricated. Agents must `begin` or `join` before recording steps; a second agent claims only an
+exclusive `--owns` scope and receives the task's shared knowledge evidence through `status`.
+
+The legacy adaptive router is retained only as a fallback for structural discovery. `begin`/`expand`
+accept a route manifest solely with `--fallback-reason`; a manifest without a reason is refused. Ranking
+algorithms are untouched.
+
+## 10. Lifecycle enforcement boundaries
+
+`close` exits 4 when mandatory steps are missing and 5 when knowledge maintenance is incomplete: finalize
+absent or failed, validation errors, a referenced record missing, a required record not advanced past the
+baseline, or a duplicate `create`. It exits 0 only when the ledger, scope, knowledge advancement and
+finalize all pass; warnings are recorded but do not block. Paths outside the repository, absolute paths and
+`..` are refused; workflow state writes only under `docs/architecture/workflow/`.
+
+| Enforced mechanically | Instructional (reported as unverified) |
+|---|---|
+| freshness check and single refresh at `begin` | that searches were relevant and complete |
+| mandatory step presence and closure refusal | that source reads were minimal |
+| scope, path safety, file existence | that verification commands were run as reported |
+| knowledge existence, advancement, duplicate-create refusal | that knowledge updates are faithful |
+| finalize and validation-error refusal | that other agents' knowledge was genuinely reused |
+| atomic publication, locking, recovery | compliance by agents that never call the workflow |
+
+Documentation alone does not guarantee compliance, and the workflow is not an access-control boundary.
+Only agents that use the workflow commands are governed; those checks cannot prove intent.
+
+## 11. Efficient maintenance
+
+`begin` refreshes the index and dictionary once only when stale, records the baseline, and the task reuses
+that state; `close` performs the single consolidated finalize and outcome record. `no-change` tasks defer
+finalize unless they recorded a knowledge update. Parallel agents share one ledger, refuse overlapping
+exclusive ownership and read shared knowledge evidence instead of re-searching. Publication is atomic and
+recoverable, so an interrupted close leaves the task open and rerunnable.
+
+K5 does not reopen performance optimization. The K4 measurements in section 14 stand, including the
+remaining unmet target: single-file update ≤5 s excludes semantic providers and is not met at PMO scale
+(49.6–75.9 s) and misses on SG under load; warm indexed search P95 on PMO remains 301–313 ms.
+
+## 12. Governance distribution and integration contract
+
+`AGENTS.md` and `SKILL.md` now mandate the lifecycle and demote the router to a justified fallback.
+`integrations/AGENT-WORKFLOW.md` is the provider-neutral integration guide; `integrations/workflow-contract.json`
+is the machine-readable contract. The adapters under `adapters/` remain thin pointers and restate only the
+always-on summary. A consuming repository installs engine files, `SKILL.md`, `AGENTS.md` and `integrations/`,
+keeps its own configuration and state, and upgrades by replacing engine files only. K5 does not install or
+upgrade UPI in any application repository.
+
+## 13. Verification
 
 `tests/test_knowledge_k4.py` (16 tests, neutral disposable fixture) covers relevant report priority,
 unrelated report exclusion, equal-relevance tier order, stale and superseded handling, exact ID/symbol
@@ -182,7 +257,21 @@ python -m unittest discover -s tests -p "test_knowledge*.py"   -> 70 tests, OK
 
 K1/K2/K2.1/K3 capabilities remain covered by their existing suites (K2 16, K2.1 11, K3 12 tests).
 
-## 10. Measured performance
+K5 (`tests/test_workflow_k5.py`, 30 tests) runs on neutral disposable fixture repositories: full lifecycle
+closure; missing-step refusal (exit 4); absent finalize and validation errors (exit 5); stale-index
+handling for a no-change task; justified scope expansion; refusal of unsafe, absolute and missing paths;
+fallback manifests requiring a reason; duplicate-create refusal at step time and duplicate-report
+prevention at closure; referenced-record resolution; report-only no-change shortcuts being refused;
+baseline advancement; parallel-agent join, exclusive-ownership conflict and shared knowledge evidence; pre-existing-change honesty flag; append-only journal; write containment under
+`docs/architecture/workflow/`; interrupted-ledger recovery and unrecoverable reporting; abandoned and
+repeated closure refusal; and one CLI end-to-end run with real freshness and finalize. The combined suite
+is 280 tests, OK.
+
+External-agent integration: the K5 session itself drove `begin` → `step` → `close` through the CLI on this
+repository. That is one verified runtime path, not proof of compliance by other agents or runtimes. The
+multi-agent tests interleave calls in one process; they do not prove cross-process coordination.
+
+## 14. Measured performance
 
 K3 (commit `8ec19e5`) and K4 were measured on disposable copies of the FOPX PM (55.5k records) and
 Strategic Game (6k records) sources with the benchmark harness and an interleaved probe; no sealed
@@ -218,7 +307,7 @@ tests); cross-engine top-10 overlap on PMO is 78/100, and the differences come f
 ordering and segment tokenisation, not from report records displacing relevant source. Token counts are
 byte/3.5 estimates; no LLM token savings are claimed.
 
-## 11. Remaining limitations
+## 15. Remaining limitations
 
 - The inverted index and adjacency are JSON sidecars validated by size, mtime, endpoint digest and
   relationship span digest; a first CLI query in a fresh process parses them, so end-to-end CLI latency
@@ -232,4 +321,11 @@ byte/3.5 estimates; no LLM token savings are claimed.
   duplication is token overlap.
 - Merge and supersede are explicit agent operations; verification states are evidence labels, not runtime
   proof; static edges do not prove execution paths.
-- `finalize` remains manual; K5 external enforcement is unimplemented.
+- The K5 lifecycle is enforced only for agents that call the workflow commands. Relevance, read
+  minimality, verification honesty and genuine cross-agent reuse remain instructional; documentation does
+  not guarantee compliance, and the ledger is an audit record, not a security boundary.
+- Closure records verification exit codes without re-executing commands, and duplicate prevention covers
+  only declared knowledge operations.
+- Task locking and recovery use local filesystem state; there is no distributed lock or background daemon.
+- `begin` freshness covers the source index; documentation-only edits are detected by finalize at close.
+- `knowledge finalize` still runs only when invoked (`close` or an explicit command).

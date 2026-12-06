@@ -4385,6 +4385,7 @@ def validate(root,cfg,check_freshness=True):
 
 
 _KNOWLEDGE = None
+_WORKFLOW = None
 
 
 def knowledge_module():
@@ -4401,9 +4402,58 @@ def knowledge_module():
     return _KNOWLEDGE
 
 
+def workflow_module():
+    """Lazy-load the optional K5 workflow lifecycle module."""
+    global _WORKFLOW
+    if _WORKFLOW is None:
+        spec = importlib.util.spec_from_file_location(
+            "upi_workflow", Path(__file__).with_name("workflow.py"))
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Workflow module is unavailable")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _WORKFLOW = module
+    return _WORKFLOW
+
+
+def _workflow_knowledge_state(root, updated):
+    """Build the K5 freshness/knowledge baseline and refresh once if needed."""
+    knowledge = knowledge_module()
+    dictionary = knowledge.load(root)
+    refreshed = False
+    if dictionary is None:
+        dictionary = knowledge.build(root)
+        refreshed = True
+    elif updated:
+        knowledge.refresh(root)
+        dictionary = knowledge.load(root)
+        refreshed = True
+    revision = int((dictionary or {}).get("revision") or 0)
+    snapshot = current_snapshot(root)
+    return {
+        "freshness": {"snapshot": snapshot.name if snapshot else "unknown",
+                      "updated": bool(updated), "validated": True},
+        "knowledge_baseline": {"revision": revision, "available": dictionary is not None,
+                               "refreshed": refreshed},
+    }
+
+
+def _workflow_lookup(root, record_id):
+    knowledge = knowledge_module()
+    try:
+        record = knowledge.get_record(root, record_id)
+    except ValueError:
+        record = None
+    if not record:
+        return {"exists": False, "created_revision": 0, "updated_revision": 0}
+    return {"exists": True,
+            "created_revision": int(record.get("created_revision") or 0),
+            "updated_revision": int(record.get("updated_revision") or 0)}
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(prog="upi",description="Universal Project Intelligence — persistent architecture index and token-aware task router")
-    p.add_argument("command",choices=["init","refresh","route","validate","status","watch","explain","knowledge"])
+    p.add_argument("command",choices=["init","refresh","route","validate","status","watch","explain","knowledge","workflow"])
     p.add_argument("--root",default=".",help="Repository root")
     p.add_argument("--task",help="Natural-language task for ROUTE")
     p.add_argument("--module",help="Module for EXPLAIN or DIAGRAM")
@@ -4448,6 +4498,21 @@ def main(argv=None):
     p.add_argument("--delta",action="store_true",help="Context: return only information new at this level")
     p.add_argument("--source-ranges",dest="source_ranges",help="Context level 4: explicit line ranges, e.g. 10-40,60-80")
     p.add_argument("--to",dest="path_target",help="Knowledge path: target record ID")
+    p.add_argument("--task-id",dest="workflow_task",help="Workflow task ID")
+    p.add_argument("--agent",help="Workflow: participating agent identifier")
+    p.add_argument("--mode",choices=["implementation","report-only","no-change"],help="Workflow: task mode (default implementation)")
+    p.add_argument("--step",help="Workflow: lifecycle step to record")
+    p.add_argument("--owns",dest="owns",action="append",default=[],help="Workflow: exclusive scope glob owned by the agent (repeatable)")
+    p.add_argument("--manifest",help="Workflow: legacy route manifest used as justified fallback evidence")
+    p.add_argument("--fallback-reason",dest="fallback_reason",help="Workflow: reason the legacy router fallback was required")
+    p.add_argument("--knowledge-op",dest="knowledge_op",help="Workflow: knowledge operation (create, update, replace, merge, supersede, record, report, outcome)")
+    p.add_argument("--no-change",dest="no_change",help="Workflow: justified no-change reason")
+    p.add_argument("--changed-file",dest="changed_files",action="append",default=[],help="Workflow: file changed by the task (repeatable)")
+    p.add_argument("--file",dest="files",action="append",default=[],help="Workflow: file or file:ranges read for the task (repeatable)")
+    p.add_argument("--justification",help="Workflow: justification for source reads")
+    p.add_argument("--command",dest="verify_command",help="Workflow: verification command")
+    p.add_argument("--exit-code",dest="exit_code",type=int,help="Workflow: verification exit code")
+    p.add_argument("--evidence",dest="evidence_json",help="Workflow: extra JSON evidence object")
     args=p.parse_args(argv)
     try:
         root=repo_root(args.root)
@@ -4520,6 +4585,121 @@ def main(argv=None):
                 source_ranges=args.source_ranges, to=args.path_target)
             print(json.dumps(payload,ensure_ascii=True,indent=2))
             return code
+        elif args.command=="workflow":
+            if not args.action:
+                p.error("--action is required for workflow")
+            wf=workflow_module()
+            action=args.action
+            if action=="contract":
+                print(json.dumps(wf.contract(),ensure_ascii=True,indent=2))
+                return 0
+            if action=="list":
+                print(json.dumps(wf.list_tasks(root),ensure_ascii=True,indent=2))
+                return 0
+            if action=="recover":
+                payload=wf.recover(root,args.workflow_task)
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return 0 if payload.get("ok") else 3
+            if action=="status":
+                if not args.workflow_task:
+                    raise ValueError("workflow status requires --task-id")
+                print(json.dumps(wf.status(root,args.workflow_task),ensure_ascii=True,indent=2))
+                return 0
+            if action=="begin":
+                if not args.task or not args.agent:
+                    raise ValueError("workflow begin requires --task and --agent")
+                _,_,updated=fresh(root,cfg)
+                state=_workflow_knowledge_state(root,updated)
+                payload=wf.begin(
+                    root,task=args.task,agent=args.agent,
+                    mode=args.mode or "implementation",owns=args.owns,
+                    manifest=args.manifest,fallback_reason=args.fallback_reason,
+                    freshness=state["freshness"],
+                    knowledge_baseline=state["knowledge_baseline"])
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return 0
+            if action=="join":
+                if not args.workflow_task or not args.agent:
+                    raise ValueError("workflow join requires --task-id and --agent")
+                payload=wf.join(root,task_id=args.workflow_task,agent=args.agent,
+                                owns=args.owns)
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return 0
+            if action=="step":
+                if not args.workflow_task or not args.step or not args.agent:
+                    raise ValueError("workflow step requires --task-id, --step and --agent")
+                evidence={}
+                if args.query: evidence["query"]=args.query
+                if args.record_id: evidence["knowledge_ids"]=[args.record_id]
+                if args.files: evidence["files"]=args.files
+                if args.justification: evidence["justification"]=args.justification
+                if args.changed_files: evidence["changed_files"]=args.changed_files
+                if args.verify_command: evidence["command"]=args.verify_command
+                if args.exit_code is not None: evidence["exit_code"]=args.exit_code
+                if args.no_change: evidence["no_change"]=args.no_change
+                if args.knowledge_op: evidence["knowledge_op"]=args.knowledge_op
+                if args.step=="knowledge_update" and args.record_id:
+                    evidence["knowledge_id"]=args.record_id
+                    evidence["knowledge_exists"]=_workflow_lookup(root,args.record_id)["exists"]
+                if args.evidence_json:
+                    extra=json.loads(args.evidence_json)
+                    if not isinstance(extra,dict):
+                        raise ValueError("--evidence must be a JSON object")
+                    evidence.update(extra)
+                payload=wf.record_step(root,task_id=args.workflow_task,step=args.step,
+                                       agent=args.agent,evidence=evidence)
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return 0
+            if action=="expand":
+                if not args.workflow_task or not args.agent or not args.reason:
+                    raise ValueError("workflow expand requires --task-id, --agent and --reason")
+                payload=wf.expand(root,task_id=args.workflow_task,agent=args.agent,
+                                  reason=args.reason,
+                                  files=args.files or args.changed_files,
+                                  manifest=args.manifest,
+                                  fallback_reason=args.fallback_reason)
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return 0
+            if action=="abandon":
+                if not args.workflow_task or not args.reason:
+                    raise ValueError("workflow abandon requires --task-id and --reason")
+                payload=wf.abandon(root,task_id=args.workflow_task,reason=args.reason,
+                                   agent=args.agent)
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return 0
+            if action=="close":
+                if not args.workflow_task:
+                    raise ValueError("workflow close requires --task-id")
+                snapshot=wf.status(root,args.workflow_task)
+                _,_,updated=fresh(root,cfg)
+                finalize_result=None
+                finalize_code=0
+                required=(snapshot.get("mode")!="no-change"
+                          or bool(snapshot.get("knowledge_evidence")))
+                if required and not snapshot.get("missing_steps"):
+                    knowledge=knowledge_module()
+                    finalize_result,finalize_code=knowledge.run(
+                        root,"finalize",topic=args.topic,title=args.title,
+                        summary=args.summary,status=args.status,links=args.links,
+                        root_cause=args.root_cause,verification=args.verification)
+                referenced={entry.get("id") for entry in snapshot.get("knowledge_evidence") or []}
+                for step in ("memory","dictionary","relationships"):
+                    for record in (snapshot.get("steps") or {}).get(step,[]):
+                        referenced.update(record.get("knowledge_ids") or [])
+                lookup={record_id:_workflow_lookup(root,record_id)
+                        for record_id in sorted(referenced) if record_id}
+                current=current_snapshot(root)
+                freshness={"snapshot":current.name if current else "unknown",
+                           "updated":updated,"validated":True}
+                payload,code=wf.close(
+                    root,task_id=args.workflow_task,agent=args.agent,
+                    finalize_result=finalize_result,finalize_code=finalize_code,
+                    knowledge_lookup=lookup,freshness=freshness)
+                print(json.dumps(payload,ensure_ascii=True,indent=2))
+                return code
+            raise ValueError(
+                f"Unknown workflow action: {action}; expected contract, begin, join, step, "
+                "expand, status, list, recover, abandon or close")
     except KeyboardInterrupt:
         return 0
     except (RuntimeError,ValueError,OSError, json.JSONDecodeError) as e:

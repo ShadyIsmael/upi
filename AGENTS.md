@@ -5,26 +5,51 @@ These rules govern AI-assisted work in this repository and in any repository whe
 decisions take precedence over this file; when they conflict, stop and report the conflict instead of
 choosing silently.
 
-## Rule A — UPI First
+## Rule A — UPI knowledge-first workflow (mandatory)
 
-For every implementation, repair, refactor, migration or architecture task:
+Except for work entirely outside repository source, every implementation, repair, refactor, migration,
+report or architecture task runs through the UPI task lifecycle. Knowledge-first discovery is the primary
+workflow; the adaptive router is a fallback for structural discovery only (K5).
 
-1. Read this `AGENTS.md`, then the applicable repository instructions for that project.
-2. Load the `universal-project-intelligence` skill. Its canonical body is `<repo>/SKILL.md`; the runtime
-   adapters under `<repo>/adapters/` only point at it.
-3. Verify the active index at `docs/architecture/INDEX.md`. On a fresh clone run
-   `.\upi.ps1 init --root .` (Windows) or `python upi.py init --root .`. Afterwards run
-   `refresh` and `validate` after source or index-affecting configuration changes.
-4. Route before general source search, with the real task text and a realistic budget:
-   `.\upi.ps1 route --root . --task "<actual task>" --budget 16000`
-   Read the emitted manifest under `docs/architecture/task-scopes/` first.
-5. Inspect only the selected files and line ranges, plus dependencies justified by a named symbol,
-   relationship or explicit requirement. Record the justification.
-6. Verify existing behaviour before modifying it; implement the smallest correct change.
-7. Report the route evidence, changed files, verification commands and their outputs.
+1. Read this `AGENTS.md`, then the applicable repository instructions, then load the
+   `universal-project-intelligence` skill. Its canonical body is `<repo>/SKILL.md`; the runtime adapters
+   under `<repo>/adapters/` only point at it.
+2. Register the task and validate freshness:
+   `.\upi.ps1 workflow --root . --action begin --task "<actual task>" --agent <id> [--mode implementation|report-only|no-change] [--owns <glob> ...]`
+   `begin` refreshes the index and dictionary once when stale and records the snapshot and the dictionary
+   revision baseline. On a fresh clone, `init` first.
+3. Search engineering memory and approved decisions before source:
+   `knowledge --action search`/`docs`; record the queries with `--action step --step memory`.
+4. Search dictionary records: `--action step --step dictionary`.
+5. Follow typed relationships: `knowledge --action relationships|traverse|impact`; record with
+   `--action step --step relationships --id <record>`.
+6. Retrieve only the required source ranges, each justified:
+   `--action step --step source --file <path[:ranges]> --justification "<why>"`.
+7. Implement only the authorized scope; a file outside it requires
+   `--action expand --reason "<why>" --file <path>` first. Record
+   `--action step --step implement --changed-file <path>`.
+8. Verify, then record `--action step --step verify --command "<cmd>" --exit-code <n>`. The engine records
+   exit codes; it does not re-execute commands.
+9. Update canonical engineering knowledge (SEARCH, then exactly one operation) and record
+   `--action step --step knowledge_update --knowledge-op <op> --id <record>`.
+10. Close: `.\upi.ps1 workflow --root . --action close --task-id <id> [--topic <slug> --summary "<outcome>"]`.
+    Close runs knowledge finalize once, validates, and refuses closure when a checkable requirement is
+    missing: exit 4 for missing steps, exit 5 for incomplete maintenance.
 
-Never populate `critical_flows`, module aliases or thresholds to make a route reproduce an expected
-answer, and never treat the router as an access-control boundary.
+The engine enforces the checkable lifecycle. It cannot prove that searches were relevant, that reads were
+minimal, that verification was honest or that other agents' knowledge was genuinely reused. Documentation
+alone does not guarantee agent compliance; only agents that use the workflow commands are governed.
+
+### Fallback structural routing
+
+The K3 adaptive router remains available as an explicitly identified compatibility fallback, never as the
+primary discovery mechanism. Use it only when dictionary search yields no usable structural anchor (for
+example new files with no knowledge):
+
+`.\upi.ps1 route --root . --task "<task>" --budget 16000`
+
+Then pass the manifest to the task with `--manifest <path> --fallback-reason "<why>"`; a manifest without
+a reason is refused. Never treat the router as an access-control boundary.
 
 ### Fallback when UPI is unavailable
 
@@ -71,15 +96,17 @@ Approved requirements and specifications are the functional source of truth.
 - Do not modify unrelated repositories, installed skills, or tool installations.
 - Avoid unnecessary dependencies; do not add a package for something the standard library covers.
 - Generate images or large binary assets only when explicitly requested.
-- Indexing writes only under `docs/architecture/`; it must never edit application source or touch a
-  database.
+- Indexing and workflow state write only under `docs/architecture/`; they must never edit application
+  source or touch a database.
 
 ## Rule E — Evidence-based reporting
 
 Every task report must contain:
 
-- Scope and the route evidence: task text, budget, `planning_state`, `route_confidence`, manifest path,
-  and any `deferred_critical_files`, `deferred_symbols` or `unconfirmed_relationships`.
+- Lifecycle evidence: workflow task ID, mode, completed and missing steps, knowledge record IDs used or
+  updated, and the closure result with its exit code. When the structural fallback was used, also report
+  the manifest, `fallback_reason`, `planning_state`, `route_confidence`, `deferred_critical_files`,
+  `deferred_symbols` and `unconfirmed_relationships`.
 - Files changed and behaviour implemented.
 - Verification commands with their actual output or a truthful summary, including exit codes.
 - Known limitations and anything not verified.
@@ -89,7 +116,7 @@ Use `Not run`, `No` or `Unknown` when evidence is missing. Never assert a result
 never cite a benchmark score as acceptance evidence, and never describe inferred or statically extracted
 relationships as runtime behaviour.
 
-## Rule F — Living documentation governance (K1–K3)
+## Rule F — Living documentation governance (K1–K5)
 
 Documentation is a maintained knowledge system, not an append-only archive. Engineering memory covers task
 outcomes, approved decisions, business rules, known issues and root causes, implemented solutions, execution
@@ -129,11 +156,11 @@ requires more detail; do not repeat information already available through dictio
 | Method description | 20 |
 | Relationship description | 15 |
 
-Before reporting task completion, run the knowledge validation and refresh operation:
+Before reporting task completion, close the workflow task. `workflow --action close` performs the single
+consolidated knowledge refresh, validation and finalize for the task and records the outcome. For work
+outside the lifecycle, run `.\upi.ps1 knowledge --root . --action finalize` explicitly.
 
-`.\upi.ps1 knowledge --root . --action finalize`
-
-Do not claim that external agents run it automatically. Query and maintain the dictionary through the
+Do not claim that external agents run maintenance automatically. Query and maintain the dictionary through the
 existing CLI: `upi.py knowledge --root . --action` one of `search`, `get`, `children`, `parents`,
 `relationships`, `docs`, `location`, `diagram`, `record-report`, `record-decision`, `record`, `create`,
 `update`, `replace`, `merge`, `supersede`, `quality`, `refresh`, `finalize`, `validate`, with the options
@@ -147,7 +174,12 @@ existing CLI: `upi.py knowledge --root . --action` one of `search`, `get`, `chil
 |---|---|
 | First index | `.\upi.ps1 init --root .` |
 | Incremental refresh | `.\upi.ps1 refresh --root .` |
-| Route a task | `.\upi.ps1 route --root . --task "<task>" --budget 16000` |
+| Start a governed task | `.\upi.ps1 workflow --root . --action begin --task "<task>" --agent <id>` |
+| Record a lifecycle step | `.\upi.ps1 workflow --root . --action step --task-id <id> --step <step> --agent <id> ...` |
+| Close and finalize | `.\upi.ps1 workflow --root . --action close --task-id <id>` |
+| Task lifecycle status | `.\upi.ps1 workflow --root . --action status --task-id <id>` |
+| Workflow contract | `.\upi.ps1 workflow --root . --action contract` |
+| Fallback structural route | `.\upi.ps1 route --root . --task "<task>" --budget 16000` |
 | Integrity check | `.\upi.ps1 validate --root .` |
 | Status (non-failing) | `.\upi.ps1 status --root .` |
 | One watcher pass | `.\upi.ps1 watch --root . --once` |
@@ -155,7 +187,8 @@ existing CLI: `upi.py knowledge --root . --action` one of `search`, `get`, `chil
 | Knowledge query/validation | `.\upi.ps1 knowledge --root . --action search --query "<term>"` |
 
 On non-Windows hosts or with a working interpreter, replace `.\upi.ps1` with `python upi.py`. `validate`
-exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. `route` also accepts
+exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. Workflow closure exits 0 closed,
+2 invalid request, 4 missing mandatory steps, 5 incomplete knowledge maintenance. `route` also accepts
 `--max-files <N>` and `--no-write`.
 
 ## Canonical layout
@@ -167,6 +200,7 @@ exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. `route` 
   execution_flow.py           bounded execution-flow expansion over the dependency graph
   execution_graph.py          semantic merge, confidence tiers, snapshot indexes
   knowledge.py                K1 knowledge dictionary: records, relationships, queries, validation
+  workflow.py                 K5 task lifecycle: contract, evidence ledger, closure enforcement, recovery
   semantic_cs.py              optional C# semantic provider bridge
   semantic_ts.py              optional TypeScript semantic provider bridge
   upi_config.json             neutral default configuration (packaged next to upi.py; a project overrides at tools/upi/upi_config.json)
@@ -175,6 +209,7 @@ exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. `route` 
   semantic/typescript/        optional TypeScript analyzer
   tests/
   docs/                       project documentation
+  integrations/               platform-independent agent integration guide and workflow contract JSON
   adapters/                   thin runtime adapters (agents, opencode, cursor, kilocode, generic)
   SKILL.md                    canonical skill body
   AGENTS.md                   this file
@@ -182,8 +217,9 @@ exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. `route` 
 
 Generated per-repository knowledge lives under `<repo>/docs/architecture/`:
 `CURRENT.json` (active snapshot pointer), `INDEX.md` (summary), `snapshots/` (manifests, modules,
-diagrams), `task-scopes/` (task manifests) and `semantic-cache/`. These files are generated: edit the
-engine or configuration, then refresh, instead of editing them.
+diagrams), `task-scopes/` (task manifests), `knowledge/` (dictionary) and `workflow/` (task lifecycle
+ledger and journal). These files are generated: edit the engine or configuration, then refresh, instead
+of editing them.
 
 ## Known host caveats
 
@@ -220,7 +256,15 @@ consumed by `route`) and SEM-03 (dependency-aware invalidation: changed/removed 
 transitive reverse-dependency closure, build-config changes force a reported conservative reanalysis).
 Evidence: `docs/UPI-PHASE2.1-FINAL-CLOSURE-REPORT.md`.
 
-No production or release version is assigned; Phase-2.1 results are pending Product Owner acceptance.
+K5 adds the mandatory knowledge-first agent workflow without changing engine schema or graph version:
+`workflow.py` records a platform-independent lifecycle ledger, enforces freshness, scope, mandatory steps,
+knowledge advancement and finalize at closure, coordinates parallel agents and recovers interrupted tasks.
+The adaptive router is retained only as a justified fallback. Enforcement covers checkable evidence;
+relevance, read minimality, verification honesty and genuine cross-agent reuse remain instructional and are
+reported as unverified. Evidence: `docs/UPI-KNOWLEDGE-ARCHITECTURE.md` (K5 sections) and
+`tests/test_workflow_k5.py`.
+
+No production or release version is assigned; Phase-2.1 and K5 results are pending Product Owner acceptance.
 Semantic acceptance targets are not met and are tracked in `docs/UPI-ENGINE-ISSUE-REGISTER.md`; internal
 benchmark scores are not release evidence. The adapters under `adapters/` are thin pointers installed by
 copying one directory into a runtime's skill or rules path; no deployment is performed by this

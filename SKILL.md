@@ -1,23 +1,25 @@
 ---
 name: universal-project-intelligence
-description: Use FIRST for any repository coding, architecture, bug-fix, migration, or refactor task to consult the persistent module/file/symbol/dependency index, select a minimal justified source-reading scope, and estimate reading cost before opening application source. Provides a stack-neutral task router with a hard source-reading budget, planning-state handoff, Product-Owner-governed critical flows, and optional semantic providers that degrade gracefully to heuristics.
+description: Use FIRST for any repository coding, architecture, bug-fix, migration, report or refactor task. Run the mandatory knowledge-first workflow: validate freshness, search engineering memory and dictionary records, follow typed relationships, read only justified source ranges, implement, verify, update canonical knowledge and close through an enforced lifecycle. The adaptive router remains a justified fallback for structural discovery only, with a hard source-reading budget, planning-state handoff and Product-Owner-governed critical flows.
 ---
 
 # Universal Project Intelligence (UPI)
 
-UPI indexes a repository into snapshot-backed modules, files, symbols and dependency edges, then routes a
-natural-language task to a minimal, budgeted reading scope. It is read-only with respect to application
-source and never contacts a network service or a database.
+UPI keeps a persistent knowledge dictionary and a snapshot-backed module/file/symbol/dependency index.
+Agents work through a mandatory knowledge-first lifecycle: find relevant engineering memory and records
+before source, read only justified ranges, then close through enforced maintenance. The engine is read-only
+with respect to application source and never contacts a network service or a database.
 
 ## When to use
 
-Use this skill for implementation, repair, refactor, migration and architecture tasks in any repository
-that carries the UPI engine (`upi.py`, plus `upi.ps1` on Windows). Route before any broad file search.
+Use this skill for implementation, repair, refactor, migration, report and architecture tasks in any
+repository that carries the UPI engine (`upi.py`, plus `upi.ps1` on Windows). Register the task with
+`workflow --action begin` before any source discovery.
 
-Generic examples of routed tasks:
+Generic examples:
 
-- "add pagination to an orders endpoint" — expect the endpoint/controller, request handler, service/use-case, persistence query and focused tests to be ranked together.
-- "fix the theme toggle in the settings page" — expect the settings view, preference store, theme hook and its tests.
+- "add pagination to an orders endpoint" — search memory and records, follow relationships to the endpoint, service and persistence records, then read the justified ranges; fall back to routing only if the dictionary has no anchor.
+- "fix the theme toggle in the settings page" — same lifecycle, with the settings view, preference store and theme hook discovered through records and typed relationships.
 
 Do not use UPI when the work is entirely outside repository source (for example, editing this skill text)
 or when the engine is genuinely unavailable; in that case follow the fallback in `AGENTS.md` and report it.
@@ -25,7 +27,7 @@ or when the engine is genuinely unavailable; in that case follow the fallback in
 ## Preconditions
 
 - Python 3.10+ is available, or invoke the Windows launcher `.\upi.ps1`, which probes interpreters and skips broken Microsoft Store aliases.
-- Engine files sit at the repository root in the canonical layout; the commands below assume it. If a consuming repository vendors the engine in another documented location, adjust the paths rather than copying files. Required: `upi.py`, `upi.ps1` (Windows), `execution_flow.py`, `execution_graph.py`; optional: `knowledge.py` (K1 knowledge dictionary), `semantic_cs.py`, `semantic_ts.py`.
+- Engine files sit at the repository root in the canonical layout; the commands below assume it. If a consuming repository vendors the engine in another documented location, adjust the paths rather than copying files. Required: `upi.py`, `upi.ps1` (Windows), `execution_flow.py`, `execution_graph.py`; optional: `knowledge.py` (K1 knowledge dictionary), `workflow.py` (K5 lifecycle), `semantic_cs.py`, `semantic_ts.py`.
 - Project configuration lives at `upi_config.json` (packaged default next to the engine; a project overrides at `tools/upi/upi_config.json`) with schema `config/upi_config.schema.json`. With no config the engine runs on neutral defaults and module routing is poor; add module aliases and path rules before trusting a route.
 - Optional capabilities: `tiktoken` (exact token counts), Node with the analysed app's local `typescript` (TypeScript semantics), .NET SDK with NuGet restore (C# semantics). Any of them may be missing; routing then degrades, it does not fail.
 - Indexing reads source only and writes only under `docs/architecture/`. No application data, database, or repository content leaves the machine.
@@ -36,7 +38,7 @@ or when the engine is genuinely unavailable; in that case follow the fallback in
 .\upi.ps1 init --root .        # Windows launcher
 python upi.py init --root .    # portable equivalent on other hosts
 .\upi.ps1 validate --root .
-.\upi.ps1 route --root . --task "<actual task>" --budget 16000
+.\upi.ps1 workflow --root . --action begin --task "<actual task>" --agent <id>
 ```
 
 `init` performs the full source scan and publishes the snapshot, per-module JSON, Mermaid diagrams,
@@ -44,6 +46,36 @@ python upi.py init --root .    # portable equivalent on other hosts
 exits 2 with `No index found; run init` and `status` prints the same finding; `route` will auto-build an
 index, but run `init` explicitly on a fresh clone so the scan result is reviewed. Use the real model
 context size for `--budget`; 16000 is a starting point, not a target.
+
+## Mandatory knowledge-first workflow (K5)
+
+Every task runs this order. `begin` refreshes the index and dictionary once when stale and records the
+dictionary revision baseline; `close` performs the single consolidated finalize and refuses success when
+a checkable requirement is missing.
+
+1. Validate freshness — `workflow --action begin --task "<task>" --agent <id> [--mode implementation|report-only|no-change] [--owns <glob> ...]`.
+2. Search engineering memory and approved decisions — `knowledge --action search`/`docs`; record `--action step --step memory --query "..."`.
+3. Search dictionary records — `--action step --step dictionary --query "..."`.
+4. Follow typed relationships — `knowledge --action relationships|traverse|impact`; record `--action step --step relationships --id <record>`.
+5. Retrieve only required source ranges — `--action step --step source --file <path[:ranges]> --justification "<why>"`.
+6. Implement the authorized task — out-of-scope files need `--action expand --reason "<why>" --file <path>` first; record `--action step --step implement --changed-file <path>`.
+7. Verify implementation — record `--action step --step verify --command "<cmd>" --exit-code <n>`.
+8. Update canonical engineering knowledge — SEARCH, then exactly one of UPDATE/REPLACE/MERGE/SUPERSEDE/CREATE; record `--action step --step knowledge_update --knowledge-op <op> --id <record>`.
+9. Refresh affected records and relationships — performed by `close` through `knowledge finalize`.
+10. Validate and finalize — `workflow --action close --task-id <id> [--topic <slug> --summary "<outcome>"]`.
+
+Closure exits 0 closed, 2 invalid request, 4 missing mandatory steps, 5 incomplete knowledge maintenance.
+Mechanical controls cover freshness, step presence, path safety, scope, record existence/advancement,
+duplicate-create refusal, finalize and validation. Relevance, minimality, verification honesty and
+genuine reuse across agents cannot be proven and must be reported as unverified.
+
+Use `--mode no-change` for questions answered without edits (justify each skipped step) and
+`--mode report-only` when the deliverable is a document. Parallel agents use `--action join --task-id <id>
+--agent <id> --owns <glob>`; overlapping exclusive claims are refused, and `status` exposes the shared
+knowledge evidence for reuse.
+
+The machine-readable contract is `integrations/workflow-contract.json` (identical to
+`workflow --action contract`). The integration guide is `integrations/AGENT-WORKFLOW.md`.
 
 ## Refresh rules
 
@@ -54,8 +86,15 @@ context size for `--budget`; 16000 is a starting point, not a target.
 - An engine or schema version change invalidates the snapshot and republishes it; never hand-edit generated files under `docs/architecture/` because the next publish overwrites them.
 - `watch --once` (or `watch --interval N`) is a convenience while it runs; it cannot guarantee instant sync when stopped. Pre-task refresh remains the safety net.
 - `docs/architecture/CURRENT.json` selects the active snapshot. Never mix files from different snapshots.
+- Do not refresh redundantly inside one task: `workflow begin` refreshes once when stale, the index is
+  reused for the task, and `workflow close` runs the single consolidated knowledge finalize.
 
-## Routing protocol
+## Fallback structural routing (compatibility)
+
+Use this only when dictionary search yields no usable structural anchor (for example new files or a
+repository without knowledge). It is not the primary discovery mechanism. Pass the manifest to the task
+with `--manifest <path> --fallback-reason "<why>"`; a manifest without a reason is refused. The ranking
+algorithms are frozen; do not tune them to reproduce an expected answer.
 
 1. Read `docs/architecture/INDEX.md` (or rely on the router's freshness check) and confirm the active snapshot through `CURRENT.json`.
 2. Route before reading source, with the actual task text, not a keyword guess:
@@ -94,11 +133,19 @@ context size for `--budget`; 16000 is a starting point, not a target.
 
 ## Multi-agent coordination
 
-- Route once at the start of a coordinated task and share the same manifest with every subagent. Do not let each agent produce a private, differently scoped route.
-- Use `handoff.assignments` for exclusive `owned_files` versus read-only dependencies, and `handoff.verification` for acceptance criteria. No agent edits a file owned by another without an explicit ownership change recorded first.
+- Register one workflow task with `begin`, then have each participant `join` with an exclusive `--owns`
+  scope. Overlapping exclusive claims are refused; record an ownership change rather than editing
+  another agent's files.
+- Reuse the task's shared knowledge evidence: `status` returns the record IDs already discovered, so a
+  joined agent searches the gap rather than repeating work. Genuine reuse is reported, not proven.
+- When the structural fallback is unavoidable, route once and share the same manifest and
+  `fallback_reason`; do not let each agent produce a private, differently scoped route.
+- Use `handoff.assignments` for exclusive `owned_files` versus read-only dependencies, and
+  `handoff.verification` for acceptance criteria.
 - Agree on shared contracts (types, API shapes, function signatures) before dependent edits begin.
-- Keep integration order from `handoff.execution_order`; report `integration_dependencies` that cross ownership boundaries.
-- If parallel agents discover new scope, re-route for the new anchor and update the ownership map before editing.
+- Keep integration order from `handoff.execution_order`; report `integration_dependencies` that cross
+  ownership boundaries.
+- If parallel agents discover new scope, record `workflow expand` with a reason before editing.
 
 ## Scope expansion
 
@@ -151,9 +198,9 @@ agent review; nothing is merged or deleted automatically.
 
 Justified exceptions are allowed where technical or regulatory evidence requires more detail; never repeat
 information already available through dictionary relationships. Limits are configurable under
-`knowledge.documentation_limits` in `upi_config.json`. Run `upi.py knowledge --root . --action finalize`
-before reporting completion; it records an outcome when `--topic`/`--summary` are supplied and lists
-task-scope archives with no linked knowledge. No external agent runs it automatically. Commands: `search`,
+`knowledge.documentation_limits` in `upi_config.json`. `workflow close` runs the task's single finalize and
+records the outcome; outside the lifecycle run `upi.py knowledge --root . --action finalize` before
+reporting completion. No external agent runs it automatically. Commands: `search`,
 `get`, `children`, `parents`, `relationships`, `docs`, `location`, `diagram`, `record-report`,
 `record-decision`, `record`, `create`, `update`, `replace`, `merge`, `supersede`, `quality`, `refresh`,
 `finalize`, `validate`; options `--query`, `--id`, `--type`, `--topic`, `--path`, `--title`, `--summary`,
@@ -161,7 +208,10 @@ task-scope archives with no linked knowledge. No external agent runs it automati
 
 ## Anti-patterns
 
-- Searching the tree before routing, then back-filling a route to justify files already read.
+- Searching the tree before registering the task and searching knowledge, then back-filling evidence.
+- Skipping lifecycle steps, closing with `--mode no-change` to avoid real work, or treating exit code 4/5
+  as a warning instead of a blocked closure.
+- Reading source files without a recorded range and justification, or editing outside the authorized scope.
 - Reading whole files when the manifest gave line ranges or symbol excerpts.
 - Treating `dependency_awareness_only` or a module edge as permission to edit another module.
 - Adding `critical_flows` entries to silence `critical-path-incomplete`.
@@ -175,9 +225,10 @@ task-scope archives with no linked knowledge. No external agent runs it automati
 
 | Command | Effect |
 |---|---|
+| `workflow --action begin/join/step/expand/status/close/recover/abandon/contract` | Mandatory K5 lifecycle: freshness, evidence, closure gating and recovery. |
 | `init` | Full source scan, then snapshot-backed architecture index. |
 | `refresh` | Incremental stat-based refresh; graph rebuild from saved metadata. |
-| `route --task --budget` | Freshness check, module selection, ranked files/symbol ranges, token plan, task manifest. |
+| `route --task --budget` | Fallback structural routing: ranked files/symbol ranges, token plan, task manifest. |
 | `validate` | Integrity and stale-source checks; nonzero exit on stale or broken. |
 | `status` | Validation snapshot without failing the shell. |
 | `watch --once` / `watch --interval N` | Optional polling while running only. |

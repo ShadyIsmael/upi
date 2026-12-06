@@ -3,7 +3,8 @@
 These adapters install Universal Project Intelligence (UPI) into an agent runtime without duplicating
 the canonical skill text. Every adapter here is thin: it carries runtime frontmatter plus either a
 pointer or the always-on UPI-first summary, and it defers the workflow to `<repo>/SKILL.md` (canonical
-body) and `<repo>/AGENTS.md` (canonical rules). This is a deliberate anti-drift choice: project
+body), `<repo>/AGENTS.md` (canonical rules) and `<repo>/integrations/AGENT-WORKFLOW.md` (platform-independent
+integration contract with the machine-readable `workflow-contract.json`). This is a deliberate anti-drift choice: project
 vocabulary, command details and policy live in one place, so fixing the canonical file fixes every
 runtime.
 
@@ -39,12 +40,14 @@ pointer:
 
 ## Install steps
 
-1. Copy `<repo>/SKILL.md` and `<repo>/AGENTS.md` to the root of the repository where UPI will run. The
-   adapters resolve them as `<repo>/SKILL.md` and `<repo>/AGENTS.md`; do not move them elsewhere.
+1. Copy `<repo>/SKILL.md` and `<repo>/AGENTS.md` to the root of the repository where UPI will run, and copy
+   `<repo>/integrations/` unchanged. The adapters resolve them as `<repo>/SKILL.md`, `<repo>/AGENTS.md` and
+   `<repo>/integrations/`; do not move them elsewhere.
 2. Copy one adapter directory or file to the runtime location in the table, creating parent directories
    as needed. Copying a single directory is sufficient; no build, package or code generation step exists.
 3. Ensure the UPI engine and configuration are present in that repository (`upi.py`, `upi.ps1`,
-   `upi_config.json`). If the index does not exist yet, the agent will run `init` on first use.
+   `knowledge.py`, `workflow.py`, `upi_config.json`). If the index does not exist yet, the agent will run
+   `init` on first use; governed tasks then start with `workflow --action begin`.
 4. Start a new agent session. Runtime skill and rule discovery can lag installation until a session
    restarts.
 5. Verify the runtime lists `universal-project-intelligence`, then confirm the agent can resolve the
@@ -52,9 +55,9 @@ pointer:
 
 ## Rules adapters
 
-The Cursor and Kilo Code rule files carry the always-on UPI-first summary (route before reading, respect
-the budget, honour the critical-flow gate, refresh and validate). Install at most one rule adapter per
-runtime; they express the same policy and are not cumulative.
+The Cursor and Kilo Code rule files carry the always-on summary (register the task, search knowledge
+before source, respect the budget, honour the critical-flow gate, close through the lifecycle). Install at
+most one rule adapter per runtime; they express the same policy and are not cumulative.
 
 ## Boundaries
 
