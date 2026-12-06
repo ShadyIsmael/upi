@@ -330,5 +330,5 @@ byte/3.5 estimates; no LLM token savings are claimed.
 - `begin` freshness covers the source index; documentation-only edits are detected by finalize at close.
 - `knowledge finalize` still runs only when invoked (`close` or an explicit command).
 
-## K6 Acceptance Results (2026-12-06)
-Engine d54699c frozen. Structural validate ok. Semantic coverage 70% (TS provider down). Independent A/B agent comparison, token telemetry, and 40-task dataset execution unverified in this environment. Recommendation: INSUFFICIENT EVIDENCE. Raw report: docs/UPI-K6-ACCEPTANCE-REPORT.md.
+## K6 Acceptance Results (2026-12-07)
+Baseline `d54699c` frozen (HEAD 22f0063 docs-only). Validate exit 0 (ok, no stale/warnings); semantic coverage 70% (TS provider absent). K5/K4 tests pass (30/16). Independent A/B agent comparison, provider token telemetry, sealed 40-task dataset execution, and sequential memory-benefit chains: UNVERIFIED (no runner/telemetry). Prior perf targets unmet (PMO warm-search P95, single-file update). Decision: INSUFFICIENT EVIDENCE (core comparative claims); structural/governance mechanics verified. See `docs/UPI-K6-ACCEPTANCE-REPORT.md`.

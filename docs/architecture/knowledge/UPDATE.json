@@ -1,11 +1,11 @@
 {
   "base_sha256": null,
-  "dictionary_sha256": "ff84004a0665eae556d45f5f27d9d470a1debb61f3ed83bfd34cee903ad6b606",
+  "dictionary_sha256": "b3cf8d65fba4ece44e118922ff4e9ddf314799bf1b83021010143a7cc600cc24",
   "error": null,
-  "finished_at": "2026-12-06T23:01:45Z",
+  "finished_at": "2026-12-06T23:07:09Z",
   "records": 1736,
   "relationships": 3553,
-  "revision": 69,
-  "started_at": "2026-12-06T23:01:44Z",
+  "revision": 75,
+  "started_at": "2026-12-06T23:07:09Z",
   "status": "committed"
 }
