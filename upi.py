@@ -4301,12 +4301,12 @@ def main(argv=None):
     p.add_argument("--interval",type=float,default=5.0,help="Watcher polling interval seconds")
     p.add_argument("--once",action="store_true",help="Watcher: one pass then exit")
     p.add_argument("--no-write",action="store_true",help="Router: do not save task report")
-    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, search, get, children, parents, relationships, docs, location, diagram, record-report, record-decision, record, verify, stats)")
+    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, search, get, children, parents, relationships, docs, location, diagram, traverse, impact, http, context, record-report, record-decision, record, verify, stats)")
     p.add_argument("--query",help="Knowledge search text")
     p.add_argument("--id",dest="record_id",help="Knowledge record ID")
     p.add_argument("--type",dest="record_type",help="Knowledge record type filter")
     p.add_argument("--relation",help="Knowledge relationship type filter")
-    p.add_argument("--direction",default="both",choices=["in","out","both"],help="Relationship direction")
+    p.add_argument("--direction",choices=["in","out","both"],help="Relationship direction (default: both; traversal and diagram default: out)")
     p.add_argument("--topic",help="Canonical topic slug or decision slug")
     p.add_argument("--title",help="Knowledge record title")
     p.add_argument("--path",help="Canonical report path")
@@ -4318,6 +4318,15 @@ def main(argv=None):
     p.add_argument("--content",help="Report markdown content written in place under docs/")
     p.add_argument("--out",help="Diagram output path")
     p.add_argument("--limit",type=int,help="Knowledge result limit")
+    p.add_argument("--offset",type=int,default=0,help="Knowledge result offset for pagination")
+    p.add_argument("--depth",type=int,help="Knowledge traversal or diagram depth")
+    p.add_argument("--kind",choices=["class","module","objects","flow","impact"],help="Knowledge diagram kind")
+    p.add_argument("--category",help="Knowledge relationship category filter")
+    p.add_argument("--raw-relation",dest="raw_relation",help="Knowledge raw source relation filter")
+    p.add_argument("--categories",help="Comma-separated relationship categories for traversal")
+    p.add_argument("--fields",help="Comma-separated fields for concise search output")
+    p.add_argument("--ids-only",dest="ids_only",action="store_true",help="Search: return record IDs only")
+    p.add_argument("--include-structure",dest="include_structure",action="store_true",help="Traversal: include containment and documentation edges")
     p.add_argument("--all",dest="include_deleted",action="store_true",help="Include deleted records in search")
     args=p.parse_args(argv)
     try:
@@ -4379,7 +4388,11 @@ def main(argv=None):
                 decision=args.decision, status=args.status,
                 supersedes=args.supersedes, content=args.content, out=args.out,
                 limit=args.limit, include_deleted=args.include_deleted,
-                module=args.module)
+                module=args.module, offset=args.offset, depth=args.depth,
+                kind=args.kind, category=args.category,
+                raw_relation=args.raw_relation, categories=args.categories,
+                fields=args.fields, ids_only=args.ids_only,
+                include_structure=args.include_structure)
             print(json.dumps(payload,ensure_ascii=True,indent=2))
             return code
     except KeyboardInterrupt:

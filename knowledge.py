@@ -32,9 +32,12 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
 
-KNOWLEDGE_SCHEMA = "upi-knowledge/1"
+KNOWLEDGE_SCHEMA = "upi-knowledge/2"
+LEGACY_SCHEMAS = ("upi-knowledge/1",)
 KNOWLEDGE_DIR = Path("docs") / "architecture" / "knowledge"
 DICTIONARY_NAME = "DICTIONARY.json"
+INDEX_NAME = "INDEX.json"
+INDEX_SCHEMA = "upi-knowledge-index/1"
 
 RECORD_TYPES = (
     "repository", "module", "folder", "file", "namespace", "class", "interface",
@@ -47,6 +50,21 @@ RELATION_TYPES = (
     "instantiates", "depends-on", "reads", "writes", "persists", "registers",
     "documents", "modifies", "verifies", "resolves", "supersedes",
 )
+RELATION_CATEGORIES = {
+    "contains": "structure",
+    "documents": "knowledge", "verifies": "knowledge", "resolves": "knowledge",
+    "supersedes": "knowledge",
+    "calls": "call", "imports": "import", "references": "reference",
+    "implements": "inheritance", "inherits": "inheritance",
+    "instantiates": "instantiation", "depends-on": "dependency",
+    "reads": "data", "writes": "data", "persists": "data", "modifies": "data",
+    "registers": "registration",
+}
+RELATION_CATEGORY_VALUES = tuple(sorted(set(RELATION_CATEGORIES.values()) | {"http"}))
+HTTP_RELATIONS = {"CALLS_API_ENDPOINT", "CALLS_API_ROUTE", "ENDPOINT_TO_ACTION",
+                  "HOOK_TO_ENDPOINT", "API_CLIENT_TO_ENDPOINT"}
+DEPENDENCY_CATEGORIES = ("call", "http", "import", "reference", "dependency",
+                         "instantiation", "inheritance", "registration", "data")
 VERIFICATION_STATES = (
     "compiler-confirmed", "statically-extracted", "inferred", "unverified",
     "needs-verification",
@@ -76,14 +94,17 @@ VERIFICATION_RANK = {
 }
 CONFIDENCE_TO_STATE = {
     "compiler-confirmed": "compiler-confirmed",
+    "compiler-resolved": "compiler-confirmed",
     "statically-extracted": "statically-extracted",
     "inferred": "inferred",
 }
 EDGE_RELATION_MAP = {
     "CALLS_METHOD": "calls", "CALLS_TYPED_METHOD": "calls",
     "CALLS_IMPORTED_SYMBOL": "calls", "SERVICE_TO_REPOSITORY": "calls",
-    "ACTION_TO_SERVICE": "calls", "CALLS_API_ROUTE": "calls",
+    "ACTION_TO_SERVICE": "calls", "CALLS_FUNCTION": "calls",
+    "IMPORTS_SYMBOL": "imports", "CALLS_API_ROUTE": "calls",
     "CALLS_API_ENDPOINT": "calls", "ENDPOINT_TO_ACTION": "calls",
+    "API_CLIENT_TO_ENDPOINT": "calls",
     "COMPONENT_TO_HOOK": "calls", "HOOK_TO_ENDPOINT": "calls",
     "IMPORTS": "imports", "IMPLEMENTS_INTERFACE": "implements",
     "INHERITS": "inherits", "EXTENDS": "inherits",
@@ -204,13 +225,119 @@ def _evidence(kind, detail, confidence):
             "confidence": confidence}
 
 
-def _record_fingerprint(file_sha, record_type, name, source):
+def _record_fingerprint(file_sha, record_type, name, source, content=None):
+    """Identity fingerprint based on type, name and element content.
+
+    Source line numbers are deliberately excluded: a moved or reindented
+    element keeps its identity while a changed body changes the fingerprint.
+    """
+    if content:
+        payload = f"{record_type}:{name}:{content}"
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
     if not file_sha:
         return ""
-    start = (source or {}).get("start_line", 1)
-    end = (source or {}).get("end_line", start)
-    payload = f"{file_sha}:{record_type}:{name}:{start}:{end}"
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{file_sha}:{record_type}:{name}".encode("utf-8")).hexdigest()
+
+
+def _content_fingerprint(text, start, end, lines=None):
+    """Whitespace-normalised hash of an element's source body (no line numbers)."""
+    if not text:
+        return ""
+    lines = lines if lines is not None else text.splitlines()
+    start = max(1, int(start or 1))
+    end = max(start, int(end or start))
+    chunk = "\n".join(lines[start - 1:end])
+    normalized = re.sub(r"\s+", " ", chunk).strip()
+    if not normalized:
+        return ""
+    return hashlib.sha256(normalized.encode("utf-8", errors="replace")).hexdigest()
+
+
+_NAME_PATTERNS = {}
+
+
+def _name_pattern(name):
+    pattern = _NAME_PATTERNS.get(name)
+    if pattern is None:
+        pattern = re.compile(rf"(?<![\w$]){re.escape(str(name))}(?![\w$])")
+        if len(_NAME_PATTERNS) < 4096:
+            _NAME_PATTERNS[name] = pattern
+    return pattern
+
+
+def _name_free_fingerprint(text, start, end, name, lines=None):
+    """Body hash with the element's own identifier masked out.
+
+    A rename keeps this fingerprint stable, so identity can be reconciled from
+    content instead of from source line positions.
+    """
+    if not text or not name:
+        return ""
+    lines = lines if lines is not None else text.splitlines()
+    start = max(1, int(start or 1))
+    end = max(start, int(end or start))
+    chunk = "\n".join(lines[start - 1:end])
+    normalized = re.sub(r"\s+", " ", chunk).strip()
+    normalized = _name_pattern(name).sub("NAME", normalized)
+    if not normalized:
+        return ""
+    return hashlib.sha256(normalized.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _signature_params(signature):
+    """Normalised parameter-type key from a compiler signature, e.g. ``(Guid,Guid)``."""
+    match = re.search(r"\(([^)]*)\)", signature or "")
+    if not match:
+        return ""
+    types = []
+    for part in _split_top(match.group(1)):
+        cleaned = re.sub(r"\b(ref|out|in|params|this)\b", " ", part).strip()
+        cleaned = re.sub(r"=.*$", "", cleaned).strip()
+        pieces = cleaned.split()
+        if len(pieces) >= 2:
+            types.append("".join(pieces[:-1]).replace(" ", ""))
+        elif pieces:
+            types.append(pieces[0])
+    return ",".join(types)
+
+
+def _relation_category(relation, raw=None):
+    if raw and str(raw).upper() in HTTP_RELATIONS:
+        return "http"
+    return RELATION_CATEGORIES.get(relation, "other")
+
+
+def _compact_record(record):
+    """Drop absent optional fields; the reader restores documented defaults."""
+    optional_empty = ("aliases", "stale_links")
+    optional_none = ("signature", "kind_raw", "provider", "topic", "canonical_path",
+                     "namespace", "superseded_by", "renamed_from", "relocated_from",
+                     "current_fingerprint", "instance_kind", "type_name", "status",
+                     "rename_fingerprint")
+    compact = {}
+    for key, value in record.items():
+        if key in optional_empty and not value:
+            continue
+        if key in optional_none and value in (None, ""):
+            continue
+        if key == "identity_ambiguous" and not value:
+            continue
+        compact[key] = value
+    return compact
+
+
+def _normalise_record(record):
+    record.setdefault("aliases", [])
+    record.setdefault("evidence", [])
+    return record
+
+
+def _normalise_dictionary(dictionary):
+    if not isinstance(dictionary, dict):
+        return dictionary
+    for record in dictionary.get("records", []) or []:
+        _normalise_record(record)
+    return dictionary
 
 
 # ---------------------------------------------------------------------------
@@ -280,12 +407,278 @@ def dictionary_path(root):
     return Path(root) / KNOWLEDGE_DIR / DICTIONARY_NAME
 
 
+def index_path(root):
+    return Path(root) / KNOWLEDGE_DIR / INDEX_NAME
+
+
 def load(root):
-    return _read_json(dictionary_path(root))
+    return _normalise_dictionary(_read_json(dictionary_path(root)))
+
+
+def _serialize_dictionary(dictionary):
+    """Serialise with one record/relationship per line and byte offsets.
+
+    The format stays a single valid JSON document; offsets let small queries
+    read one record instead of parsing the whole dictionary.
+    """
+    records = dictionary.get("records", []) or []
+    relationships = dictionary.get("relationships", []) or []
+    rest = {key: value for key, value in dictionary.items()
+            if key not in ("records", "relationships")}
+    chunks = []
+    cursor = [0]
+    offsets = {}
+    bounds = {}
+
+    def add(text):
+        data = text.encode("utf-8")
+        chunks.append(data)
+        cursor[0] += len(data)
+
+    add("{\n")
+    keys = sorted(set(rest) | {"records", "relationships"})
+    for position, key in enumerate(keys):
+        tail = "," if position + 1 < len(keys) else ""
+        if key in ("records", "relationships"):
+            rows = records if key == "records" else relationships
+            add(f'  "{key}": ')
+            start = cursor[0]
+            add("[\n")
+            for row_index, row in enumerate(rows):
+                body = json.dumps(_compact_record(row), sort_keys=True,
+                                  ensure_ascii=False, separators=(",", ":"))
+                line = "    " + body
+                if row_index + 1 < len(rows):
+                    line += ","
+                start_of_body = cursor[0] + 4
+                add(line)
+                if key == "records":
+                    offsets[row["id"]] = [start_of_body, len(body.encode("utf-8"))]
+                if row_index + 1 < len(rows):
+                    add("\n")
+            add("\n  ]")
+            bounds[key] = [start, cursor[0]]
+            add(tail + "\n")
+            continue
+        value = json.dumps(rest[key], sort_keys=True, ensure_ascii=False,
+                           separators=(",", ":"))
+        add(f'  "{key}": {value}{tail}\n')
+    add("}\n")
+    return b"".join(chunks), offsets, bounds
+
+
+def _children_index(records):
+    children_map = {}
+    for record in records:
+        parent = record.get("parent_id")
+        if parent:
+            children_map.setdefault(parent, []).append(record["id"])
+    for value in children_map.values():
+        value.sort()
+    return children_map
 
 
 def _save(root, dictionary):
-    _write_json(dictionary_path(root), dictionary)
+    for rel in dictionary.get("relationships", []) or []:
+        rel.setdefault("category", _relation_category(
+            rel.get("type"), rel.get("relation_raw")))
+    data, offsets, bounds = _serialize_dictionary(dictionary)
+    path = dictionary_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+    index = {
+        "schema": INDEX_SCHEMA,
+        "revision": dictionary.get("revision"),
+        "generated_at": dictionary.get("generated_at") or _stamp(),
+        "dictionary_size": len(data),
+        "dictionary_mtime_ns": path.stat().st_mtime_ns,
+        "dictionary_sha256": hashlib.sha256(data).hexdigest(),
+        "records": bounds.get("records"),
+        "relationships": bounds.get("relationships"),
+        "record_offsets": offsets,
+        "children": _children_index(dictionary.get("records", []) or []),
+        "record_count": len(dictionary.get("records", []) or []),
+        "relationship_count": len(dictionary.get("relationships", []) or []),
+    }
+    target = index_path(root)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(json.dumps(index, sort_keys=True, ensure_ascii=False,
+                              separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(tmp, target)
+    _INDEX_CACHE.clear()
+
+
+_INDEX_CACHE = {}
+
+
+def _index_signature(root):
+    try:
+        dictionary = dictionary_path(root).stat()
+        index = index_path(root).stat()
+    except OSError:
+        return None
+    return (str(root), dictionary.st_mtime_ns, dictionary.st_size,
+            index.st_mtime_ns, index.st_size)
+
+
+class _SpanReader:
+    """Reads one byte range at a time so small queries never load the dictionary."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def read(self, span):
+        with open(self.path, "rb") as handle:
+            handle.seek(span[0])
+            return handle.read(span[1])
+
+
+def _read_index(root):
+    """Return ``(index, reader)`` when the sidecar matches the dictionary file."""
+    signature = _index_signature(root)
+    if signature is None:
+        return None
+    cached = _INDEX_CACHE.get(signature)
+    if cached is not None:
+        return cached
+    index = _read_json(index_path(root))
+    if not isinstance(index, dict) or index.get("schema") != INDEX_SCHEMA:
+        return None
+    dictionary = dictionary_path(root)
+    try:
+        stat = dictionary.stat()
+    except OSError:
+        return None
+    if stat.st_size != index.get("dictionary_size"):
+        return None
+    recorded_mtime = index.get("dictionary_mtime_ns")
+    if isinstance(recorded_mtime, int):
+        if stat.st_mtime_ns != recorded_mtime:
+            return None
+    else:
+        try:
+            data = dictionary.read_bytes()
+        except OSError:
+            return None
+        if hashlib.sha256(data).hexdigest() != index.get("dictionary_sha256"):
+            return None
+    reader = _SpanReader(dictionary)
+    _INDEX_CACHE.clear()
+    _INDEX_CACHE[signature] = (index, reader)
+    return index, reader
+
+
+def _section(index, reader, name):
+    span = index.get(name)
+    if not isinstance(span, list) or len(span) != 2:
+        return None
+    try:
+        chunk = reader.read(span).decode("utf-8")
+        value = json.loads(chunk)
+    except (UnicodeDecodeError, ValueError):
+        return None
+    return value if isinstance(value, list) else None
+
+
+def load_records(root):
+    cached = _read_index(root)
+    if cached:
+        rows = _section(cached[0], cached[1], "records")
+        if rows is not None:
+            return [_normalise_record(row) for row in rows]
+    dictionary = load(root) or {}
+    return dictionary.get("records", [])
+
+
+def load_relationships(root):
+    cached = _read_index(root)
+    if cached:
+        rows = _section(cached[0], cached[1], "relationships")
+        if rows is not None:
+            return rows
+    dictionary = load(root) or {}
+    return dictionary.get("relationships", [])
+
+
+def load_query_dictionary(root):
+    """Records and relationships only, without diagnostics/history payloads."""
+    cached = _read_index(root)
+    if cached:
+        records = _section(cached[0], cached[1], "records")
+        relationships = _section(cached[0], cached[1], "relationships")
+        if records is not None and relationships is not None:
+            return {"records": [_normalise_record(row) for row in records],
+                    "relationships": relationships}
+    return load(root) or {"records": [], "relationships": []}
+
+
+def get_record(root, record_id):
+    cached = _read_index(root)
+    if cached:
+        index, reader = cached
+        span = (index.get("record_offsets") or {}).get(record_id)
+        if isinstance(span, list) and len(span) == 2:
+            try:
+                body = reader.read(span).decode("utf-8")
+                return _normalise_record(json.loads(body))
+            except (UnicodeDecodeError, ValueError):
+                pass
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    return get(dictionary, record_id)
+
+
+def get_children(root, record_id, limit=200):
+    cached = _read_index(root)
+    if cached:
+        index, reader = cached
+        child_ids = (index.get("children") or {}).get(record_id)
+        offsets = index.get("record_offsets") or {}
+        if child_ids is not None:
+            rows = []
+            for child_id in child_ids:
+                span = offsets.get(child_id)
+                if not isinstance(span, list) or len(span) != 2:
+                    return children(load_query_dictionary(root), record_id, limit)
+                try:
+                    record = json.loads(reader.read(span).decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    return children(load_query_dictionary(root), record_id, limit)
+                rows.append(_normalise_record(record))
+            rows.sort(key=lambda record: (TYPE_ORDER.get(record["type"], 99),
+                                          record["name"]))
+            return [{"id": record["id"], "type": record["type"],
+                     "name": record["name"],
+                     "verification": record["verification_status"],
+                     "lifecycle": record["lifecycle_status"]}
+                    for record in rows[:limit]]
+    return children(load_query_dictionary(root), record_id, limit)
+
+
+def get_parents(root, record_id, limit=20):
+    chain = []
+    seen = {record_id}
+    current_id = record_id
+    while len(chain) < limit:
+        record = get_record(root, current_id)
+        if record is None:
+            break
+        parent_id = record.get("parent_id")
+        if not parent_id or parent_id in seen:
+            break
+        parent = get_record(root, parent_id)
+        if parent is None:
+            break
+        chain.append({"id": parent["id"], "type": parent["type"],
+                      "name": parent["name"]})
+        seen.add(parent_id)
+        current_id = parent_id
+    if not chain:
+        get_record(root, record_id)
+    return chain
 
 
 # ---------------------------------------------------------------------------
@@ -364,8 +757,10 @@ class _Builder:
         self.relationships = {}
         self.unresolved = []
         self.texts = {}
+        self.lines = {}
         self.files = {item["path"]: item for item in snapshot["files"]}
         self.by_file_name = {}
+        self.fq_suffix = {}
         self.type_records = {}
         self.module_records = {}
         self.namespace_records = {}
@@ -375,6 +770,13 @@ class _Builder:
         repo_name = _slug(root.name) or "repository"
         self.repo_id = f"repository:{repo_name}"
         self.repo_name = root.name
+
+    def line_cache(self, path, text):
+        cached = self.lines.get(path)
+        if cached is None:
+            cached = text.splitlines()
+            self.lines[path] = cached
+        return cached
 
     # -- record / relationship primitives --------------------------------
     def add(self, record):
@@ -406,6 +808,7 @@ class _Builder:
                 "from": from_id,
                 "type": relation,
                 "to": to_id,
+                "category": _relation_category(relation, relation_raw),
                 "description": _word_cap(description, REL_DESC_CAP),
                 "evidence": [evidence],
                 "verification": verification,
@@ -419,6 +822,8 @@ class _Builder:
             return
         if evidence not in existing["evidence"]:
             existing["evidence"] = (existing["evidence"] + [evidence])[:4]
+        if _relation_category(relation, relation_raw) == "http":
+            existing["category"] = "http"
         existing["verification"] = _best_verification(
             existing["verification"], verification)
         existing["source_revision"] = min(existing["source_revision"],
@@ -467,6 +872,7 @@ class _Builder:
         self._verifications()
         self._contains()
         self._graph_relationships()
+        self._module_dependencies()
         return self.snapshot["files"]
 
     def _repository(self):
@@ -568,7 +974,7 @@ class _Builder:
                 item.get("sha256") or "",
                 [_evidence("snapshot-file-index",
                            f"{kind} file from UPI snapshot", "statically-extracted")],
-                "statically-extracted", kind_raw=kind))
+                "statically-extracted", kind_raw=kind, namespace=namespace))
 
     def _declared_type(self, path, name, line):
         text = _text(self.root, path, self.cfg, self.texts)
@@ -625,6 +1031,10 @@ class _Builder:
                     record_type, raw = "component", "component"
                 source = _source(path, symbol.get("start_line", 1),
                                  symbol.get("end_line", symbol.get("start_line", 1)))
+                text = _text(self.root, path, self.cfg, self.texts)
+                lines = self.line_cache(path, text)
+                content = _content_fingerprint(text, source["start_line"],
+                                               source["end_line"], lines)
                 qname = symbol.get("fqname") or symbol.get("name")
                 key = qname
                 record_id = rid(record_type, f"{path}#{key}")
@@ -634,20 +1044,37 @@ class _Builder:
                     self._semantic_parent(symbol, item, fqmap), source,
                     item.get("module") or "unclassified",
                     _record_fingerprint(item.get("sha256"), record_type,
-                                        symbol.get("name"), source),
+                                        symbol.get("name"), source, content),
                     item.get("sha256") or "",
                     [_evidence("semantic-symbol",
                                f"{kind} from {symbol.get('provider')} provider",
                                "compiler-confirmed")],
                     "compiler-confirmed", kind_raw=raw,
                     signature=symbol.get("signature"),
-                    provider=symbol.get("provider"), fqname=qname)
+                    provider=symbol.get("provider"), fqname=qname,
+                    namespace=self.file_namespace.get(path),
+                    content_fingerprint=content,
+                    rename_fingerprint=_name_free_fingerprint(
+                        text, source["start_line"], source["end_line"],
+                        symbol.get("name"), lines))
                 record["qualified_name"] = qname or record["qualified_name"]
                 stored = self.add(record)
                 fqmap[qname] = record_id
+                parts = qname.split(".")
+                for size in range(1, len(parts) + 1):
+                    self.fq_suffix.setdefault(".".join(parts[-size:]), record_id)
                 self.by_file_name.setdefault((path, symbol.get("name")), []).append(stored)
                 if record_type in TYPE_RECORD_TYPES:
                     self.type_records.setdefault(symbol.get("name"), []).append(stored)
+
+        # overloads share a qualified name; disambiguate by parameter types
+        overload_groups = {}
+        for path, rows in semantic.items():
+            for symbol in rows:
+                if (symbol.get("kind") or "").lower() in ("method", "constructor"):
+                    overload_groups.setdefault(
+                        (path, symbol.get("fqname") or symbol.get("name")), []).append(
+                        symbol)
 
         # semantic methods and members
         for path in sorted(semantic):
@@ -663,22 +1090,45 @@ class _Builder:
                     "field" if kind == "field" else "method")
                 source = _source(path, symbol.get("start_line", 1),
                                  symbol.get("end_line", symbol.get("start_line", 1)))
+                text = _text(self.root, path, self.cfg, self.texts)
+                lines = self.line_cache(path, text)
+                content = _content_fingerprint(text, source["start_line"],
+                                               source["end_line"], lines)
                 qname = symbol.get("fqname") or symbol.get("name")
                 parent_id = self._semantic_parent(symbol, item, fqmap)
-                record_id = rid(record_type, f"{path}#{qname}")
+                param_key = _signature_params(symbol.get("signature"))
+                ambiguous = False
+                id_key = f"{path}#{qname}"
+                group = overload_groups.get((path, qname)) or []
+                if len(group) > 1:
+                    keys = [_signature_params(row.get("signature")) for row in group]
+                    if not param_key or keys.count(param_key) > 1:
+                        ambiguous = True
+                        id_key = (f"{path}#{qname}({param_key or 'args'})"
+                                  f"~{content[:8]}")
+                    else:
+                        id_key = f"{path}#{qname}({param_key})"
+                record_id = rid(record_type, id_key)
                 record = _record(
                     record_type, record_id, symbol.get("name"), qname,
                     self._member_description(record_type, symbol),
                     parent_id, source, item.get("module") or "unclassified",
                     _record_fingerprint(item.get("sha256"), record_type,
-                                        symbol.get("name"), source),
+                                        symbol.get("name"), source, content),
                     item.get("sha256") or "",
                     [_evidence("semantic-symbol",
                                f"{kind} from {symbol.get('provider')} provider",
                                "compiler-confirmed")],
-                    "compiler-confirmed",
+                    "needs-verification" if ambiguous else "compiler-confirmed",
                     signature=symbol.get("signature"),
-                    provider=symbol.get("provider"), fqname=qname)
+                    provider=symbol.get("provider"), fqname=qname,
+                    namespace=self.file_namespace.get(path),
+                    content_fingerprint=content,
+                    rename_fingerprint=_name_free_fingerprint(
+                        text, source["start_line"], source["end_line"],
+                        symbol.get("name"), lines),
+                    overload_key=param_key if len(group) > 1 else None,
+                    identity_ambiguous=ambiguous)
                 stored = self.add(record)
                 self.by_file_name.setdefault((path, symbol.get("name")), []).append(stored)
                 if record_type == "method":
@@ -703,6 +1153,10 @@ class _Builder:
                 if overlap is not None:
                     continue
                 source = _source(path, symbol["start_line"], symbol["end_line"])
+                text = _text(self.root, path, self.cfg, self.texts)
+                lines = self.line_cache(path, text)
+                content = _content_fingerprint(
+                    text, source["start_line"], source["end_line"], lines)
                 suffix = Path(path).suffix.lower()
                 if symbol["kind"] == "type":
                     record_type, raw = self._declared_type(path, symbol["name"],
@@ -727,12 +1181,19 @@ class _Builder:
                 else:
                     qname = symbol["name"]
                 record_id = rid(record_type, f"{path}#{qname}")
+                ambiguous = False
                 if record_id in self.records:
-                    index = 2
-                    while rid(record_type, f"{path}#{qname}~{index}") in self.records:
-                        index += 1
-                    record_id = rid(record_type, f"{path}#{qname}~{index}")
-                    qname = f"{qname}~{index}"
+                    # Duplicate declarations are disambiguated by body hash, not
+                    # by encounter order, so reordering does not change IDs.
+                    token = (content or _sha256_text(symbol["name"]))[:8]
+                    candidate = rid(record_type, f"{path}#{qname}~{token}")
+                    counter = 2
+                    while candidate in self.records:
+                        candidate = rid(record_type, f"{path}#{qname}~{token}-{counter}")
+                        counter += 1
+                    ambiguous = candidate.endswith(f"~{token}-2")
+                    qname = f"{qname}~{token}"
+                    record_id = candidate
                 parent_id = self.file_records.get(path, self.repo_id)
                 if record_type == "method" and enclosing is not None:
                     parent_id = self._heuristic_type_id(path, enclosing["name"])
@@ -745,11 +1206,17 @@ class _Builder:
                     record_type, record_id, symbol["name"], qname, description,
                     parent_id, source, item.get("module") or "unclassified",
                     _record_fingerprint(item.get("sha256"), record_type,
-                                        symbol["name"], source),
+                                        symbol["name"], source, content),
                     item.get("sha256") or "",
                     [_evidence("heuristic-symbol",
                                "declaration scan of indexed source", "inferred")],
-                    "inferred", kind_raw=raw)
+                    "needs-verification" if ambiguous else "inferred", kind_raw=raw,
+                    namespace=self.file_namespace.get(path),
+                    content_fingerprint=content,
+                    rename_fingerprint=_name_free_fingerprint(
+                        text, source["start_line"], source["end_line"],
+                        symbol["name"], lines),
+                    identity_ambiguous=ambiguous)
                 self.add(record)
                 self.by_file_name.setdefault((path, symbol["name"]), []).append(record)
                 if record_type in TYPE_RECORD_TYPES:
@@ -770,9 +1237,9 @@ class _Builder:
                 return fqmap[parent]
         containing = symbol.get("containing")
         if containing:
-            for key, value in fqmap.items():
-                if key == containing or key.endswith("." + containing):
-                    return value
+            parent = self.fq_suffix.get(containing)
+            if parent:
+                return parent
         return self.file_records.get(file_item["path"], self.repo_id)
 
     def _member_description(self, record_type, symbol):
@@ -789,7 +1256,7 @@ class _Builder:
         inner = match.group(1).strip()
         if not inner:
             return
-        for part in _split_top(inner)[:32]:
+        for position, part in enumerate(_split_top(inner)[:32]):
             cleaned = re.sub(r"^(?:ref|out|in|params|this)\s+", "", part.strip())
             typed = re.match(r"(.+?)\s+([A-Za-z_]\w*)(?:\s*=.*)?$", cleaned)
             if typed:
@@ -799,21 +1266,30 @@ class _Builder:
             else:
                 continue
             source = method_record.get("source") or _source(file_item["path"], 1, 1)
+            content = _sha256_text(f"{signature}:{position}:{name}")
             record = _record(
                 "parameter", rid("parameter", f"{method_record['id']}#{name}"),
                 name, f"{method_record['qualified_name']}({name})",
                 f"Parameter {name}" + (f" of type {type_name}." if type_name else "."),
                 method_record["id"], source,
                 file_item.get("module") or "unclassified",
-                _record_fingerprint(file_item.get("sha256"), "parameter", name, source),
+                _record_fingerprint(file_item.get("sha256"), "parameter", name, source,
+                                    content),
                 file_item.get("sha256") or "",
                 [_evidence("semantic-signature",
                            "compiler provider method signature", "compiler-confirmed")],
-                "compiler-confirmed", type_name=type_name)
+                "compiler-confirmed", type_name=type_name, position=position,
+                namespace=method_record.get("namespace"), content_fingerprint=content)
             self.add(record)
             self.by_file_name.setdefault((file_item["path"], name), []).append(record)
 
     def _members(self):
+        typed_by_path = {}
+        for record in self.records.values():
+            if record["type"] in TYPE_RECORD_TYPES:
+                record_path = (record.get("source") or {}).get("path")
+                if record_path:
+                    typed_by_path.setdefault(record_path, []).append(record)
         for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
             path = item["path"]
             for member in item.get("typed_members") or []:
@@ -821,15 +1297,15 @@ class _Builder:
                 line = member.get("line")
                 if not name or not line:
                     continue
-                lines = _text(self.root, path, self.cfg, self.texts).splitlines()
+                text = _text(self.root, path, self.cfg, self.texts)
+                lines = self.line_cache(path, text)
                 if not (1 <= line <= len(lines)):
                     continue
                 if not re.search(rf"\b{re.escape(name)}\s*(?:[;=]|\{{)", lines[line - 1]):
                     continue
                 parent = None
-                for record in self.records.values():
+                for record in typed_by_path.get(path, ()):
                     if (record["type"] in TYPE_RECORD_TYPES
-                            and (record.get("source") or {}).get("path") == path
                             and record["source"]["start_line"] <= line <= record["source"]["end_line"]):
                         if parent is None or (record["source"]["end_line"] - record["source"]["start_line"]
                                               < parent["source"]["end_line"] - parent["source"]["start_line"]):
@@ -839,17 +1315,23 @@ class _Builder:
                 if self.by_file_name.get((path, name)):
                     continue
                 source = _source(path, line, line)
+                content = _sha256_text(re.sub(r"\s+", " ", lines[line - 1]).strip())
                 record = _record(
                     "field", rid("field", f"{path}#{parent['qualified_name']}.{name}"),
                     name, f"{parent['qualified_name']}.{name}",
                     f"Field {name}" + (f" of type {member.get('type')}."
                                        if member.get("type") else "."),
                     parent["id"], source, item.get("module") or "unclassified",
-                    _record_fingerprint(item.get("sha256"), "field", name, source),
+                    _record_fingerprint(item.get("sha256"), "field", name, source,
+                                        content),
                     item.get("sha256") or "",
                     [_evidence("typed-member-scan",
                                "declaration heuristic, may include locals", "inferred")],
-                    "inferred", type_name=member.get("type"))
+                    "inferred", type_name=member.get("type"),
+                    namespace=self.file_namespace.get(path),
+                    content_fingerprint=content,
+                    rename_fingerprint=_name_free_fingerprint(text, line, line, name,
+                                                              lines))
                 self.add(record)
                 self.by_file_name.setdefault((path, name), []).append(record)
 
@@ -857,6 +1339,12 @@ class _Builder:
         pattern = re.compile(
             r"(?:(?P<var>[A-Za-z_$][\w$]*)\s*=\s*)?new\s+(?P<type>[A-Za-z_][\w.]*)"
             r"\s*(?:<[^;\n()]*>)?\s*\(")
+        scoped_by_path = {}
+        for record in self.records.values():
+            if record["type"] in ("method", "function", "component"):
+                record_path = (record.get("source") or {}).get("path")
+                if record_path:
+                    scoped_by_path.setdefault(record_path, []).append(record)
         for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
             path = item["path"]
             if Path(path).suffix.lower() not in (".cs", ".ts", ".tsx", ".js", ".jsx", ".py"):
@@ -864,39 +1352,49 @@ class _Builder:
             text = _text(self.root, path, self.cfg, self.texts)
             if not text:
                 continue
-            counters = Counter()
             for match in list(pattern.finditer(text))[:200]:
                 type_name = match.group("type").split(".")[-1]
                 line = text.count("\n", 0, match.start()) + 1
                 var = match.group("var")
-                counters[type_name] += 1
+                content = _sha256_text(re.sub(r"\s+", " ", match.group(0)).strip())
+                token = content[:8]
                 if var:
-                    key = f"{path}#{var}@{counters[type_name]}"
+                    key = f"{path}#{var}~{token}"
                     name = var
                 else:
-                    key = f"{path}#{type_name}~{counters[type_name]}"
+                    key = f"{path}#{type_name}~{token}"
                     name = f"{type_name} instance"
+                record_id = rid("object", key)
+                counter = 2
+                while record_id in self.records:
+                    record_id = rid("object", f"{key}-{counter}")
+                    counter += 1
                 parent = None
-                for record in self.records.values():
+                for record in scoped_by_path.get(path, ()):
                     if (record["type"] in ("method", "function", "component")
-                            and (record.get("source") or {}).get("path") == path
                             and record["source"]["start_line"] <= line <= record["source"]["end_line"]):
                         if parent is None or (record["source"]["end_line"] - record["source"]["start_line"]
                                               < parent["source"]["end_line"] - parent["source"]["start_line"]):
                             parent = record
                 source = _source(path, line, line)
                 record = _record(
-                    "object", rid("object", key), name,
-                    f"{parent['qualified_name'] if parent else Path(path).stem}.{name}@{line}",
+                    "object", record_id, name,
+                    f"{parent['qualified_name'] if parent else Path(path).stem}.{name}",
                     f"Static declaration of {type_name} at line {line}; not runtime evidence.",
                     parent["id"] if parent else self.file_records.get(path),
                     source, item.get("module") or "unclassified",
-                    _record_fingerprint(item.get("sha256"), "object", name, source),
+                    _record_fingerprint(item.get("sha256"), "object", name, source,
+                                        content),
                     item.get("sha256") or "",
                     [_evidence("instantiation-scan",
                                "source-text new expression", "statically-extracted")],
                     "statically-extracted", instance_kind="static-declaration",
-                    type_name=type_name)
+                    type_name=type_name,
+                    namespace=self.file_namespace.get(path),
+                    content_fingerprint=content,
+                    rename_fingerprint=_sha256_text(re.sub(
+                        rf"(?<![\w$]){re.escape(str(name))}(?![\w$])", "NAME",
+                        re.sub(r"\s+", " ", match.group(0)).strip())))
                 self.add(record)
                 target = self.resolve_type(type_name, preferred_file=path)
                 if target:
@@ -1111,6 +1609,41 @@ class _Builder:
                 _evidence("dependency-edge", detail, verification),
                 verification, relation_raw=raw)
 
+    def _module_dependencies(self):
+        pairs = {}
+        for rel in self.relationships.values():
+            if rel.get("category") not in DEPENDENCY_CATEGORIES:
+                continue
+            source = self.records.get(rel["from"])
+            target = self.records.get(rel["to"])
+            if not source or not target:
+                continue
+            from_module = source.get("module")
+            to_module = target.get("module")
+            if not from_module or not to_module or from_module == to_module:
+                continue
+            entry = pairs.setdefault((from_module, to_module),
+                                     {"count": 0, "states": set(), "types": Counter()})
+            entry["count"] += 1
+            entry["states"].add(rel["verification"])
+            entry["types"][rel["type"]] += 1
+        for (from_module, to_module), entry in sorted(pairs.items()):
+            states = entry["states"]
+            if states == {"compiler-confirmed"}:
+                verification = "compiler-confirmed"
+            elif "inferred" in states:
+                verification = "inferred"
+            else:
+                verification = "statically-extracted"
+            top = ", ".join(name for name, _count in entry["types"].most_common(3))
+            self.add_rel(
+                self.module_records[from_module], "depends-on",
+                self.module_records[to_module],
+                f"{top} ({entry['count']} edges)",
+                _evidence("module-edge-aggregation",
+                          f"{entry['count']} cross-module edges", verification),
+                verification)
+
 
 def _split_top(value):
     parts, depth, current = [], 0, []
@@ -1133,10 +1666,18 @@ def _split_top(value):
 # build / reconcile
 # ---------------------------------------------------------------------------
 def _tracked(record):
+    """Fields whose change means the record's knowledge changed.
+
+    Source line numbers and the file-level hash are intentionally excluded:
+    unrelated edits in the same file must not bump every record, and a moved
+    element with an unchanged body keeps its identity.
+    """
     return json.dumps({
         key: record.get(key) for key in
-        ("name", "qualified_name", "description", "parent_id", "module", "source",
-         "source_fingerprint", "fingerprint", "signature", "kind_raw")
+        ("name", "qualified_name", "description", "parent_id", "module",
+         "fingerprint", "content_fingerprint", "signature", "kind_raw",
+         "namespace", "type_name", "position", "overload_key",
+         "verification_status", "lifecycle_status")
     }, sort_keys=True)
 
 
@@ -1171,13 +1712,16 @@ def _unique_name_map(records, path):
 
 
 def _reconcile(previous, current, revision):
-    if not previous or previous.get("schema") != KNOWLEDGE_SCHEMA:
+    if not previous or previous.get("schema") not in (KNOWLEDGE_SCHEMA, *LEGACY_SCHEMAS):
         return current
+    legacy = previous.get("schema") in LEGACY_SCHEMAS
     prev_records = {record["id"]: record for record in previous.get("records", [])}
     cur_records = {record["id"]: record for record in current.get("records", [])}
     remap = {}
     current_remap = {}
     used = set()
+    pending_ambiguous = set()
+    stats = {"renamed": 0, "relocated": 0, "ambiguous_identity": 0}
 
     # 1. file renames: identical content fingerprint, different path
     prev_files = sorted((rec for rec in prev_records.values() if rec["type"] == "file"),
@@ -1206,40 +1750,108 @@ def _reconcile(previous, current, revision):
             if new_symbol and new_symbol["id"] != old_symbol["id"]:
                 remap.setdefault(old_symbol["id"], new_symbol["id"])
 
-    # 2. symbol renames inside an unchanged path: same type and source range
-    for path in sorted({(rec.get("source") or {}).get("path")
-                        for rec in prev_records.values() if rec.get("source")}):
-        if not path:
-            continue
-        old_rows = [rec for rec in prev_records.values()
-                    if rec["type"] in SYMBOL_TYPES
-                    and (rec.get("source") or {}).get("path") == path
-                    and rec["id"] not in cur_records]
-        new_rows = [rec for rec in cur_records.values()
-                    if rec["type"] in SYMBOL_TYPES
-                    and (rec.get("source") or {}).get("path") == path
-                    and rec["id"] not in prev_records and rec["id"] not in used]
-        for old in sorted(old_rows, key=lambda rec: rec["id"]):
-            source = old.get("source") or {}
-            candidates = [rec for rec in new_rows
-                          if rec["type"] == old["type"]
-                          and (rec.get("source") or {}).get("start_line") == source.get("start_line")
-                          and (rec.get("source") or {}).get("end_line") == source.get("end_line")]
-            if len(candidates) != 1:
-                continue
-            new = candidates[0]
-            if old["id"] in cur_records:
-                continue
-            used.add(new["id"])
-            candidate_id = new["id"]
-            del cur_records[candidate_id]
-            new["id"] = old["id"]
-            current_remap[candidate_id] = old["id"]
+    def _preserve(old, new, reason):
+        used.add(new["id"])
+        candidate_id = new["id"]
+        del cur_records[candidate_id]
+        new["id"] = old["id"]
+        current_remap[candidate_id] = old["id"]
+        old_path = (old.get("source") or {}).get("path")
+        if (old.get("name") == new.get("name")
+                and old_path == (new.get("source") or {}).get("path")
+                and old.get("content_fingerprint") == new.get("content_fingerprint")):
+            # Same element whose key encoding changed between revisions: the
+            # identity is carried, not renamed.
+            reason = "carried"
+        if reason == "relocated":
+            new["relocated_from"] = old_path
+            stats["relocated"] += 1
+        elif reason == "renamed":
             new["renamed_from"] = old["name"]
-            new["aliases"] = sorted(set((old.get("aliases") or []) + [old["name"]]))
-            _carry_identity(new, old)
-            cur_records[old["id"]] = new
-            new_rows.remove(new)
+            stats["renamed"] += 1
+        new["aliases"] = sorted(set((old.get("aliases") or []) + [old["name"]]))
+        _carry_identity(new, old)
+        cur_records[old["id"]] = new
+        return new
+
+    # 2. symbol identity by content, never by source line alone.
+    old_symbols = sorted((rec for rec in prev_records.values()
+                          if rec["type"] in SYMBOL_TYPES and rec["id"] not in cur_records),
+                         key=lambda rec: rec["id"])
+    new_symbols = [rec for rec in cur_records.values()
+                   if rec["type"] in SYMBOL_TYPES
+                   and rec["id"] not in prev_records and rec["id"] not in used]
+    by_fingerprint = {}
+    for record in new_symbols:
+        if record.get("fingerprint"):
+            by_fingerprint.setdefault((record["type"], record["fingerprint"]),
+                                      []).append(record)
+    for old in old_symbols:
+        if old["id"] in cur_records:
+            continue
+        fingerprint = old.get("fingerprint")
+        if not fingerprint:
+            continue
+        candidates = [rec for rec in by_fingerprint.get((old["type"], fingerprint), [])
+                      if rec["id"] not in used]
+        old_path = (old.get("source") or {}).get("path")
+        same_path = [rec for rec in candidates
+                     if (rec.get("source") or {}).get("path") == old_path]
+        if len(same_path) == 1:
+            _preserve(old, same_path[0], "renamed")
+        elif len(candidates) == 1:
+            _preserve(old, candidates[0], "relocated")
+        elif candidates:
+            pending_ambiguous.update(rec["id"] for rec in candidates)
+
+    # 2b. changed body with unchanged name and parent: keep the identity when
+    # exactly one candidate exists; ambiguous matches require verification.
+    remaining_old = [rec for rec in old_symbols if rec["id"] not in cur_records]
+    remaining_new = [rec for rec in cur_records.values()
+                     if rec["type"] in SYMBOL_TYPES and rec["id"] not in prev_records
+                     and rec["id"] not in used]
+    for old in remaining_old:
+        candidates = [rec for rec in remaining_new
+                      if rec["type"] == old["type"]
+                      and rec["name"] == old["name"]
+                      and rec.get("parent_id") == old.get("parent_id")]
+        if len(candidates) == 1:
+            _preserve(old, candidates[0], "renamed")
+        elif candidates:
+            pending_ambiguous.update(rec["id"] for rec in candidates)
+
+    # 2c. renamed element with an otherwise unchanged body: reconcile from the
+    # name-free content fingerprint, never from the source line.
+    remaining_old = [rec for rec in old_symbols if rec["id"] not in cur_records]
+    by_rename = {}
+    for record in cur_records.values():
+        if (record["type"] in SYMBOL_TYPES and record["id"] not in prev_records
+                and record["id"] not in used and record.get("rename_fingerprint")):
+            by_rename.setdefault((record["type"], record["rename_fingerprint"]),
+                                 []).append(record)
+    for old in remaining_old:
+        key = (old["type"], old.get("rename_fingerprint"))
+        if not key[1]:
+            continue
+        candidates = [rec for rec in by_rename.get(key, []) if rec["id"] not in used]
+        old_path = (old.get("source") or {}).get("path")
+        same_path = [rec for rec in candidates
+                     if (rec.get("source") or {}).get("path") == old_path]
+        if len(same_path) == 1:
+            _preserve(old, same_path[0], "renamed")
+        elif len(candidates) == 1:
+            _preserve(old, candidates[0], "relocated")
+        elif candidates:
+            pending_ambiguous.update(rec["id"] for rec in candidates)
+
+    # 2d. only candidates that no identity proof claimed remain ambiguous
+    ambiguous_records = [cur_records[record_id]
+                         for record_id in sorted(pending_ambiguous)
+                         if record_id in cur_records]
+    for record in ambiguous_records:
+        record["identity_ambiguous"] = True
+        record["verification_status"] = "needs-verification"
+    stats["ambiguous_identity"] = len(ambiguous_records)
 
     # 3. carry identity and revisions
     for record_id, record in cur_records.items():
@@ -1258,6 +1870,29 @@ def _reconcile(previous, current, revision):
         else:
             record["updated_revision"] = previous_record.get("updated_revision") or revision
 
+    # 3b. parameters follow the preserved identity of their method
+    for record in list(cur_records.values()):
+        if record["type"] != "parameter":
+            continue
+        old_id = record["id"]
+        parent = record.get("parent_id")
+        if not parent:
+            continue
+        expected = rid("parameter", f"{parent}#{record['name']}")
+        if expected == old_id or expected not in prev_records or expected in cur_records:
+            continue
+        del cur_records[old_id]
+        record["id"] = expected
+        current_remap[old_id] = expected
+        record["aliases"] = sorted(set((record.get("aliases") or []) + [old_id]))
+        previous_record = prev_records[expected]
+        _carry_identity(record, previous_record)
+        record["created_revision"] = previous_record.get("created_revision") or revision
+        record["updated_revision"] = (revision
+                                      if _tracked(record) != _tracked(previous_record)
+                                      else previous_record.get("updated_revision") or revision)
+        cur_records[expected] = record
+
     # 4. persistent knowledge survives discovery gaps
     for record_id, record in prev_records.items():
         if record["type"] not in PERSISTENT_KNOWLEDGE or record_id in cur_records:
@@ -1268,7 +1903,7 @@ def _reconcile(previous, current, revision):
             carried["updated_revision"] = revision
         cur_records[record_id] = carried
 
-    # 5. merge relationships, remap endpoints, verify fingerprints
+    # 5. merge relationships, remap endpoints, verify content fingerprints
     current_rels = {}
     for rel in current.get("relationships", []):
         carried = dict(rel)
@@ -1298,12 +1933,18 @@ def _reconcile(previous, current, revision):
         carried["to"] = to_id
         target = cur_records[to_id]
         expected = carried.get("verified_fingerprint")
-        if expected and target.get("source_fingerprint") and target["source_fingerprint"] != expected:
-            carried["verification"] = "needs-verification"
-            carried["current_fingerprint"] = target["source_fingerprint"]
-            origin = cur_records.get(from_id)
-            if origin:
-                _mark_needs_verification(origin, to_id, "linked source changed")
+        current_fingerprint = target.get("fingerprint") or target.get("source_fingerprint")
+        if expected and current_fingerprint and current_fingerprint != expected:
+            if legacy:
+                # one-time migration from file-hash links: re-baseline instead
+                # of flagging every historical report for review.
+                carried["verified_fingerprint"] = current_fingerprint
+            else:
+                carried["verification"] = "needs-verification"
+                carried["current_fingerprint"] = current_fingerprint
+                origin = cur_records.get(from_id)
+                if origin:
+                    _mark_needs_verification(origin, to_id, "linked source changed")
         current_rels[key] = carried
 
     # 6. drop dangling relationships from the freshly built set
@@ -1327,10 +1968,16 @@ def _reconcile(previous, current, revision):
         "remapped": len(remap),
         "removed_source_records": len(removed),
         "invalidated_relationships": max(0, len(previous.get("relationships", [])) - len(current_rels)),
+        "renamed_symbols": stats["renamed"],
+        "relocated_symbols": stats["relocated"],
+        "ambiguous_identity": stats["ambiguous_identity"],
+        "legacy_migrated": legacy,
     }
     current["records"] = sorted(cur_records.values(), key=lambda rec: rec["id"])
     current["relationships"] = sorted(current_rels.values(),
                                       key=lambda rel: (rel["from"], rel["type"], rel["to"]))
+    current.setdefault("diagnostics", {})["identity_ambiguous"] = sum(
+        1 for rec in cur_records.values() if rec.get("identity_ambiguous"))
     return current
 
 
@@ -1357,6 +2004,11 @@ def _assemble(root, snapshot, revision, previous=None):
             "record_counts": dict(Counter(rec["type"] for rec in builder.records.values())),
             "relationship_counts": dict(Counter(rel["type"]
                                                 for rel in builder.relationships.values())),
+            "relationship_categories": dict(Counter(
+                rel.get("category") or _relation_category(rel["type"], rel.get("relation_raw"))
+                for rel in builder.relationships.values())),
+            "identity_ambiguous": sum(1 for rec in builder.records.values()
+                                      if rec.get("identity_ambiguous")),
         },
         "history": [],
         "reconciliation": {},
@@ -1402,12 +2054,18 @@ def _tier(record):
     return 2
 
 
-def search(dictionary, query=None, record_type=None, limit=20, include_deleted=False):
+SEARCH_FIELDS = ("id", "type", "name", "qualified_name", "description", "score",
+                 "verification", "lifecycle", "historical", "source", "module",
+                 "namespace")
+
+
+def _search_rows(records, query=None, record_type=None, include_deleted=False):
     terms = _terms(query or "")
     if not terms and not record_type:
         raise ValueError("search requires --query or --type")
+    needle = (query or "").strip().lower()
     results = []
-    for record in dictionary.get("records", []):
+    for record in records:
         if record_type and record["type"] != record_type:
             continue
         if record["lifecycle_status"] == "deleted" and not include_deleted:
@@ -1417,6 +2075,10 @@ def search(dictionary, query=None, record_type=None, limit=20, include_deleted=F
             " ".join(record.get("aliases") or []),
         ]).lower()
         score = 0
+        if needle and needle == record["id"].lower():
+            score += 30
+        elif needle and needle in record["id"].lower():
+            score += 6
         for term in terms:
             name = record["name"].lower()
             if name == term:
@@ -1434,22 +2096,58 @@ def search(dictionary, query=None, record_type=None, limit=20, include_deleted=F
         results.append((_tier(record), -score, TYPE_ORDER.get(record["type"], 99),
                         record["name"].lower(), record["id"], record))
     results.sort(key=lambda row: row[:5])
+    return [(record, -negative) for _tier_value, negative, _order, _name, _id, record
+            in results]
+
+
+def search(dictionary, query=None, record_type=None, limit=20, include_deleted=False):
+    rows = _search_rows(dictionary.get("records", []), query, record_type,
+                        include_deleted)
     payload = []
-    for tier, negative, _type_order, _name, _id, record in results[:max(1, limit)]:
+    for record, score in rows[:max(1, limit)]:
         payload.append({
             "id": record["id"],
             "type": record["type"],
             "name": record["name"],
             "qualified_name": record["qualified_name"],
             "description": record.get("description"),
-            "score": -negative,
+            "score": score,
             "verification": record["verification_status"],
             "lifecycle": record["lifecycle_status"],
             "historical": record["lifecycle_status"] != "active",
             "source": record.get("source"),
             "module": record.get("module"),
+            "namespace": record.get("namespace"),
         })
     return payload
+
+
+def search_page(dictionary, query=None, record_type=None, limit=20, offset=0,
+                include_deleted=False, fields=None, ids_only=False):
+    rows = _search_rows(dictionary.get("records", []), query, record_type,
+                        include_deleted)
+    total = len(rows)
+    offset = max(0, int(offset or 0))
+    window = rows[offset:offset + max(1, int(limit or 20))]
+    if ids_only:
+        return {"ids": [record["id"] for record, _score in window], "total": total,
+                "offset": offset, "limit": limit, "count": len(window)}
+    keys = tuple(fields) if fields else SEARCH_FIELDS
+    results = []
+    for record, score in window:
+        item = {
+            "id": record["id"], "type": record["type"], "name": record["name"],
+            "qualified_name": record["qualified_name"],
+            "description": record.get("description"), "score": score,
+            "verification": record["verification_status"],
+            "lifecycle": record["lifecycle_status"],
+            "historical": record["lifecycle_status"] != "active",
+            "source": record.get("source"), "module": record.get("module"),
+            "namespace": record.get("namespace"),
+        }
+        results.append({key: item[key] for key in keys if key in item})
+    return {"results": results, "total": total, "offset": offset, "limit": limit,
+            "count": len(results)}
 
 
 def get(dictionary, record_id):
@@ -1485,12 +2183,27 @@ def parents(dictionary, record_id, limit=20):
     return chain
 
 
-def relationships(dictionary, record_id, direction="both", relation=None, limit=500):
+def _relation_matches(rel, relation=None, category=None, raw_relation=None):
+    if relation and rel["type"] != relation:
+        return False
+    if category and (rel.get("category") or _relation_category(
+            rel["type"], rel.get("relation_raw"))) != category:
+        return False
+    if raw_relation and str(rel.get("relation_raw") or "").upper() != str(
+            raw_relation).upper():
+        return False
+    return True
+
+
+def relationships(dictionary, record_id, direction="both", relation=None, limit=500,
+                  category=None, raw_relation=None, offset=0):
     get(dictionary, record_id)
+    if direction not in ("out", "in", "both"):
+        raise ValueError("direction must be out, in or both")
     records = _index(dictionary)
     rows = []
     for rel in dictionary.get("relationships", []):
-        if relation and rel["type"] != relation:
+        if not _relation_matches(rel, relation, category, raw_relation):
             continue
         outgoing = rel["from"] == record_id
         incoming = rel["to"] == record_id
@@ -1498,14 +2211,14 @@ def relationships(dictionary, record_id, direction="both", relation=None, limit=
             continue
         if direction == "in" and not incoming:
             continue
-        if direction not in ("out", "in", "both"):
-            raise ValueError("direction must be out, in or both")
         if not outgoing and not incoming:
             continue
         other = records.get(rel["to"] if outgoing else rel["from"])
         rows.append({
             "id": rel["id"],
             "type": rel["type"],
+            "category": rel.get("category") or _relation_category(
+                rel["type"], rel.get("relation_raw")),
             "direction": "out" if outgoing else "in",
             "from": rel["from"],
             "to": rel["to"],
@@ -1517,18 +2230,167 @@ def relationships(dictionary, record_id, direction="both", relation=None, limit=
         })
     rows.sort(key=lambda row: (row["type"], row["direction"], row["other"]["id"]
                                if row["other"] else ""))
-    return rows[:limit]
+    offset = max(0, int(offset or 0))
+    return rows[offset:offset + limit]
 
 
-def related_docs(dictionary, record_id, limit=50):
+def _node(record, depth=None):
+    node = {
+        "id": record["id"], "type": record["type"], "name": record["name"],
+        "module": record.get("module"),
+        "verification": record.get("verification_status"),
+        "lifecycle": record.get("lifecycle_status"),
+    }
+    if depth is not None:
+        node["depth"] = depth
+    return node
+
+
+def _walk(dictionary, start, depth=1, direction="out", relation=None, category=None,
+          raw_relation=None, categories=None, limit=200, include_structure=False):
+    """Deterministic breadth-first traversal over typed relationships."""
+    records = _index(dictionary)
+    if direction not in ("out", "in", "both"):
+        raise ValueError("direction must be out, in or both")
+    allowed = set(categories) if categories else None
+    adjacency = {}
+    edges = []
+    for rel in dictionary.get("relationships", []):
+        if not _relation_matches(rel, relation, category, raw_relation):
+            continue
+        rel_category = rel.get("category") or _relation_category(
+            rel["type"], rel.get("relation_raw"))
+        if allowed is not None and rel_category not in allowed:
+            continue
+        if not include_structure and rel_category in ("structure", "knowledge"):
+            continue
+        if direction in ("out", "both"):
+            adjacency.setdefault(rel["from"], []).append((rel["to"], rel))
+        if direction in ("in", "both"):
+            adjacency.setdefault(rel["to"], []).append((rel["from"], rel))
+    for value in adjacency.values():
+        value.sort(key=lambda item: (item[0], item[1]["type"]))
+    seen = {start}
+    nodes = [_node(records[start], 0)] if start in records else []
+    queue = [(start, 0)]
+    truncated = False
+    while queue:
+        current, level = queue.pop(0)
+        if level >= depth:
+            continue
+        for other_id, rel in adjacency.get(current, []):
+            edges.append({
+                "from": rel["from"], "to": rel["to"], "type": rel["type"],
+                "category": rel.get("category") or _relation_category(
+                    rel["type"], rel.get("relation_raw")),
+                "verification": rel["verification"],
+                "raw": rel.get("relation_raw"),
+            })
+            if other_id in seen:
+                continue
+            seen.add(other_id)
+            record = records.get(other_id)
+            if record is not None:
+                nodes.append(_node(record, level + 1))
+            if len(nodes) >= limit:
+                truncated = True
+                queue = []
+                break
+            queue.append((other_id, level + 1))
+    return {"root": start, "depth": depth, "direction": direction,
+            "nodes": nodes, "edges": edges, "truncated": truncated}
+
+
+def traverse(dictionary, record_id, depth=1, direction="out", relation=None,
+             category=None, raw_relation=None, categories=None, limit=200,
+             include_structure=False):
+    get(dictionary, record_id)
+    return _walk(dictionary, record_id, depth=depth, direction=direction,
+                 relation=relation, category=category, raw_relation=raw_relation,
+                 categories=categories, limit=limit,
+                 include_structure=include_structure)
+
+
+def impact(dictionary, record_id, depth=3, limit=300):
+    """Transitive incoming dependencies: what a change to the record may affect."""
+    record = get(dictionary, record_id)
+    walk = _walk(dictionary, record_id, depth=depth, direction="in",
+                 categories=DEPENDENCY_CATEGORIES, limit=limit,
+                 include_structure=False)
+    affected = [node for node in walk["nodes"] if node["id"] != record_id]
+    modules = Counter(node.get("module") or "unclassified" for node in affected)
+    files = sorted({(node["id"] if node["type"] == "file" else None)
+                    for node in affected if node["type"] == "file"})
+    docs = related_docs(dictionary, record_id, limit=20)
+    docs.extend(related_docs(dictionary, record_id, limit=20, incoming=False))
+    unique_docs = {}
+    for item in docs:
+        unique_docs.setdefault(item["id"], item)
+    return {
+        "root": _node(record),
+        "depth": depth,
+        "affected": affected,
+        "affected_total": len(affected),
+        "modules": [{"module": name, "records": count}
+                    for name, count in modules.most_common()],
+        "files": files,
+        "documents": sorted(unique_docs.values(), key=lambda item: item["id"]),
+        "relationships": walk["edges"],
+        "truncated": walk["truncated"],
+    }
+
+
+def http_edges(dictionary, limit=200, offset=0):
+    records = _index(dictionary)
+    rows = []
+    for rel in dictionary.get("relationships", []):
+        category = rel.get("category") or _relation_category(
+            rel["type"], rel.get("relation_raw"))
+        if category != "http":
+            continue
+        source = records.get(rel["from"]) or {}
+        target = records.get(rel["to"]) or {}
+        rows.append({
+            "id": rel["id"], "from": rel["from"], "to": rel["to"],
+            "from_name": source.get("name"), "to_name": target.get("name"),
+            "from_module": source.get("module"), "to_module": target.get("module"),
+            "raw": rel.get("relation_raw"), "verification": rel["verification"],
+            "evidence": rel.get("evidence"),
+        })
+    rows.sort(key=lambda row: (row["from"], row["to"]))
+    offset = max(0, int(offset or 0))
+    return {"total": len(rows), "edges": rows[offset:offset + limit]}
+
+
+def context(dictionary, record_id, depth=1, limit=50):
+    record = get(dictionary, record_id)
+    return {
+        "record": {key: record.get(key) for key in
+                   ("id", "type", "name", "qualified_name", "description",
+                    "verification_status", "lifecycle_status", "source", "module",
+                    "namespace")},
+        "parents": parents(dictionary, record_id, limit=depth + 5),
+        "children": children(dictionary, record_id, limit=limit),
+        "relationships": relationships(dictionary, record_id, limit=limit),
+        "documents": related_docs(dictionary, record_id, limit=20),
+        "neighbours": _walk(dictionary, record_id, depth=depth, direction="out",
+                            limit=limit)["nodes"][1:],
+    }
+
+
+def related_docs(dictionary, record_id, limit=50, incoming=True):
     get(dictionary, record_id)
     records = _index(dictionary)
     rows = []
     for rel in dictionary.get("relationships", []):
         if rel["type"] != "documents":
             continue
-        source = records.get(rel["from"])
-        if source and source["type"] in KNOWLEDGE_RECORD_TYPES and rel["to"] == record_id:
+        if incoming:
+            endpoint_id = rel["from"] if rel["to"] == record_id else None
+        else:
+            endpoint_id = rel["to"] if rel["from"] == record_id else None
+        source = records.get(endpoint_id) if endpoint_id else None
+        if source and source["type"] in KNOWLEDGE_RECORD_TYPES:
             rows.append({
                 "id": source["id"], "type": source["type"], "name": source["name"],
                 "path": (source.get("source") or {}).get("path"),
@@ -1536,13 +2398,16 @@ def related_docs(dictionary, record_id, limit=50):
                 "verification": rel["verification"],
             })
     rows.sort(key=lambda row: (row["lifecycle"] != "active", row["id"]))
-    return rows[:limit]
+    unique = {}
+    for row in rows:
+        unique.setdefault(row["id"], row)
+    return list(unique.values())[:limit]
 
 
-def location(dictionary, record_id, root=None):
-    record = get(dictionary, record_id)
+def _location_payload(record, root=None):
     source = record.get("source")
-    payload = {"id": record_id, "source": source,
+    payload = {"id": record["id"], "source": source,
+               "content_fingerprint": record.get("content_fingerprint"),
                "source_fingerprint": record.get("source_fingerprint"),
                "verified_current": None}
     if root and source and source.get("path") and source["path"] != ".":
@@ -1554,19 +2419,19 @@ def location(dictionary, record_id, root=None):
     return payload
 
 
+def location(dictionary, record_id, root=None):
+    return _location_payload(get(dictionary, record_id), root)
+
+
+def location_for(root, record_id):
+    return _location_payload(get_record(root, record_id), root)
+
+
 def _mermaid(name):
     return re.sub(r"[^A-Za-z0-9_]", "_", str(name))[:60] or "X"
 
 
-def diagram(dictionary, module=None, max_nodes=25):
-    records = [record for record in dictionary.get("records", [])
-               if record["type"] in TYPE_RECORD_TYPES
-               and record["lifecycle_status"] != "deleted"
-               and (not module or record.get("module") == module)]
-    records.sort(key=lambda record: (TYPE_ORDER.get(record["type"], 99),
-                                     record["qualified_name"], record["id"]))
-    records = records[:max_nodes]
-    ids = {record["id"] for record in records}
+def _labels(records):
     labels = {}
     used = Counter()
     for record in records:
@@ -1575,6 +2440,12 @@ def diagram(dictionary, module=None, max_nodes=25):
         if used[label] > 1:
             label = f"{label}_{used[label]}"
         labels[record["id"]] = label
+    return labels
+
+
+def _class_diagram(records, relationships, relation=None):
+    ids = {record["id"] for record in records}
+    labels = _labels(records)
     lines = ["classDiagram"]
     for record in records:
         lines.append(f"  class {labels[record['id']]} {{")
@@ -1584,14 +2455,96 @@ def diagram(dictionary, module=None, max_nodes=25):
             lines.append("    <<component>>")
         lines.append("  }")
         lines.append(f"  %% {record['id']}")
-    for rel in dictionary.get("relationships", []):
+    for rel in relationships:
         if rel["type"] not in ("implements", "inherits"):
+            continue
+        if relation and rel["type"] != relation:
             continue
         if rel["from"] not in ids or rel["to"] not in ids:
             continue
         arrow = "<|.." if rel["type"] == "implements" else "<|--"
         lines.append(f"  {labels[rel['to']]} {arrow} {labels[rel['from']]} : {rel['type']}")
     return "\n".join(lines) + "\n"
+
+
+def _flowchart(records, edges, relation=None, direction="LR"):
+    ids = {record["id"] for record in records}
+    labels = _labels(records)
+    lines = [f"flowchart {direction}"]
+    for record in records:
+        display = f"{record['name']}\\n{record['type']}"
+        lines.append(f'  {labels[record["id"]]}["{display}"]')
+    seen = set()
+    for edge in edges:
+        if relation and edge["type"] != relation and edge.get("category") != relation:
+            continue
+        if edge["from"] not in ids or edge["to"] not in ids:
+            continue
+        key = (edge["from"], edge["to"], edge["type"])
+        if key in seen:
+            continue
+        seen.add(key)
+        lines.append(f'  {labels[edge["from"]]} -->|{edge["type"]}| '
+                     f'{labels[edge["to"]]}')
+    return "\n".join(lines) + "\n"
+
+
+def diagram(dictionary, module=None, max_nodes=25, kind="class", record_id=None,
+            relation=None, depth=2, direction="out"):
+    """Generate a Mermaid diagram on demand from records and relationships."""
+    records_by_id = _index(dictionary)
+    if record_id:
+        get(dictionary, record_id)
+    relationships = dictionary.get("relationships", [])
+    if kind == "class":
+        selected = [record for record in records_by_id.values()
+                    if record["type"] in TYPE_RECORD_TYPES
+                    and record["lifecycle_status"] != "deleted"
+                    and (not module or record.get("module") == module)]
+        if record_id:
+            walk = _walk(dictionary, record_id, depth=depth, direction="both",
+                         include_structure=True, limit=max_nodes * 4)
+            keep = {node["id"] for node in walk["nodes"]
+                    if records_by_id.get(node["id"], {}).get("type") in TYPE_RECORD_TYPES}
+            keep.add(record_id)
+            selected = [records_by_id[item] for item in keep if item in records_by_id]
+        selected.sort(key=lambda record: (TYPE_ORDER.get(record["type"], 99),
+                                          record["qualified_name"], record["id"]))
+        return _class_diagram(selected[:max_nodes], relationships, relation)
+    if kind == "module":
+        selected = [record for record in records_by_id.values()
+                    if record["type"] == "module"
+                    and (not module or record["name"] == module)]
+        selected.sort(key=lambda record: record["id"])
+        edges = [rel for rel in relationships if rel["type"] == "depends-on"]
+        return _flowchart(selected[:max_nodes], edges, relation)
+    if kind == "objects":
+        selected = [record for record in records_by_id.values()
+                    if record["type"] == "object"
+                    and record["lifecycle_status"] != "deleted"
+                    and (not module or record.get("module") == module)]
+        edges = [rel for rel in relationships if rel["type"] == "instantiates"]
+        target_ids = {edge["to"] for edge in edges
+                      if edge["from"] in {record["id"] for record in selected}}
+        selected += [records_by_id[item] for item in sorted(target_ids)
+                     if item in records_by_id
+                     and records_by_id[item]["type"] in TYPE_RECORD_TYPES]
+        selected.sort(key=lambda record: record["id"])
+        return _flowchart(selected[:max_nodes], edges, relation)
+    if kind in ("flow", "impact"):
+        if not record_id:
+            raise ValueError(f"diagram kind {kind} requires --id")
+        categories = (("call", "http", "instantiation", "inheritance", "import",
+                       "reference", "dependency") if kind == "flow"
+                      else DEPENDENCY_CATEGORIES)
+        direction_edges = "out" if kind == "flow" else "in"
+        walk = _walk(dictionary, record_id, depth=depth, direction=direction_edges,
+                     categories=categories, limit=max_nodes)
+        selected = [records_by_id[node["id"]] for node in walk["nodes"]
+                    if node["id"] in records_by_id]
+        selected.sort(key=lambda record: record["id"])
+        return _flowchart(selected[:max_nodes], walk["edges"], relation)
+    raise ValueError("diagram kind must be class, module, objects, flow or impact")
 
 
 # ---------------------------------------------------------------------------
@@ -1704,7 +2657,8 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
             "evidence": [_evidence("task-report", "declared report link",
                                    "unverified")],
             "verification": "unverified",
-            "verified_fingerprint": target_record.get("source_fingerprint"),
+            "verified_fingerprint": (target_record.get("fingerprint")
+                                   or target_record.get("source_fingerprint")),
             "source_revision": revision,
         }
         if target_record["type"] in ("file", "document"):
@@ -1835,7 +2789,8 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
             "evidence": [_evidence("knowledge-record", "explicit link",
                                    "unverified")],
             "verification": "unverified",
-            "verified_fingerprint": records[target_id].get("source_fingerprint"),
+            "verified_fingerprint": (records[target_id].get("fingerprint")
+                                     or records[target_id].get("source_fingerprint")),
             "source_revision": revision,
         }
     dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
@@ -1864,7 +2819,8 @@ def verify_links(root, topic, write=True):
             continue
         target = records.get(rel["to"])
         if target:
-            rel["verified_fingerprint"] = target.get("source_fingerprint")
+            rel["verified_fingerprint"] = (target.get("fingerprint")
+                                           or target.get("source_fingerprint"))
             rel["verification"] = "unverified"
             rel.pop("current_fingerprint", None)
             verified += 1
@@ -1901,6 +2857,9 @@ def validate(root, dictionary=None, check_source=True):
             errors.append(f"Invalid verification state: {record_id}")
         if record.get("lifecycle_status") not in LIFECYCLE_STATES:
             errors.append(f"Invalid lifecycle state: {record_id}")
+        if record.get("identity_ambiguous") and record.get(
+                "verification_status") != "needs-verification":
+            errors.append(f"Ambiguous identity not marked for verification: {record_id}")
         parent = record.get("parent_id")
         if parent and parent not in records:
             errors.append(f"Dangling parent: {record_id}")
@@ -1917,6 +2876,8 @@ def validate(root, dictionary=None, check_source=True):
         key = (rel.get("from"), rel.get("type"), rel.get("to"))
         if rel.get("type") not in RELATION_TYPES:
             errors.append(f"Invalid relationship type: {rel.get('id')}")
+        if rel.get("category") and rel["category"] not in RELATION_CATEGORY_VALUES:
+            errors.append(f"Invalid relationship category: {rel.get('id')}")
         if rel.get("from") not in records or rel.get("to") not in records:
             errors.append(f"Dangling relationship: {rel.get('id')}")
         if rel.get("from") == rel.get("to"):
@@ -1951,6 +2912,18 @@ def validate(root, dictionary=None, check_source=True):
         for record in records.values():
             if record.get("verification_status") == "needs-verification":
                 warnings.append(f"Knowledge needs verification: {record['id']}")
+        if dictionary_path(root).exists() and index_path(root).exists():
+            sidecar = _read_json(index_path(root))
+            try:
+                actual = _sha256_file(dictionary_path(root))
+            except OSError:
+                actual = None
+            if (isinstance(sidecar, dict) and actual
+                    and sidecar.get("dictionary_sha256") != actual):
+                errors.append("Knowledge dictionary does not match its sidecar hash")
+        if dictionary_path(root).exists() and _read_index(root) is None:
+            warnings.append("Knowledge index sidecar missing or stale; "
+                            "run 'knowledge --action refresh'")
     return {
         "ok": not errors,
         "errors": errors[:100],
@@ -1969,19 +2942,42 @@ def validate(root, dictionary=None, check_source=True):
 # CLI entry
 # ---------------------------------------------------------------------------
 def _summary(dictionary):
+    diagnostics = dictionary.get("diagnostics", {}) or {}
     return {
         "schema": dictionary.get("schema"),
         "revision": dictionary.get("revision"),
         "snapshot": dictionary.get("snapshot"),
         "records": len(dictionary.get("records", [])),
         "relationships": len(dictionary.get("relationships", [])),
-        "record_counts": dictionary.get("diagnostics", {}).get("record_counts", {}),
-        "relationship_counts": dictionary.get("diagnostics", {}).get(
-            "relationship_counts", {}),
-        "unresolved_total": dictionary.get("diagnostics", {}).get("unresolved_total", 0),
+        "record_counts": diagnostics.get("record_counts", {}),
+        "relationship_counts": diagnostics.get("relationship_counts", {}),
+        "relationship_categories": diagnostics.get("relationship_categories", {}),
+        "identity_ambiguous": diagnostics.get("identity_ambiguous", 0),
+        "unresolved_total": diagnostics.get("unresolved_total", 0),
         "reconciliation": dictionary.get("reconciliation", {}),
         "path": str(KNOWLEDGE_DIR / DICTIONARY_NAME).replace("\\", "/"),
+        "index_path": str(KNOWLEDGE_DIR / INDEX_NAME).replace("\\", "/"),
     }
+
+
+def _query_dictionary(root):
+    """Load only records and relationships for a read-only query."""
+    dictionary = load_query_dictionary(root)
+    if not dictionary.get("records") and not dictionary.get("relationships"):
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    dictionary.setdefault("diagnostics", {})
+    dictionary.setdefault("reconciliation", {})
+    return dictionary
+
+
+def _split(value):
+    if not value:
+        return None
+    if isinstance(value, (list, tuple)):
+        items = value
+    else:
+        items = str(value).split(",")
+    return [item.strip() for item in items if item and item.strip()] or None
 
 
 def run(root, action, **options):
@@ -2000,42 +2996,82 @@ def run(root, action, **options):
     if action == "validate":
         report = validate(root)
         return report, (2 if not report["ok"] else 3 if report["warnings"] else 0)
-    dictionary = load(root)
-    if dictionary is None:
-        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
     if action == "search":
-        return {"results": search(
-            dictionary, query=options.get("query"), record_type=options.get("record_type"),
+        records = load_records(root)
+        if not records:
+            raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+        return search_page(
+            {"records": records}, query=options.get("query"),
+            record_type=options.get("record_type"),
             limit=int(options.get("limit") or 20),
-            include_deleted=bool(options.get("include_deleted")))}, 0
+            offset=int(options.get("offset") or 0),
+            include_deleted=bool(options.get("include_deleted")),
+            fields=_split(options.get("fields")),
+            ids_only=bool(options.get("ids_only"))), 0
     if action == "get":
-        return get(dictionary, options["record_id"]), 0
+        return get_record(root, options["record_id"]), 0
     if action == "children":
         return {"id": options["record_id"],
-                "children": children(dictionary, options["record_id"])}, 0
+                "children": get_children(root, options["record_id"],
+                                         limit=int(options.get("limit") or 200))}, 0
     if action == "parents":
         return {"id": options["record_id"],
-                "parents": parents(dictionary, options["record_id"])}, 0
+                "parents": get_parents(root, options["record_id"],
+                                       limit=int(options.get("limit") or 20))}, 0
     if action == "relationships":
         return {"id": options["record_id"],
                 "relationships": relationships(
-                    dictionary, options["record_id"],
+                    _query_dictionary(root), options["record_id"],
                     direction=options.get("direction") or "both",
-                    relation=options.get("relation"))}, 0
+                    relation=options.get("relation"),
+                    limit=int(options.get("limit") or 500),
+                    category=options.get("category"),
+                    raw_relation=options.get("raw_relation"),
+                    offset=int(options.get("offset") or 0))}, 0
     if action == "docs":
         return {"id": options["record_id"],
-                "documents": related_docs(dictionary, options["record_id"])}, 0
+                "documents": related_docs(_query_dictionary(root),
+                                          options["record_id"])}, 0
+    if action == "traverse":
+        return traverse(
+            _query_dictionary(root), options["record_id"],
+            depth=int(options.get("depth") or 1),
+            direction=options.get("direction") or "out",
+            relation=options.get("relation"),
+            category=options.get("category"),
+            raw_relation=options.get("raw_relation"),
+            categories=_split(options.get("categories")),
+            limit=int(options.get("limit") or 200),
+            include_structure=bool(options.get("include_structure"))), 0
+    if action == "impact":
+        return impact(_query_dictionary(root), options["record_id"],
+                      depth=int(options.get("depth") or 3),
+                      limit=int(options.get("limit") or 300)), 0
+    if action == "http":
+        return http_edges(_query_dictionary(root),
+                          limit=int(options.get("limit") or 200),
+                          offset=int(options.get("offset") or 0)), 0
+    if action == "context":
+        return context(_query_dictionary(root), options["record_id"],
+                       depth=int(options.get("depth") or 1),
+                       limit=int(options.get("limit") or 50)), 0
     if action == "location":
-        return location(dictionary, options["record_id"], root), 0
+        return location_for(root, options["record_id"]), 0
     if action == "diagram":
-        text = diagram(dictionary, module=options.get("module"),
-                       max_nodes=int(options.get("limit") or 25))
+        text = diagram(_query_dictionary(root), module=options.get("module"),
+                       max_nodes=int(options.get("limit") or 25),
+                       kind=options.get("kind") or "class",
+                       record_id=options.get("record_id"),
+                       relation=options.get("relation"),
+                       depth=int(options.get("depth") or 2),
+                       direction=options.get("direction") or "out")
         if options.get("out"):
             out = _safe_rel(root, options["out"])
             target = root / out
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
-        return {"module": options.get("module"), "mermaid": text}, 0
+        return {"module": options.get("module"), "kind": options.get("kind") or "class",
+                "mermaid": text}, 0
     if action == "record-report":
         if not options.get("topic") or not options.get("path"):
             raise ValueError("record-report requires --topic and --path")
@@ -2066,10 +3102,14 @@ def run(root, action, **options):
             raise ValueError("verify requires --topic")
         return verify_links(root, options["topic"]), 0
     if action == "stats":
+        dictionary = load(root)
+        if dictionary is None:
+            raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
         return _summary(dictionary), 0
     raise ValueError(f"Unknown knowledge action: {action}")
 
 
 ACTIONS = ("build", "refresh", "finalize", "validate", "search", "get", "children",
-           "parents", "relationships", "docs", "location", "diagram", "record-report",
-           "record-decision", "record", "verify", "stats")
+           "parents", "relationships", "docs", "location", "diagram", "traverse",
+           "impact", "http", "context", "record-report", "record-decision", "record",
+           "verify", "stats")
