@@ -23,8 +23,11 @@ engine or the records through the CLI, never by hand.
 from __future__ import annotations
 
 import datetime as dt
+import bisect
+import functools
 import hashlib
 import json
+import mmap
 import os
 import re
 import sys
@@ -40,6 +43,10 @@ INDEX_NAME = "INDEX.json"
 SEARCH_NAME = "SEARCH.jsonl"
 SEARCH_META_NAME = "SEARCH.json"
 JOURNAL_NAME = "UPDATE.json"
+SEARCH_INDEX_NAME = "SEARCH.idx.json"
+SEARCH_INDEX_SCHEMA = "upi-knowledge-search-index/3"
+ADJACENCY_NAME = "ADJACENCY.json"
+ADJACENCY_SCHEMA = "upi-knowledge-adjacency/1"
 INDEX_SCHEMA = "upi-knowledge-index/2"
 
 RECORD_TYPES = (
@@ -73,6 +80,11 @@ VERIFICATION_STATES = (
     "needs-verification",
 )
 LIFECYCLE_STATES = ("active", "archived", "superseded", "deleted")
+# Statuses that make a record historical even while its lifecycle stays active.
+NONCURRENT_STATUSES = frozenset({
+    "rejected", "superseded", "retired", "deprecated", "abandoned", "reverted",
+    "wontfix", "failed",
+})
 TYPE_RECORD_TYPES = ("class", "interface", "struct", "enum", "component")
 SYMBOL_TYPES = ("class", "interface", "struct", "enum", "component", "function",
                 "method", "property", "field", "parameter", "object")
@@ -536,6 +548,14 @@ def journal_path(root):
     return Path(root) / KNOWLEDGE_DIR / JOURNAL_NAME
 
 
+def search_index_path(root):
+    return Path(root) / KNOWLEDGE_DIR / SEARCH_INDEX_NAME
+
+
+def adjacency_path(root):
+    return Path(root) / KNOWLEDGE_DIR / ADJACENCY_NAME
+
+
 def load(root):
     """Load the dictionary, expanding the schema-3 wire form when present."""
     raw = _read_json(dictionary_path(root))
@@ -838,28 +858,390 @@ def _search_line(record):
         record["lifecycle_status"], record["verification_status"],
         record.get("module") or "", record.get("namespace") or "",
         source.get("path") or "", str(source.get("start_line") or ""),
-        str(source.get("end_line") or ""),
+        str(source.get("end_line") or ""), record.get("status") or "",
+        record.get("signature") or "",
     )
     return "\x1f".join(str(field).replace("\x1f", " ").replace("\n", " ")
                        .replace("\r", " ") for field in fields)
 
 
-def _write_search_index(root, dictionary):
-    rows = sorted(dictionary.get("records", []) or [], key=lambda row: row["id"])
-    data = ("\n".join(_search_line(record) for record in rows) + "\n").encode("utf-8")
+def _search_view(record):
+    source = record.get("source") or {}
+    return {
+        "id": record.get("id") or "",
+        "type": record.get("type") or "",
+        "name": record.get("name") or "",
+        "qualified_name": record.get("qualified_name") or "",
+        "description": record.get("description") or "",
+        "aliases": list(record.get("aliases") or []),
+        "signature": record.get("signature") or "",
+        "lifecycle": record.get("lifecycle_status") or "active",
+        "verification": record.get("verification_status") or "unverified",
+        "module": record.get("module") or "",
+        "namespace": record.get("namespace") or "",
+        "status": record.get("status") or "",
+        "source": {"path": source.get("path") or "",
+                   "start_line": int(source.get("start_line") or 1),
+                   "end_line": int(source.get("end_line") or 1)},
+    }
+
+
+def _view_from_parts(parts):
+    source = {"path": parts[10],
+              "start_line": int(parts[11]) if parts[11] else 1,
+              "end_line": int(parts[12]) if parts[12] else 1}
+    return {"id": parts[0], "type": parts[1], "name": parts[2],
+            "qualified_name": parts[3], "description": parts[4],
+            "aliases": parts[5].split(" ") if parts[5] else [],
+            "signature": parts[14] if len(parts) > 14 else "",
+            "lifecycle": parts[6], "verification": parts[7],
+            "module": parts[8], "namespace": parts[9],
+            "status": parts[13] if len(parts) > 13 else "", "source": source}
+
+
+def _search_tokens(value):
+    return _terms(value)
+
+
+def _search_tier(view):
+    """Currentness tier: 0 current knowledge, 1 current source, 2 historical."""
+    current = (view["lifecycle"] == "active"
+               and view["verification"] != "needs-verification"
+               and view["status"] not in NONCURRENT_STATUSES)
+    if not current:
+        return 2, False
+    return (0 if view["type"] in KNOWLEDGE_RECORD_TYPES else 1), True
+
+
+def _score_view(view, needle, terms):
+    """Deterministic field-weighted score over identifier segments and exact keys.
+
+    Identifiers tokenise into camelCase, acronym and underscore segments, so a
+    compound name is found by any of its words. Matching is exact-segment or
+    segment-prefix; remaining mid-token substrings are indexed neither here nor
+    by the inverted index, so the fast and exhaustive paths agree by
+    construction.
+    """
+    name = view["name"].lower()
+    qname = view["qualified_name"].lower()
+    description = view["description"].lower()
+    aliases = [str(alias).lower() for alias in view["aliases"]]
+    signature = view["signature"].lower()
+    module = view["module"].lower()
+    namespace = view["namespace"].lower()
+    name_tokens = set(_search_tokens(view["name"]))
+    qname_tokens = set(_search_tokens(view["qualified_name"]))
+    alias_tokens = set(token for alias in aliases for token in _search_tokens(alias))
+    signature_tokens = set(_search_tokens(view["signature"]))
+    description_tokens = set(_search_tokens(view["description"]))
+    place_tokens = set(_search_tokens(view["module"])) | set(
+        _search_tokens(view["namespace"]))
+    score = 0
+    id_hit = False
+    if needle:
+        record_id = view["id"].lower()
+        if record_id == needle:
+            score += 70
+            id_hit = True
+        elif record_id.startswith(needle):
+            score += 18
+            id_hit = True
+    term_score = 0
+    for term in terms:
+        if term in name_tokens:
+            term_score += 22
+        elif any(token.startswith(term) for token in name_tokens):
+            term_score += 14
+        elif term in qname_tokens:
+            term_score += 12
+        elif any(token.startswith(term) for token in qname_tokens):
+            term_score += 8
+        elif term in alias_tokens:
+            term_score += 10
+        elif any(token.startswith(term) for token in alias_tokens):
+            term_score += 6
+        elif term in signature_tokens:
+            term_score += 8
+        elif any(token.startswith(term) for token in signature_tokens):
+            term_score += 4
+        elif term in description_tokens:
+            term_score += 4
+        elif any(token.startswith(term) for token in description_tokens):
+            term_score += 2
+        elif term in place_tokens:
+            term_score += 2
+        elif any(token.startswith(term) for token in place_tokens):
+            term_score += 1
+    if terms and term_score <= 0 and not id_hit:
+        return 0
+    score += term_score
+    if needle and score > 0:
+        if needle == name:
+            score += 40
+        elif name.startswith(needle):
+            score += 10
+        if needle == qname:
+            score += 36
+        if any(needle == alias for alias in aliases):
+            score += 24
+        if needle in description:
+            score += 6
+    return score
+
+
+def _search_sort_key(view, score):
+    tier, _current = _search_tier(view)
+    return (-score, tier, TYPE_ORDER.get(view["type"], 99),
+            view["name"].lower(), view["id"])
+
+
+def _search_result_item(view, score):
+    tier, current = _search_tier(view)
+    return {
+        "id": view["id"], "type": view["type"], "name": view["name"],
+        "qualified_name": view["qualified_name"],
+        "description": view["description"], "score": score,
+        "verification": view["verification"], "lifecycle": view["lifecycle"],
+        "historical": not current, "current": current,
+        "status": view["status"] or None,
+        "stale": view["verification"] == "needs-verification",
+        "source": view["source"], "module": view["module"],
+        "namespace": view["namespace"],
+    }
+
+
+def _index_tokens(view):
+    tokens = set(_search_tokens(view["name"]))
+    tokens |= set(_search_tokens(view["qualified_name"]))
+    for alias in view["aliases"]:
+        tokens |= set(_search_tokens(alias))
+    tokens |= set(_search_tokens(view["signature"]))
+    tokens |= set(_search_tokens(view["description"]))
+    tokens |= set(_search_tokens(view["module"]))
+    tokens |= set(_search_tokens(view["namespace"]))
+    return tokens
+
+
+def _index_view(index, ordinal, view):
+    """Add one record's searchable entries to an in-memory index."""
+    for token in _index_tokens(view):
+        index["vocab"].setdefault(token, []).append(ordinal)
+    if view["name"]:
+        index["names"].setdefault(view["name"].lower(), []).append(ordinal)
+    if view["qualified_name"]:
+        index["qnames"].setdefault(view["qualified_name"].lower(),
+                                   []).append(ordinal)
+    for alias in view["aliases"]:
+        index["aliases"].setdefault(alias.lower(), []).append(ordinal)
+    index["types"].setdefault(view["type"], []).append(ordinal)
+    if view["module"]:
+        index["modules"].setdefault(view["module"].lower(), []).append(ordinal)
+
+
+def _unindex_view(index, ordinal, view):
+    keys = {
+        "names": [view["name"].lower()],
+        "qnames": [view["qualified_name"].lower()],
+        "aliases": [alias.lower() for alias in view["aliases"]],
+        "types": [view["type"]],
+        "modules": [view["module"].lower()],
+        "vocab": sorted(_index_tokens(view)),
+    }
+    for field, values in keys.items():
+        for key in values:
+            if not key or key not in index[field]:
+                continue
+            remaining = [item for item in index[field][key] if item != ordinal]
+            if remaining:
+                index[field][key] = remaining
+            else:
+                del index[field][key]
+
+
+def _new_search_index():
+    return {"schema": SEARCH_INDEX_SCHEMA, "ordinals": {}, "next_ordinal": 0,
+            "span_by_ordinal": [], "ids": [], "names": {}, "qnames": {},
+            "aliases": {}, "vocab": {}, "types": {}, "modules": {}}
+
+
+def _assign_ordinals(ids, previous):
+    """Reuse the previous ordinal per ID; new IDs take fresh ascending slots."""
+    old = (previous or {}).get("ordinals") or {}
+    previous_next = int((previous or {}).get("next_ordinal") or 0)
+    limit = max([value for value in old.values() if isinstance(value, int)] or [-1])
+    next_ordinal = max(previous_next, limit + 1)
+    ordinals = {}
+    for record_id in sorted(ids):
+        ordinal = old.get(record_id)
+        if not isinstance(ordinal, int):
+            ordinal = next_ordinal
+            next_ordinal += 1
+        ordinals[record_id] = ordinal
+    return ordinals, next_ordinal
+
+
+def _build_search_index(views, ordinals):
+    index = _new_search_index()
+    for view in views:
+        _index_view(index, ordinals[view["id"]], view)
+    index["ids"] = sorted(view["id"] for view in views)
+    index["ordinals"] = {key: ordinals[key] for key in sorted(ordinals)}
+    index["next_ordinal"] = max(ordinals.values()) + 1 if ordinals else 0
+    return index
+
+
+def _copy_search_index(previous, ordinals, next_ordinal):
+    index = _new_search_index()
+    for field in ("names", "qnames", "aliases", "vocab", "types", "modules"):
+        index[field] = {key: list(value) for key, value in
+                        (previous.get(field) or {}).items()}
+    index["ordinals"] = dict(ordinals)
+    index["next_ordinal"] = next_ordinal
+    index["span_by_ordinal"] = [None] * next_ordinal
+    index["ids"] = sorted(ordinals)
+    return index
+
+
+def _sorted_search_index(index):
+    for field in ("names", "qnames", "aliases", "vocab", "types", "modules"):
+        index[field] = {key: sorted(value) for key, value in
+                        sorted(index[field].items()) if value}
+    index["ids"] = sorted(index.get("ids") or [])
+    index["ordinals"] = {key: index["ordinals"][key]
+                         for key in sorted(index.get("ordinals") or {})}
+    return index
+
+
+def _search_signature(root, search_stat, count):
+    dictionary_stat = dictionary_path(root).stat()
+    return {"dictionary_size": dictionary_stat.st_size,
+            "dictionary_mtime_ns": dictionary_stat.st_mtime_ns,
+            "search_size": search_stat.st_size,
+            "search_mtime_ns": search_stat.st_mtime_ns,
+            "count": count}
+
+
+def _write_search_artifacts(root, dictionary, previous=None, dirty_records=None):
+    """Publish the line projection and the inverted index, reusing clean bytes.
+
+    ``previous`` carries the old index and a reader over the old projection.
+    Only dirty/added/removed records are re-tokenised; clean records copy their
+    previous line bytes verbatim and keep their stable ordinal. Returns
+    ``(meta, index)``.
+    """
+    records = sorted(dictionary.get("records", []) or [], key=lambda row: row["id"])
+    ids = [record["id"] for record in records]
+    previous = previous or {}
+    previous_index = previous.get("search_index")
+    previous_reader = previous.get("search_reader")
+    previous_bytes = None
+    dirty = None
+    if previous_index is not None and previous_reader is not None:
+        try:
+            previous_bytes = previous_reader.read_all()
+            dirty = set(dirty_records or ())
+        except OSError:
+            previous_index = None
+    old_ordinals = (previous_index or {}).get("ordinals") or {}
+    old_rows = (previous_index or {}).get("span_by_ordinal") or []
+    ordinals, next_ordinal = _assign_ordinals(ids, previous_index)
+    chunks = []
+    span_by_ordinal = [None] * next_ordinal
+    cursor = 0
+    views = {}
+    for record in records:
+        record_id = record["id"]
+        ordinal = ordinals[record_id]
+        body = None
+        previous_ordinal = old_ordinals.get(record_id)
+        if (previous_index is not None and record_id not in dirty
+                and isinstance(previous_ordinal, int)
+                and previous_ordinal < len(old_rows)
+                and isinstance(old_rows[previous_ordinal], list)):
+            start, size = old_rows[previous_ordinal]
+            chunk = previous_bytes[start:start + size]
+            if len(chunk) == size:
+                body = chunk
+        if body is None:
+            body = (_search_line(record) + "\n").encode("utf-8")
+            views[record_id] = _search_view(record)
+        span_by_ordinal[ordinal] = [cursor, len(body)]
+        chunks.append(body)
+        cursor += len(body)
+    data = b"".join(chunks)
     path = search_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
     os.replace(tmp, path)
     stat = path.stat()
     meta = {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns,
-            "sha256": hashlib.sha256(data).hexdigest(), "count": len(rows)}
-    # Small sidecar: search must not parse the 32 MB index to trust this file.
+            "sha256": hashlib.sha256(data).hexdigest(), "count": len(records)}
     dictionary_stat = dictionary_path(root).stat()
     meta["dictionary_size"] = dictionary_stat.st_size
     meta["dictionary_mtime_ns"] = dictionary_stat.st_mtime_ns
     sidecar = path.with_name(SEARCH_META_NAME)
     sidecar.write_text(json.dumps(meta, sort_keys=True) + "\n", encoding="utf-8")
+    if previous_index is None:
+        index = _build_search_index(views.values(), ordinals)
+    else:
+        index = _copy_search_index(previous_index, ordinals, next_ordinal)
+        removed = set(old_ordinals) - set(ordinals)
+        for record_id in sorted(set(views) | removed):
+            old_ordinal = old_ordinals.get(record_id)
+            if (isinstance(old_ordinal, int) and old_ordinal < len(old_rows)
+                    and isinstance(old_rows[old_ordinal], list)
+                    and previous_bytes is not None):
+                start, size = old_rows[old_ordinal]
+                old_line = previous_bytes[start:start + size].decode("utf-8")
+                parts = old_line.rstrip("\n").split("\x1f")
+                if len(parts) >= 13:
+                    _unindex_view(index, old_ordinal, _view_from_parts(parts))
+            if record_id in views:
+                _index_view(index, ordinals[record_id], views[record_id])
+    index["span_by_ordinal"] = span_by_ordinal
+    index["signature"] = _search_signature(root, stat, len(records))
+    index = _sorted_search_index(index)
+    target = search_index_path(root)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(json.dumps(index, sort_keys=True, ensure_ascii=False,
+                              separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(tmp, target)
+    return meta, index
+
+
+def _spans_digest(relationship_offsets):
+    digest = hashlib.sha256()
+    for start, size in relationship_offsets:
+        digest.update(f"{start}:{size}\n".encode("ascii"))
+    return digest.hexdigest()
+
+
+def _write_adjacency(root, relationships, relationship_offsets):
+    """Publish incoming/outgoing byte-span adjacency for O(degree) reads."""
+    out, incoming = {}, {}
+    for rel, span in zip(relationships, relationship_offsets):
+        out.setdefault(rel["from"], []).append(span)
+        incoming.setdefault(rel["to"], []).append(span)
+    digest = hashlib.sha256()
+    for rel in relationships:
+        digest.update(f"{rel['from']}\x1f{rel['type']}\x1f{rel['to']}\n"
+                      .encode("utf-8", "replace"))
+    spans = _spans_digest(relationship_offsets)
+    meta = {"schema": ADJACENCY_SCHEMA, "count": len(relationships),
+            "out_count": sum(len(value) for value in out.values()),
+            "in_count": sum(len(value) for value in incoming.values()),
+            "digest": digest.hexdigest(), "spans": spans}
+    payload = {"schema": ADJACENCY_SCHEMA, "count": len(relationships),
+               "digest": meta["digest"], "spans": spans,
+               "out": {key: sorted(value) for key, value in sorted(out.items())},
+               "in": {key: sorted(value) for key, value in sorted(incoming.items())}}
+    target = adjacency_path(root)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                              separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(tmp, target)
+    _ADJACENCY_CACHE.clear()
     return meta
 
 
@@ -898,9 +1280,13 @@ def _save(root, dictionary, previous=None, dirty_records=None,
                          and previous_index.get("record_count")
                          == len(dictionary.get("records", []) or []))
     search_meta = None
+    search_index_meta = None
+    adjacency_meta = None
     index_error = None
     try:
-        if records_unchanged and previous_index.get("search") and search_path(root).exists():
+        if (records_unchanged and previous_index.get("search")
+                and search_path(root).exists()
+                and (previous or {}).get("search_index") is not None):
             # Same record set: the projection bytes are unchanged, only the
             # dictionary stat the sidecar guards needs refreshing.
             search_meta = dict(previous_index["search"])
@@ -908,13 +1294,45 @@ def _save(root, dictionary, previous=None, dirty_records=None,
             search_meta["dictionary_mtime_ns"] = path.stat().st_mtime_ns
             search_path(root).with_name(SEARCH_META_NAME).write_text(
                 json.dumps(search_meta, sort_keys=True) + "\n", encoding="utf-8")
+            search_index_meta = {"schema": SEARCH_INDEX_SCHEMA,
+                                 "count": search_meta.get("count")}
         else:
-            search_meta = _write_search_index(root, dictionary)
+            search_meta, built_index = _write_search_artifacts(
+                root, dictionary, previous=previous,
+                dirty_records=dirty_records)
+            search_index_meta = {"schema": SEARCH_INDEX_SCHEMA,
+                                 "count": built_index.get("count", len(
+                                     dictionary.get("records", []) or []))}
     except OSError as exc:
         index_error = f"search index not published: {exc}"
-        for name in (search_path(root), search_path(root).with_name(SEARCH_META_NAME)):
+        for name in (search_path(root), search_path(root).with_name(SEARCH_META_NAME),
+                     search_index_path(root)):
             try:
                 name.unlink()
+            except OSError:
+                pass
+    relationships = dictionary.get("relationships", []) or []
+    digest = hashlib.sha256()
+    for rel in relationships:
+        digest.update(f"{rel['from']}\x1f{rel['type']}\x1f{rel['to']}\n"
+                      .encode("utf-8", "replace"))
+    relationship_digest = digest.hexdigest()
+    relationship_spans = _spans_digest(extras["relationship_offsets"])
+    previous_adjacency = (previous_index.get("adjacency") or {})
+    # Digest only covers endpoints; byte spans also shift when any body length
+    # changes, so reuse requires identical spans in the new layout.
+    if (previous_adjacency.get("digest") == relationship_digest
+            and previous_adjacency.get("spans") == relationship_spans
+            and adjacency_path(root).exists()):
+        adjacency_meta = previous_adjacency
+    else:
+        try:
+            adjacency_meta = _write_adjacency(
+                root, relationships, extras["relationship_offsets"])
+        except OSError as exc:
+            index_error = f"adjacency index not published: {exc}"
+            try:
+                adjacency_path(root).unlink()
             except OSError:
                 pass
     children = previous_index.get("children") if records_unchanged else None
@@ -935,8 +1353,12 @@ def _save(root, dictionary, previous=None, dirty_records=None,
         "evidence": extras["evidence"],
         "children": children,
         "record_count": len(dictionary.get("records", []) or []),
-        "relationship_count": len(dictionary.get("relationships", []) or []),
+        "relationship_count": len(relationships),
+        "relationship_digest": relationship_digest,
+        "relationship_spans": relationship_spans,
         "search": search_meta,
+        "search_index": search_index_meta,
+        "adjacency": adjacency_meta,
     }
     target = index_path(root)
     try:
@@ -965,6 +1387,105 @@ def _save(root, dictionary, previous=None, dirty_records=None,
 
 
 _INDEX_CACHE = {}
+_SEARCH_INDEX_CACHE = {}
+_ADJACENCY_CACHE = {}
+
+
+def _artifact_signature(root):
+    try:
+        dictionary = dictionary_path(root).stat()
+        search = search_path(root).stat()
+        search_index = search_index_path(root).stat()
+    except OSError:
+        return None
+    return (str(root), dictionary.st_mtime_ns, dictionary.st_size,
+            search.st_mtime_ns, search.st_size,
+            search_index.st_mtime_ns, search_index.st_size)
+
+
+def _read_search_index(root):
+    """Return the inverted index when it matches the current projections."""
+    signature = _artifact_signature(root)
+    if signature is None:
+        return None
+    cached = _SEARCH_INDEX_CACHE.get(signature)
+    if cached is not None:
+        return cached
+    index = _read_json(search_index_path(root))
+    if not isinstance(index, dict) or index.get("schema") != SEARCH_INDEX_SCHEMA:
+        return None
+    recorded = index.get("signature") or {}
+    try:
+        dictionary_stat = dictionary_path(root).stat()
+        search_stat = search_path(root).stat()
+    except OSError:
+        return None
+    if (recorded.get("dictionary_size") != dictionary_stat.st_size
+            or recorded.get("dictionary_mtime_ns") != dictionary_stat.st_mtime_ns
+            or recorded.get("search_size") != search_stat.st_size
+            or recorded.get("search_mtime_ns") != search_stat.st_mtime_ns):
+        return None
+    index["_vocab_sorted"] = sorted(index.get("vocab") or {})
+    _SEARCH_INDEX_CACHE.clear()
+    _SEARCH_INDEX_CACHE[signature] = index
+    return index
+
+
+def _adjacency_signature(root):
+    try:
+        dictionary = dictionary_path(root).stat()
+        adjacency = adjacency_path(root).stat()
+    except OSError:
+        return None
+    return (str(root), dictionary.st_mtime_ns, dictionary.st_size,
+            adjacency.st_mtime_ns, adjacency.st_size)
+
+
+def _read_adjacency(root):
+    """Return the adjacency index when it matches the published dictionary."""
+    signature = _adjacency_signature(root)
+    if signature is None:
+        return None
+    cached = _ADJACENCY_CACHE.get(signature)
+    if cached is not None:
+        return cached
+    cached_index = _read_index(root)
+    if cached_index is None:
+        return None
+    sidecar = cached_index[0]
+    data = _read_json(adjacency_path(root))
+    if not isinstance(data, dict) or data.get("schema") != ADJACENCY_SCHEMA:
+        return None
+    if (data.get("count") != sidecar.get("relationship_count")
+            or data.get("digest") != sidecar.get("relationship_digest")):
+        return None
+    if not data.get("spans") or data.get("spans") != sidecar.get(
+            "relationship_spans"):
+        return None
+    if (sum(len(value) for value in (data.get("out") or {}).values())
+            != data.get("count")
+            or sum(len(value) for value in (data.get("in") or {}).values())
+            != data.get("count")):
+        return None
+    _ADJACENCY_CACHE.clear()
+    _ADJACENCY_CACHE[signature] = data
+    return data
+
+
+def _read_spans(root, spans):
+    """Read several dictionary byte spans with one file open."""
+    if not spans:
+        return []
+    rows = []
+    path = dictionary_path(root)
+    try:
+        with open(path, "rb") as handle:
+            for span in spans:
+                handle.seek(span[0])
+                rows.append(handle.read(span[1]))
+    except OSError:
+        return []
+    return rows
 
 
 def _index_signature(root):
@@ -2772,7 +3293,11 @@ def _previous_view(root, previous):
     relationships = previous.get("relationships") or []
     if len(offsets) != len(relationships):
         return None
-    return {"index": index, "reader": reader, "relationships": relationships}
+    search_index = _read_search_index(root)
+    return {"index": index, "reader": reader,
+            "relationships": relationships, "search_index": search_index,
+            "search_reader": (_SpanReader(search_path(root))
+                              if search_index is not None else None)}
 
 
 def build(root, snapshot=None, previous=None, write=True):
@@ -2808,9 +3333,19 @@ def refresh(root, snapshot=None, write=True):
 # ---------------------------------------------------------------------------
 # query
 # ---------------------------------------------------------------------------
+_IDENT_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_IDENT_SPLIT = re.compile(r"[^a-z0-9]+")
+
+
+@functools.lru_cache(maxsize=65536)
+def _term_tuple(value):
+    spaced = _IDENT_BOUNDARY.sub(" ", str(value))
+    return tuple(term for term in _IDENT_SPLIT.split(spaced.lower())
+                 if len(term) > 1 and term not in STOPWORDS)
+
+
 def _terms(value):
-    return [term for term in re.split(r"[^a-z0-9_]+", str(value).lower())
-            if len(term) > 1 and term not in STOPWORDS]
+    return list(_term_tuple(value))
 
 
 def _index(dictionary):
@@ -2827,117 +3362,118 @@ def _tier(record):
 
 
 SEARCH_FIELDS = ("id", "type", "name", "qualified_name", "description", "score",
-                 "verification", "lifecycle", "historical", "source", "module",
-                 "namespace")
+                 "verification", "lifecycle", "historical", "current", "status",
+                 "stale", "source", "module", "namespace")
+SEARCH_VOCAB_PREFIX_LIMIT = 512
 
 
-def _search_rows(records, query=None, record_type=None, include_deleted=False):
-    terms = _terms(query or "")
-    if not terms and not record_type:
-        raise ValueError("search requires --query or --type")
+def _search_rows(records, query=None, record_type=None, include_deleted=False,
+                 module=None):
+    terms = _search_tokens(query or "")
+    if not terms and not record_type and not module:
+        raise ValueError("search requires --query, --type or --module")
     needle = (query or "").strip().lower()
-    results = []
+    module_lower = str(module).lower() if module else None
+    rows = []
     for record in records:
         if record_type and record["type"] != record_type:
             continue
+        if module_lower and str(record.get("module") or "").lower() != module_lower:
+            continue
         if record["lifecycle_status"] == "deleted" and not include_deleted:
             continue
-        name_lower = record["name"].lower()
-        score = 0
-        if needle:
-            id_lower = record["id"].lower()
-            if needle == id_lower:
-                score += 30
-            elif needle in id_lower:
-                score += 6
-        qname_lower = None
-        haystack = None
-        for term in terms:
-            if name_lower == term:
-                score += 20
-            elif name_lower.startswith(term):
-                score += 12
-            elif term in name_lower:
-                score += 8
-            else:
-                if qname_lower is None:
-                    qname_lower = record["qualified_name"].lower()
-                if term in qname_lower:
-                    score += 5
-                else:
-                    if haystack is None:
-                        haystack = " ".join([
-                            record["name"], record["qualified_name"],
-                            record.get("description") or "",
-                            " ".join(record.get("aliases") or []),
-                        ]).lower()
-                    if term in haystack:
-                        score += 2
+        view = _search_view(record)
+        score = _score_view(view, needle, terms)
         if terms and score <= 0:
             continue
-        results.append((_tier(record), -score, TYPE_ORDER.get(record["type"], 99),
-                        name_lower, record["id"], record))
-    results.sort(key=lambda row: row[:5])
-    return [(record, -negative) for _tier_value, negative, _order, _name, _id, record
-            in results]
+        rows.append((view, score))
+    rows.sort(key=lambda item: _search_sort_key(item[0], item[1]))
+    return rows
 
 
-def search(dictionary, query=None, record_type=None, limit=20, include_deleted=False):
-    rows = _search_rows(dictionary.get("records", []), query, record_type,
-                        include_deleted)
-    payload = []
-    for record, score in rows[:max(1, limit)]:
-        payload.append({
-            "id": record["id"],
-            "type": record["type"],
-            "name": record["name"],
-            "qualified_name": record["qualified_name"],
-            "description": record.get("description"),
-            "score": score,
-            "verification": record["verification_status"],
-            "lifecycle": record["lifecycle_status"],
-            "historical": record["lifecycle_status"] != "active",
-            "source": record.get("source"),
-            "module": record.get("module"),
-            "namespace": record.get("namespace"),
-        })
-    return payload
-
-
-def search_page(dictionary, query=None, record_type=None, limit=20, offset=0,
-                include_deleted=False, fields=None, ids_only=False):
-    rows = _search_rows(dictionary.get("records", []), query, record_type,
-                        include_deleted)
+def _window_output(rows, limit, offset, fields, ids_only):
     total = len(rows)
     offset = max(0, int(offset or 0))
-    window = rows[offset:offset + max(1, int(limit or 20))]
+    limit = max(1, int(limit or 20))
+    window = rows[offset:offset + limit]
     if ids_only:
-        return {"ids": [record["id"] for record, _score in window], "total": total,
+        return {"ids": [view["id"] for view, _score in window], "total": total,
                 "offset": offset, "limit": limit, "count": len(window)}
     keys = tuple(fields) if fields else SEARCH_FIELDS
     results = []
-    for record, score in window:
-        item = {
-            "id": record["id"], "type": record["type"], "name": record["name"],
-            "qualified_name": record["qualified_name"],
-            "description": record.get("description"), "score": score,
-            "verification": record["verification_status"],
-            "lifecycle": record["lifecycle_status"],
-            "historical": record["lifecycle_status"] != "active",
-            "source": record.get("source"), "module": record.get("module"),
-            "namespace": record.get("namespace"),
-        }
+    for view, score in window:
+        item = _search_result_item(view, score)
         results.append({key: item[key] for key in keys if key in item})
     return {"results": results, "total": total, "offset": offset, "limit": limit,
             "count": len(results)}
 
 
-def _fast_search_page(root, query=None, record_type=None, limit=20, offset=0,
-                      include_deleted=False, fields=None, ids_only=False):
-    """Score SEARCH.jsonl directly, reproducing ``search_page`` exactly.
+def search(dictionary, query=None, record_type=None, limit=20, include_deleted=False,
+           module=None):
+    rows = _search_rows(dictionary.get("records", []), query, record_type,
+                        include_deleted, module)
+    payload = []
+    for view, score in rows[:max(1, limit)]:
+        item = _search_result_item(view, score)
+        payload.append({key: item[key] for key in SEARCH_FIELDS})
+    return payload
 
-    Returns ``None`` when the projection is missing or stale so callers fall
-    back to the record load path.
+
+def search_page(dictionary, query=None, record_type=None, limit=20, offset=0,
+                include_deleted=False, fields=None, ids_only=False, module=None):
+    rows = _search_rows(dictionary.get("records", []), query, record_type,
+                        include_deleted, module)
+    return _window_output(rows, limit, offset, fields, ids_only)
+
+
+def _candidate_ids(index, needle, terms, record_type=None, module=None):
+    """Candidate ordinals guaranteed to contain every positive scorer."""
+    vocab = index.get("vocab") or {}
+    types = index.get("types") or {}
+    modules = index.get("modules") or {}
+    ordinals = index.get("ordinals") or {}
+    found = set()
+    if terms:
+        order = index.get("_vocab_sorted")
+        if not isinstance(order, list):
+            order = sorted(vocab)
+        expansions = 0
+        for term in terms:
+            position = bisect.bisect_left(order, term)
+            while position < len(order) and order[position].startswith(term):
+                expansions += 1
+                if expansions > SEARCH_VOCAB_PREFIX_LIMIT:
+                    return None
+                found.update(vocab.get(order[position], ()))
+                position += 1
+            for field in ("names", "qnames", "aliases"):
+                found.update((index.get(field) or {}).get(term, ()))
+        if needle:
+            for field in ("names", "qnames", "aliases"):
+                found.update((index.get(field) or {}).get(needle, ()))
+            for record_id, ordinal in ordinals.items():
+                if record_id.startswith(needle):
+                    found.add(ordinal)
+        if record_type:
+            found &= set(types.get(record_type, ()))
+        if module:
+            found &= set(modules.get(str(module).lower(), ()))
+        return found
+    if record_type:
+        found = set(types.get(record_type, ()))
+    if module:
+        allowed = set(modules.get(str(module).lower(), ()))
+        found = allowed if not record_type else found & allowed
+    return found
+
+
+def _fast_search_page(root, query=None, record_type=None, limit=20, offset=0,
+                      include_deleted=False, fields=None, ids_only=False,
+                      module=None):
+    """Score candidates from the inverted index, reproducing ``search_page``.
+
+    Returns ``None`` when an artifact is missing or stale so callers fall back
+    to the exhaustive path; correctness never depends on the index existing.
     """
     path = search_path(root)
     try:
@@ -2952,87 +3488,46 @@ def _fast_search_page(root, query=None, record_type=None, limit=20, offset=0,
             or meta.get("dictionary_size") != dictionary_stat.st_size
             or meta.get("dictionary_mtime_ns") != dictionary_stat.st_mtime_ns):
         return None
-    terms = _terms(query or "")
-    if not terms and not record_type:
-        raise ValueError("search requires --query or --type")
+    index = _read_search_index(root)
+    if index is None:
+        return None
+    terms = _search_tokens(query or "")
+    if not terms and not record_type and not module:
+        raise ValueError("search requires --query, --type or --module")
     needle = (query or "").strip().lower()
-    knowledge = KNOWLEDGE_RECORD_TYPES
+    candidates = _candidate_ids(index, needle, terms, record_type, module)
+    if candidates is None:
+        return None
+    spans = index.get("span_by_ordinal") or []
+    module_lower = str(module).lower() if module else None
     rows = []
-    with open(path, "r", encoding="utf-8") as handle:
-        for line in handle:
-            line = line.rstrip("\n")
-            if not line:
-                continue
-            parts = line.split("\x1f")
-            if len(parts) != 13:
-                return None
-            record_id, record_kind, name, qname, description, aliases, lifecycle = parts[:7]
-            if record_type and record_kind != record_type:
-                continue
-            if lifecycle == "deleted" and not include_deleted:
-                continue
-            lower_name = name.lower()
-            score = 0
-            if needle:
-                id_lower = record_id.lower()
-                if needle == id_lower:
-                    score += 30
-                elif needle in id_lower:
-                    score += 6
-            if terms:
-                lower_qname = None
-                haystack = None
-                for term in terms:
-                    if lower_name == term:
-                        score += 20
-                    elif lower_name.startswith(term):
-                        score += 12
-                    elif term in lower_name:
-                        score += 8
-                    else:
-                        if lower_qname is None:
-                            lower_qname = qname.lower()
-                        if term in lower_qname:
-                            score += 5
-                        else:
-                            if haystack is None:
-                                haystack = f"{name} {qname} {description} {aliases}".lower()
-                            if term in haystack:
-                                score += 2
-                if score <= 0:
+    with open(path, "rb") as handle:
+        with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            for ordinal in sorted(candidates):
+                if not isinstance(ordinal, int) or ordinal >= len(spans):
+                    return None
+                span = spans[ordinal]
+                if not isinstance(span, list) or len(span) != 2:
+                    return None
+                line = data[span[0]:span[0] + span[1]].decode("utf-8").rstrip("\n")
+                if not line:
                     continue
-            if record_kind in knowledge and lifecycle == "active":
-                tier = 0
-            elif record_kind not in knowledge and lifecycle == "active":
-                tier = 1
-            else:
-                tier = 2
-            rows.append((tier, -score, TYPE_ORDER.get(record_kind, 99), lower_name,
-                         record_id, parts))
-    rows.sort(key=lambda row: row[:5])
-    total = len(rows)
-    offset = max(0, int(offset or 0))
-    window = rows[offset:offset + max(1, int(limit or 20))]
-    if ids_only:
-        return {"ids": [row[4] for row in window], "total": total,
-                "offset": offset, "limit": limit, "count": len(window)}
-    keys = tuple(fields) if fields else SEARCH_FIELDS
-    results = []
-    for row in window:
-        parts = row[5]
-        source = {"path": parts[10],
-                  "start_line": int(parts[11]) if parts[11] else 1,
-                  "end_line": int(parts[12]) if parts[12] else 1}
-        item = {
-            "id": parts[0], "type": parts[1], "name": parts[2],
-            "qualified_name": parts[3], "description": parts[4],
-            "score": -row[1], "verification": parts[7], "lifecycle": parts[6],
-            "historical": parts[6] != "active", "source": source,
-            "module": parts[8], "namespace": parts[9],
-        }
-        results.append({key: item[key] for key in keys if key in item})
-    return {"results": results, "total": total, "offset": offset, "limit": limit,
-            "count": len(results)}
+                parts = line.split("\x1f")
+                if len(parts) < 13:
+                    return None
+                if record_type and parts[1] != record_type:
+                    continue
+                if module_lower and parts[8].lower() != module_lower:
+                    continue
+                if parts[6] == "deleted" and not include_deleted:
+                    continue
+                view = _view_from_parts(parts)
+                score = _score_view(view, needle, terms)
+                if terms and score <= 0:
+                    continue
+                rows.append((view, score))
+    rows.sort(key=lambda item: _search_sort_key(item[0], item[1]))
+    return _window_output(rows, limit, offset, fields, ids_only)
 
 
 def get(dictionary, record_id):
@@ -3289,6 +3784,559 @@ def related_docs(dictionary, record_id, limit=50, incoming=True):
     return list(unique.values())[:limit]
 
 
+def _decode_span_rows(root, spans, expand):
+    """Decode dictionary rows by byte span; returns ``None`` on corruption."""
+    bodies = _read_spans(root, spans)
+    if len(bodies) != len(spans):
+        return None
+    rows = [expand(body) for body in bodies]
+    if any(row is None for row in rows):
+        return None
+    return rows
+
+
+def _expand_record_bytes(body, index):
+    try:
+        return _expand_record(json.loads(body.decode("utf-8")),
+                              index.get("strings") or [],
+                              index.get("evidence") or [])
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+def _expand_relationship_bytes(body, index):
+    try:
+        return _expand_relationship(json.loads(body.decode("utf-8")),
+                                    index.get("strings") or [],
+                                    index.get("evidence") or [])
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+def _record_headers(root, index, ids):
+    offsets = index.get("record_offsets") or {}
+    ordered = [record_id for record_id in ids
+               if isinstance(offsets.get(record_id), list)]
+    bodies = _read_spans(root, [offsets[record_id] for record_id in ordered])
+    headers = {}
+    for record_id, body in zip(ordered, bodies):
+        record = _expand_record_bytes(body, index)
+        if record is not None:
+            headers[record_id] = record
+    return headers
+
+
+def _indexed_spans(adjacency, record_id, direction):
+    spans = []
+    if direction in ("out", "both"):
+        spans.extend(adjacency.get("out", {}).get(record_id, ()))
+    if direction in ("in", "both"):
+        spans.extend(adjacency.get("in", {}).get(record_id, ()))
+    return spans
+
+
+def _relationships_payload(records, rel, record_id):
+    outgoing = rel["from"] == record_id
+    other_id = rel["to"] if outgoing else rel["from"]
+    other = records.get(other_id)
+    return {
+        "id": rel["id"], "type": rel["type"],
+        "category": rel.get("category") or _relation_category(
+            rel["type"], rel.get("relation_raw")),
+        "direction": "out" if outgoing else "in",
+        "from": rel["from"], "to": rel["to"],
+        "other": ({"id": other["id"], "type": other["type"],
+                   "name": other["name"]} if other else None),
+        "verification": rel["verification"],
+        "description": rel.get("description"),
+        "source_revision": rel.get("source_revision"),
+    }
+
+
+def relationships_for(root, record_id, direction="both", relation=None, limit=500,
+                      category=None, raw_relation=None, offset=0, categories=None):
+    """Adjacency-indexed relationships: only the record's edges are read."""
+    if direction not in ("out", "in", "both"):
+        raise ValueError("direction must be out, in or both")
+    if isinstance(categories, str):
+        categories = _split(categories)
+    cached = _read_index(root)
+    adjacency = _read_adjacency(root)
+    if cached is None or adjacency is None:
+        dictionary = load_query_dictionary(root)
+        get(dictionary, record_id)
+        return relationships(dictionary, record_id, direction=direction,
+                             relation=relation, limit=limit, category=category,
+                             raw_relation=raw_relation, offset=offset)
+    index, _reader = cached
+    if record_id not in (index.get("record_offsets") or {}):
+        raise ValueError(f"Unknown knowledge record: {record_id}")
+    spans = _indexed_spans(adjacency, record_id, direction)
+    rows = _decode_span_rows(
+        root, spans, lambda body: _expand_relationship_bytes(body, index))
+    if rows is None:
+        dictionary = load_query_dictionary(root)
+        return relationships(dictionary, record_id, direction=direction,
+                             relation=relation, limit=limit, category=category,
+                             raw_relation=raw_relation, offset=offset)
+    rows = [rel for rel in rows if _relation_matches(rel, relation, category,
+                                                      raw_relation)]
+    if categories:
+        allowed = set(categories)
+        rows = [rel for rel in rows
+                if (rel.get("category") or _relation_category(
+                    rel["type"], rel.get("relation_raw"))) in allowed]
+    others = {rel["to"] if rel["from"] == record_id else rel["from"]
+              for rel in rows}
+    headers = _record_headers(root, index, others)
+    payload = [_relationships_payload(headers, rel, record_id) for rel in rows]
+    payload.sort(key=lambda row: (row["type"], row["direction"],
+                                  row["other"]["id"] if row["other"] else ""))
+    offset = max(0, int(offset or 0))
+    return payload[offset:offset + limit]
+
+
+def _walk_indexed(root, start, depth=1, direction="out", relation=None,
+                  category=None, raw_relation=None, categories=None, limit=200,
+                  include_structure=False):
+    """Adjacency-indexed BFS with the same semantics as ``_walk``."""
+    cached = _read_index(root)
+    adjacency = _read_adjacency(root)
+    if cached is None or adjacency is None:
+        raise LookupError("adjacency index unavailable")
+    index, _reader = cached
+    if start not in (index.get("record_offsets") or {}):
+        raise ValueError(f"Unknown knowledge record: {start}")
+    if isinstance(categories, str):
+        categories = _split(categories)
+    allowed = set(categories) if categories else None
+    decoded = {}
+
+    def rel_for(span):
+        key = (span[0], span[1])
+        if key not in decoded:
+            decoded[key] = _expand_relationship_bytes(
+                _read_spans(root, [span])[0], index)
+        return decoded[key]
+
+    nodes = []
+    root_header = _record_headers(root, index, [start]).get(start)
+    if root_header is not None:
+        nodes.append(_node(root_header, 0))
+    seen = {start}
+    edges = []
+    queue = [(start, 0)]
+    truncated = False
+    while queue:
+        current, level = queue.pop(0)
+        if level >= depth:
+            continue
+        items = []
+        for span in _indexed_spans(adjacency, current, direction):
+            rel = rel_for(span)
+            if rel is None:
+                raise LookupError("corrupt relationship span")
+            if not _relation_matches(rel, relation, category, raw_relation):
+                continue
+            rel_category = rel.get("category") or _relation_category(
+                rel["type"], rel.get("relation_raw"))
+            if allowed is not None and rel_category not in allowed:
+                continue
+            if not include_structure and rel_category in ("structure", "knowledge"):
+                continue
+            other_id = rel["to"] if rel["from"] == current else rel["from"]
+            items.append((other_id, rel))
+        items.sort(key=lambda item: (item[0], item[1]["type"]))
+        new_ids = [other_id for other_id, _rel in items if other_id not in seen]
+        headers = _record_headers(root, index, new_ids) if new_ids else {}
+        for other_id, rel in items:
+            edges.append({
+                "from": rel["from"], "to": rel["to"], "type": rel["type"],
+                "category": rel.get("category") or _relation_category(
+                    rel["type"], rel.get("relation_raw")),
+                "verification": rel["verification"],
+                "raw": rel.get("relation_raw"),
+            })
+            if other_id in seen:
+                continue
+            seen.add(other_id)
+            record = headers.get(other_id)
+            if record is not None:
+                nodes.append(_node(record, level + 1))
+            if len(nodes) >= limit:
+                truncated = True
+                queue = []
+                break
+            queue.append((other_id, level + 1))
+    return {"root": start, "depth": depth, "direction": direction,
+            "nodes": nodes, "edges": edges, "truncated": truncated}
+
+
+def traverse_for(root, record_id, depth=1, direction="out", relation=None,
+                 category=None, raw_relation=None, categories=None, limit=200,
+                 include_structure=False):
+    get_record(root, record_id)
+    try:
+        return _walk_indexed(root, record_id, depth=depth, direction=direction,
+                             relation=relation, category=category,
+                             raw_relation=raw_relation, categories=categories,
+                             limit=limit, include_structure=include_structure)
+    except LookupError:
+        dictionary = load_query_dictionary(root)
+        return traverse(dictionary, record_id, depth=depth, direction=direction,
+                        relation=relation, category=category,
+                        raw_relation=raw_relation, categories=categories,
+                        limit=limit, include_structure=include_structure)
+
+
+def impact_for(root, record_id, depth=3, limit=300):
+    record = get_record(root, record_id)
+    try:
+        walk = _walk_indexed(root, record_id, depth=depth, direction="in",
+                             categories=DEPENDENCY_CATEGORIES, limit=limit,
+                             include_structure=False)
+    except LookupError:
+        return impact(load_query_dictionary(root), record_id, depth=depth,
+                      limit=limit)
+    affected = [node for node in walk["nodes"] if node["id"] != record_id]
+    modules = Counter(node.get("module") or "unclassified" for node in affected)
+    files = sorted({node["id"] for node in affected if node["type"] == "file"})
+    docs = related_docs_for(root, record_id, limit=20)
+    docs.extend(related_docs_for(root, record_id, limit=20, incoming=False))
+    unique_docs = {}
+    for item in docs:
+        unique_docs.setdefault(item["id"], item)
+    return {
+        "root": _node(record),
+        "depth": depth,
+        "affected": affected,
+        "affected_total": len(affected),
+        "modules": [{"module": name, "records": count}
+                    for name, count in modules.most_common()],
+        "files": files,
+        "documents": sorted(unique_docs.values(), key=lambda item: item["id"]),
+        "relationships": walk["edges"],
+        "truncated": walk["truncated"],
+    }
+
+
+def related_docs_for(root, record_id, limit=50, incoming=True):
+    cached = _read_index(root)
+    adjacency = _read_adjacency(root)
+    if cached is None or adjacency is None:
+        return related_docs(load_query_dictionary(root), record_id, limit=limit,
+                            incoming=incoming)
+    index, _reader = cached
+    if record_id not in (index.get("record_offsets") or {}):
+        raise ValueError(f"Unknown knowledge record: {record_id}")
+    direction = "in" if incoming else "out"
+    rows = []
+    for span in _indexed_spans(adjacency, record_id, direction):
+        rel = _expand_relationship_bytes(_read_spans(root, [span])[0], index)
+        if rel is None or rel["type"] != "documents":
+            continue
+        other_id = rel["from"] if rel["to"] == record_id else rel["to"]
+        header = _record_headers(root, index, [other_id]).get(other_id)
+        if header and header["type"] in KNOWLEDGE_RECORD_TYPES:
+            rows.append({
+                "id": header["id"], "type": header["type"],
+                "name": header["name"],
+                "path": (header.get("source") or {}).get("path"),
+                "lifecycle": header["lifecycle_status"],
+                "verification": rel["verification"],
+            })
+    rows.sort(key=lambda row: (row["lifecycle"] != "active", row["id"]))
+    unique = {}
+    for row in rows:
+        unique.setdefault(row["id"], row)
+    return list(unique.values())[:limit]
+
+
+EXECUTION_CATEGORIES = ("call", "http", "instantiation", "inheritance",
+                        "registration", "import", "reference", "dependency")
+
+
+def execution_path(root, record_id, target=None, depth=4, limit=200):
+    """Static execution-path discovery; never claims runtime dispatch."""
+    get_record(root, record_id)
+    if target is None:
+        walk = traverse_for(root, record_id, depth=depth, direction="out",
+                            categories=EXECUTION_CATEGORIES, limit=limit)
+        return {"start": record_id, "target": None, "found": None,
+                "nodes": walk["nodes"], "edges": walk["edges"],
+                "truncated": walk["truncated"],
+                "verification": "static-relationships-only",
+                "uncertainty": ("Relationships are statically extracted; runtime "
+                                "dispatch and dependency injection are not proven.")}
+    get_record(root, target)
+    cached = _read_index(root)
+    adjacency = _read_adjacency(root)
+    if cached is None or adjacency is None:
+        dictionary = load_query_dictionary(root)
+        walk = _walk(dictionary, record_id, depth=depth, direction="out",
+                     categories=EXECUTION_CATEGORIES, limit=limit,
+                     include_structure=False)
+        edges = walk["edges"]
+        parents = {}
+        for edge in edges:
+            parents.setdefault(edge["to"], (edge["from"], edge))
+    else:
+        index, _reader = cached
+        parents = {}
+        seen = {record_id}
+        frontier = [record_id]
+        found = record_id == target
+        for _level in range(max(1, int(depth))):
+            if found or not frontier:
+                break
+            next_frontier = []
+            for current in frontier:
+                for span in adjacency.get("out", {}).get(current, ()):
+                    rel = _expand_relationship_bytes(
+                        _read_spans(root, [span])[0], index)
+                    if rel is None:
+                        continue
+                    rel_category = rel.get("category") or _relation_category(
+                        rel["type"], rel.get("relation_raw"))
+                    if rel_category not in EXECUTION_CATEGORIES:
+                        continue
+                    other_id = rel["to"]
+                    if other_id in parents or other_id == record_id:
+                        continue
+                    parents[other_id] = (current, rel)
+                    if other_id == target:
+                        found = True
+                        break
+                    if other_id not in seen:
+                        seen.add(other_id)
+                        next_frontier.append(other_id)
+                if found:
+                    break
+            frontier = sorted(next_frontier)
+    if target not in parents and target != record_id:
+        return {"start": record_id, "target": target, "found": False,
+                "path": [], "edges": [], "depth": depth,
+                "verification": "static-relationships-only",
+                "uncertainty": ("No static execution path found within the depth "
+                                "limit; this is not proof that no runtime path "
+                                "exists.")}
+    path = [target]
+    edges = []
+    current = target
+    while current != record_id:
+        parent, rel = parents[current]
+        edges.append({"from": rel["from"], "to": rel["to"], "type": rel["type"],
+                      "category": rel.get("category") or _relation_category(
+                          rel["type"], rel.get("relation_raw")),
+                      "verification": rel["verification"]})
+        path.append(parent)
+        current = parent
+    path.reverse()
+    edges.reverse()
+    return {"start": record_id, "target": target, "found": True,
+            "path": path, "edges": edges, "depth": depth,
+            "verification": "static-relationships-only",
+            "uncertainty": ("Statically extracted path; runtime dispatch is not "
+                            "proven.")}
+
+
+def _estimated_tokens(data):
+    return int(round(len(data) / 3.5))
+
+
+def _trim_to_limits(payload, max_bytes=None, max_tokens=None):
+    """Deterministically trim list sections until byte/token caps are met."""
+    caps = []
+    if max_bytes:
+        caps.append(int(max_bytes))
+    if max_tokens:
+        caps.append(int(round(float(max_tokens) * 3.5)))
+    if not caps:
+        return payload
+    cap = min(caps)
+
+    def size(value):
+        return len(json.dumps(value, ensure_ascii=False,
+                              separators=(",", ":")).encode("utf-8"))
+
+    omitted = {}
+    truncated = False
+    sections = ("neighbours", "relationships", "dependencies", "documents",
+                "children", "related_knowledge")
+    changed = True
+    while size(payload) > cap and changed:
+        changed = False
+        for section in sections:
+            value = payload.get(section)
+            if isinstance(value, list) and value:
+                keep = max(0, len(value) // 2)
+                omitted[section] = omitted.get(section, 0) + len(value) - keep
+                payload[section] = value[:keep]
+                truncated = True
+                changed = True
+                break
+        if not changed:
+            record = payload.get("record")
+            if isinstance(record, dict):
+                for key in ("description", "root_cause", "summary"):
+                    text = record.get(key)
+                    if isinstance(text, str) and text:
+                        record[key] = text[:max(0, len(text) // 2)]
+                        truncated = True
+                        changed = True
+                        break
+    if truncated:
+        payload["truncated"] = True
+        payload["omitted"] = omitted
+    if size(payload) > cap:
+        payload["exceeds_limit"] = True
+    payload["limits"] = {"max_bytes": max_bytes, "max_tokens": max_tokens,
+                         "estimated_bytes": size(payload),
+                         "estimated_tokens": _estimated_tokens(
+                             json.dumps(payload, ensure_ascii=False,
+                                        separators=(",", ":")).encode("utf-8"))}
+    return payload
+
+
+CONTEXT_LEVEL_KEYS = {
+    1: ("id", "type", "name", "description"),
+    2: ("qualified_name", "signature", "status", "source", "module", "namespace",
+        "verification", "lifecycle", "related_knowledge"),
+    3: ("relationships", "dependencies", "documents", "children"),
+    4: ("source_ranges",),
+}
+
+
+def _read_source_ranges(root, path, ranges, max_bytes=None):
+    candidate = (Path(root) / path).resolve()
+    root_path = Path(root).resolve()
+    if root_path not in candidate.parents and candidate != root_path:
+        return {"path": path, "error": "path escapes the repository"}
+    try:
+        lines = candidate.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as exc:
+        return {"path": path, "error": str(exc)}
+    payload = {"path": path, "ranges": []}
+    budget = int(max_bytes) if max_bytes else 16000
+    for item in ranges:
+        try:
+            start, end = item
+        except (TypeError, ValueError):
+            continue
+        start = max(1, int(start))
+        end = min(len(lines), max(start, int(end)))
+        text = "\n".join(lines[start - 1:end])
+        if len(text.encode("utf-8")) > budget:
+            text = text.encode("utf-8")[:budget].decode("utf-8", "ignore")
+            payload["truncated"] = True
+        payload["ranges"].append({"start": start, "end": end, "content": text})
+        budget -= len(text.encode("utf-8"))
+        if budget <= 0:
+            payload["truncated"] = True
+            break
+    return payload
+
+
+def _parse_source_ranges(value):
+    if not value:
+        return None
+    ranges = []
+    for item in str(value).split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if "-" in item:
+            left, right = item.split("-", 1)
+        else:
+            left = right = item
+        try:
+            ranges.append((int(left), int(right)))
+        except ValueError:
+            raise ValueError(f"Invalid source range: {item}")
+    return ranges or None
+
+
+def context_for(root, record_id, level=1, depth=1, limit=50, max_bytes=None,
+                max_tokens=None, delta=False, source_ranges=None):
+    """Progressive context: level 1 metadata, 2 location/knowledge, 3 edges,
+    4 explicitly requested source ranges."""
+    level = max(1, min(4, int(level or 1)))
+    record = get_record(root, record_id)
+    view = _search_view(record)
+    tier, current = _search_tier(view)
+    base = {key: view[key] for key in ("id", "type", "name", "description")}
+    payload = {"record": base, "level": level, "current": current}
+    if level >= 2:
+        extra = {
+            "qualified_name": view["qualified_name"],
+            "signature": view["signature"] or None,
+            "status": view["status"] or None,
+            "source": view["source"] if view["source"]["path"] else None,
+            "module": view["module"] or None,
+            "namespace": view["namespace"] or None,
+            "verification": view["verification"],
+            "lifecycle": view["lifecycle"],
+        }
+        if delta:
+            payload["record"].update(extra)
+        else:
+            payload["record"].update({key: base[key] for key in base})
+            payload["record"].update(extra)
+        knowledge = []
+        for row in relationships_for(root, record_id, direction="both",
+                                     limit=20):
+            if row["type"] in ("documents", "verifies", "resolves", "supersedes"):
+                other = row["other"] or {}
+                knowledge.append({
+                    "id": other.get("id"), "type": other.get("type"),
+                    "name": other.get("name"), "relation": row["type"],
+                    "verification": row["verification"],
+                })
+        payload["related_knowledge"] = knowledge
+    if level >= 3:
+        relations = relationships_for(root, record_id, direction="both",
+                                      limit=limit)
+        payload["relationships"] = [
+            {"type": row["type"], "direction": row["direction"],
+             "other": (row["other"] or {}).get("name"),
+             "other_id": (row["other"] or {}).get("id"),
+             "verification": row["verification"]}
+            for row in relations
+        ]
+        dependencies = relationships_for(
+            root, record_id, direction="out", limit=limit,
+            categories=list(DEPENDENCY_CATEGORIES))
+        payload["dependencies"] = [
+            {"type": row["type"], "to": (row["other"] or {}).get("id"),
+             "verification": row["verification"]}
+            for row in dependencies
+        ]
+        payload["documents"] = related_docs_for(root, record_id, limit=20)
+        payload["children"] = get_children(root, record_id, limit=limit)
+        payload["execution_evidence"] = "static-relationships-only"
+    if level >= 4:
+        if source_ranges and view["source"]["path"]:
+            payload["source_ranges"] = _read_source_ranges(
+                root, view["source"]["path"], source_ranges, max_bytes=max_bytes)
+        elif source_ranges:
+            payload["source_ranges"] = None
+            payload["source_ranges_note"] = "Record has no source location."
+        else:
+            payload["source_ranges"] = None
+            payload["source_ranges_note"] = (
+                "No source ranges requested; pass --source-ranges "
+                "\"start-end\" to read explicit excerpts.")
+    if delta and level > 1:
+        kept = {"id": base["id"]}
+        if level == 2:
+            kept.update(extra)
+        payload["record"] = kept
+        for lower in range(1, level):
+            for section in CONTEXT_LEVEL_KEYS.get(lower, ()):
+                payload.pop(section, None)
+    return _trim_to_limits(payload, max_bytes=max_bytes, max_tokens=max_tokens)
+
+
 def _location_payload(record, root=None):
     source = record.get("source")
     payload = {"id": record["id"], "source": source,
@@ -3476,6 +4524,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
     dictionary = load(root)
     if dictionary is None:
         raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    previous_view = _previous_view(root, dictionary)
     rel = _safe_rel(root, path)
     if not rel.lower().endswith(".md"):
         raise ValueError("Canonical report path must be a .md file")
@@ -3530,6 +4579,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
     record.setdefault("evidence", [])
     records[record_id] = record
 
+    touched = {record_id}
     rels = {(item["from"], item["type"], item["to"]): item
             for item in dictionary.get("relationships", [])}
     for link in links or []:
@@ -3550,6 +4600,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
         if target_record["type"] in ("file", "document"):
             target_record["verification_status"] = _best_verification(
                 target_record["verification_status"], "statically-extracted")
+            touched.add(target_id)
     if decision:
         decision_id = _resolve_link(dictionary, decision)
         decision_record = records.get(decision_id)
@@ -3570,7 +4621,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
                                          key=lambda item: (item["from"], item["type"],
                                                            item["to"]))
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view, dirty_records=touched)
     return record
 
 
@@ -3582,9 +4633,12 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
         raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
     if status not in ("proposed", "approved", "rejected", "superseded"):
         raise ValueError("status must be proposed, approved, rejected or superseded")
+    previous_view = _previous_view(root, dictionary)
+    touched = set()
     revision = _bump(dictionary)
     records = _index(dictionary)
     record_id = rid("decision", _slug(slug))
+    touched.add(record_id)
     record = records.get(record_id) or _record(
         "decision", record_id, title, _slug(slug), summary, None,
         None, None, "", "",
@@ -3621,6 +4675,7 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
         old["lifecycle_status"] = "superseded"
         old["superseded_by"] = record_id
         old["updated_revision"] = revision
+        touched.add(old_id)
         rels[(record_id, "supersedes", old_id)] = {
             "id": f"rel:{_key(record_id)}|supersedes|{_key(old_id)}",
             "from": record_id, "type": "supersedes", "to": old_id,
@@ -3635,7 +4690,7 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
                                          key=lambda item: (item["from"], item["type"],
                                                            item["to"]))
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view, dirty_records=touched)
     return record
 
 
@@ -3656,6 +4711,7 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
     dictionary = load(root)
     if dictionary is None:
         raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    previous_view = _previous_view(root, dictionary)
     revision = _bump(dictionary)
     records = _index(dictionary)
     record_id = rid(record_type, _slug(slug))
@@ -3725,7 +4781,7 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
                                          key=lambda item: (item["from"], item["type"],
                                                            item["to"]))
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view, dirty_records={record_id})
     return record
 
 
@@ -3773,6 +4829,7 @@ def replace_record(root, record_id, summary=None, title=None, reason=None,
     if record["lifecycle_status"] in ("superseded", "deleted"):
         raise ValueError(f"Record {record['id']} is {record['lifecycle_status']}; "
                          "create a new canonical record")
+    previous_view = _previous_view(root, dictionary)
     revision = _bump(dictionary)
     history = list(record.get("replace_history") or [])
     history.append({
@@ -3797,7 +4854,8 @@ def replace_record(root, record_id, summary=None, title=None, reason=None,
     record["updated_revision"] = revision
     dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view,
+              dirty_records={record["id"]})
     return {"id": record["id"], "revision": revision,
             "replace_history": len(record["replace_history"])}
 
@@ -3815,6 +4873,7 @@ def merge_records(root, canonical_id, merged_ids, reason=None, write=True):
     dictionary = load(root)
     if dictionary is None:
         raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    previous_view = _previous_view(root, dictionary)
     records = _index(dictionary)
     canonical = records.get(_resolve_link(dictionary, canonical_id))
     if canonical is None:
@@ -3901,7 +4960,8 @@ def merge_records(root, canonical_id, merged_ids, reason=None, write=True):
                                          key=lambda item: (item["from"], item["type"],
                                                            item["to"]))
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view,
+              dirty_records={canonical["id"]} | {item["id"] for item in targets})
     return {"canonical": canonical["id"],
             "merged": [item["id"] for item in merged_info],
             "retargeted_relationships": retargeted, "revision": revision}
@@ -3918,6 +4978,7 @@ def supersede_record(root, old_id, new_id, reason=None, write=True):
     new = records.get(_resolve_link(dictionary, new_id))
     if old is None or new is None:
         raise ValueError("Both the superseded and the superseding record must exist")
+    previous_view = _previous_view(root, dictionary)
     revision = _bump(dictionary)
     rels = {(item["from"], item["type"], item["to"]): item
             for item in dictionary.get("relationships", [])}
@@ -3928,7 +4989,8 @@ def supersede_record(root, old_id, new_id, reason=None, write=True):
                                          key=lambda item: (item["from"], item["type"],
                                                            item["to"]))
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view,
+              dirty_records={old["id"], new["id"]})
     return {"superseded": old["id"], "superseded_by": new["id"],
             "revision": revision}
 
@@ -3943,8 +5005,10 @@ def verify_links(root, topic, write=True):
     record = records.get(topic_id)
     if not record or record["type"] != "task":
         raise ValueError(f"Not a task record: {topic}")
+    previous_view = _previous_view(root, dictionary)
     revision = _bump(dictionary)
     verified = 0
+    touched_relationships = set()
     for rel in dictionary.get("relationships", []):
         if rel["from"] != topic_id or rel["type"] != "documents":
             continue
@@ -3954,12 +5018,15 @@ def verify_links(root, topic, write=True):
                                            or target.get("source_fingerprint"))
             rel["verification"] = "unverified"
             rel.pop("current_fingerprint", None)
+            touched_relationships.add((rel["from"], rel["type"], rel["to"]))
             verified += 1
     record.pop("stale_links", None)
     record["verification_status"] = "unverified"
     record["updated_revision"] = revision
     if write:
-        _save(root, dictionary)
+        _save(root, dictionary, previous=previous_view,
+              dirty_records={record["id"]},
+              dirty_relationships=touched_relationships)
     return {"topic": topic_id, "reverified_links": verified, "revision": revision}
 
 
@@ -4334,6 +5401,14 @@ def validate(root, dictionary=None, check_source=True):
         if dictionary_path(root).exists() and _read_index(root) is None:
             warnings.append("Knowledge index sidecar missing or stale; "
                             "run 'knowledge --action refresh'")
+        if (dictionary_path(root).exists() and dictionary.get("relationships")
+                and _read_search_index(root) is None):
+            warnings.append("Knowledge search index missing or stale; "
+                            "run 'knowledge --action refresh'")
+        if (dictionary_path(root).exists() and dictionary.get("relationships")
+                and _read_adjacency(root) is None):
+            warnings.append("Knowledge adjacency index missing or stale; "
+                            "run 'knowledge --action refresh'")
     quality = quality_report(root, dictionary)
     for item in quality["conflicts"]:
         warnings.append(f"Knowledge conflict ({item['kind']}): "
@@ -4469,20 +5544,23 @@ def run(root, action, **options):
             offset=int(options.get("offset") or 0),
             include_deleted=bool(options.get("include_deleted")),
             fields=_split(options.get("fields")),
-            ids_only=bool(options.get("ids_only")))
-        if page is not None:
-            return page, 0
-        records = load_records(root)
-        if not records:
-            raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
-        return search_page(
-            {"records": records}, query=options.get("query"),
-            record_type=options.get("record_type"),
-            limit=int(options.get("limit") or 20),
-            offset=int(options.get("offset") or 0),
-            include_deleted=bool(options.get("include_deleted")),
-            fields=_split(options.get("fields")),
-            ids_only=bool(options.get("ids_only"))), 0
+            ids_only=bool(options.get("ids_only")),
+            module=options.get("module"))
+        if page is None:
+            records = load_records(root)
+            if not records:
+                raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+            page = search_page(
+                {"records": records}, query=options.get("query"),
+                record_type=options.get("record_type"),
+                limit=int(options.get("limit") or 20),
+                offset=int(options.get("offset") or 0),
+                include_deleted=bool(options.get("include_deleted")),
+                fields=_split(options.get("fields")),
+                ids_only=bool(options.get("ids_only")),
+                module=options.get("module"))
+        return _cap_search_page(page, options.get("max_bytes"),
+                                options.get("max_tokens")), 0
     if action == "get":
         return get_record(root, options["record_id"]), 0
     if action == "children":
@@ -4495,21 +5573,21 @@ def run(root, action, **options):
                                        limit=int(options.get("limit") or 20))}, 0
     if action == "relationships":
         return {"id": options["record_id"],
-                "relationships": relationships(
-                    _query_dictionary(root), options["record_id"],
+                "relationships": relationships_for(
+                    root, options["record_id"],
                     direction=options.get("direction") or "both",
                     relation=options.get("relation"),
                     limit=int(options.get("limit") or 500),
                     category=options.get("category"),
                     raw_relation=options.get("raw_relation"),
-                    offset=int(options.get("offset") or 0))}, 0
+                    offset=int(options.get("offset") or 0),
+                    categories=_split(options.get("categories")))}, 0
     if action == "docs":
         return {"id": options["record_id"],
-                "documents": related_docs(_query_dictionary(root),
-                                          options["record_id"])}, 0
+                "documents": related_docs_for(root, options["record_id"])}, 0
     if action == "traverse":
-        return traverse(
-            _query_dictionary(root), options["record_id"],
+        return traverse_for(
+            root, options["record_id"],
             depth=int(options.get("depth") or 1),
             direction=options.get("direction") or "out",
             relation=options.get("relation"),
@@ -4519,17 +5597,30 @@ def run(root, action, **options):
             limit=int(options.get("limit") or 200),
             include_structure=bool(options.get("include_structure"))), 0
     if action == "impact":
-        return impact(_query_dictionary(root), options["record_id"],
-                      depth=int(options.get("depth") or 3),
-                      limit=int(options.get("limit") or 300)), 0
+        return impact_for(root, options["record_id"],
+                          depth=int(options.get("depth") or 3),
+                          limit=int(options.get("limit") or 300)), 0
+    if action == "path":
+        if not options.get("record_id"):
+            raise ValueError("path requires --id")
+        return execution_path(
+            root, options["record_id"], target=options.get("to"),
+            depth=int(options.get("depth") or 4),
+            limit=int(options.get("limit") or 200)), 0
     if action == "http":
         return http_edges(_query_dictionary(root),
                           limit=int(options.get("limit") or 200),
                           offset=int(options.get("offset") or 0)), 0
     if action == "context":
-        return context(_query_dictionary(root), options["record_id"],
-                       depth=int(options.get("depth") or 1),
-                       limit=int(options.get("limit") or 50)), 0
+        return context_for(
+            root, options["record_id"],
+            level=int(options.get("level") or 1),
+            depth=int(options.get("depth") or 1),
+            limit=int(options.get("limit") or 50),
+            max_bytes=options.get("max_bytes"),
+            max_tokens=options.get("max_tokens"),
+            delta=bool(options.get("delta")),
+            source_ranges=_parse_source_ranges(options.get("source_ranges"))), 0
     if action == "location":
         return location_for(root, options["record_id"]), 0
     if action == "diagram":
@@ -4583,12 +5674,56 @@ def run(root, action, **options):
         dictionary = load(root)
         if dictionary is None:
             raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
-        return _summary(dictionary), 0
+        artifacts = {}
+        for name, path in (("dictionary", dictionary_path(root)),
+                           ("index", index_path(root)),
+                           ("search", search_path(root)),
+                           ("search_index", search_index_path(root)),
+                           ("adjacency", adjacency_path(root))):
+            try:
+                artifacts[name] = path.stat().st_size
+            except OSError:
+                artifacts[name] = None
+        return _summary(dictionary) | {"artifacts": artifacts}, 0
     raise ValueError(f"Unknown knowledge action: {action}")
+
+
+def _payload_size(value):
+    return len(json.dumps(value, ensure_ascii=False,
+                          separators=(",", ":")).encode("utf-8"))
+
+
+def _cap_search_page(page, max_bytes=None, max_tokens=None):
+    caps = []
+    if max_bytes:
+        caps.append(int(max_bytes))
+    if max_tokens:
+        caps.append(int(round(float(max_tokens) * 3.5)))
+    if not caps or "results" not in page:
+        return page
+    cap = min(caps)
+    payload = dict(page)
+    results = list(payload.get("results") or [])
+    omitted = 0
+    while results and _payload_size({"results": results}) > cap:
+        keep = len(results) // 2
+        omitted += len(results) - keep
+        results = results[:keep]
+    if omitted:
+        payload["truncated"] = True
+        payload["omitted"] = {"results": omitted}
+    payload["results"] = results
+    payload["count"] = len(results)
+    payload["limits"] = {"max_bytes": max_bytes, "max_tokens": max_tokens,
+                         "estimated_bytes": _payload_size({"results": results}),
+                         "estimated_tokens": _estimated_tokens(
+                             json.dumps({"results": results},
+                                        separators=(",", ":")).encode("utf-8"))}
+    return payload
 
 
 ACTIONS = ("build", "refresh", "finalize", "validate", "quality", "search", "get",
            "children", "parents", "relationships", "docs", "location", "diagram",
-           "traverse", "impact", "http", "context", "record-report",
+           "traverse", "impact", "path", "http", "context", "record-report",
            "record-decision", "record", "create", "update", "replace", "merge",
            "supersede", "verify", "stats")

@@ -4412,7 +4412,7 @@ def main(argv=None):
     p.add_argument("--interval",type=float,default=5.0,help="Watcher polling interval seconds")
     p.add_argument("--once",action="store_true",help="Watcher: one pass then exit")
     p.add_argument("--no-write",action="store_true",help="Router: do not save task report")
-    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, quality, search, get, children, parents, relationships, docs, location, diagram, traverse, impact, http, context, record-report, record-decision, record, create, update, replace, merge, supersede, verify, stats)")
+    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, quality, search, get, children, parents, relationships, docs, location, diagram, traverse, impact, path, http, context, record-report, record-decision, record, create, update, replace, merge, supersede, verify, stats)")
     p.add_argument("--query",help="Knowledge search text")
     p.add_argument("--id",dest="record_id",help="Knowledge record ID")
     p.add_argument("--type",dest="record_type",help="Knowledge record type filter")
@@ -4442,6 +4442,12 @@ def main(argv=None):
     p.add_argument("--ids-only",dest="ids_only",action="store_true",help="Search: return record IDs only")
     p.add_argument("--include-structure",dest="include_structure",action="store_true",help="Traversal: include containment and documentation edges")
     p.add_argument("--all",dest="include_deleted",action="store_true",help="Include deleted records in search")
+    p.add_argument("--level",type=int,help="Context level 1-4 (1 metadata, 2 location/knowledge, 3 relationships, 4 source ranges)")
+    p.add_argument("--max-bytes",dest="max_bytes",type=int,help="Knowledge search/context: maximum returned payload bytes")
+    p.add_argument("--max-tokens",dest="max_tokens",type=int,help="Knowledge search/context: estimated token cap")
+    p.add_argument("--delta",action="store_true",help="Context: return only information new at this level")
+    p.add_argument("--source-ranges",dest="source_ranges",help="Context level 4: explicit line ranges, e.g. 10-40,60-80")
+    p.add_argument("--to",dest="path_target",help="Knowledge path: target record ID")
     args=p.parse_args(argv)
     try:
         root=repo_root(args.root)
@@ -4508,7 +4514,10 @@ def main(argv=None):
                 kind=args.kind, category=args.category,
                 raw_relation=args.raw_relation, categories=args.categories,
                 fields=args.fields, ids_only=args.ids_only,
-                include_structure=args.include_structure)
+                include_structure=args.include_structure,
+                level=args.level, max_bytes=args.max_bytes,
+                max_tokens=args.max_tokens, delta=args.delta,
+                source_ranges=args.source_ranges, to=args.path_target)
             print(json.dumps(payload,ensure_ascii=True,indent=2))
             return code
     except KeyboardInterrupt:

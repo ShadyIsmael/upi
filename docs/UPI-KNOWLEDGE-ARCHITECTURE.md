@@ -1,152 +1,235 @@
-# UPI Knowledge Architecture — K3 Engineering Memory & Living Documentation
+# UPI Knowledge Architecture — K4 Knowledge-First Retrieval
 
-Status: **K3 — ENGINEERING MEMORY & LIVING DOCUMENTATION VERIFIED — PENDING PO REVIEW**
+Status: **K4 — KNOWLEDGE-FIRST SEARCH & RETRIEVAL VERIFIED — PENDING PO REVIEW**
 Date: 2026-12-06
-Scope: K3 slice on the K1/K2/K2.1 canonical dictionary. No routing redesign, no application-repository change,
-no database access, no performance re-optimisation. Nothing is pushed or deployed.
+Scope: K4 slice on the K1/K2/K2.1/K3 canonical dictionary. No routing redesign, no application-repository
+change, no database access, no external search or AI dependency. Nothing is pushed or deployed.
 
 ## 1. Objective and authority
 
 UPI keeps one deterministic, evidence-based knowledge dictionary that agents query before reading source.
-K1 established canonical records and relationships, K2 added stable identities and typed relationship
-intelligence, K2.1 made maintenance incremental and publication atomic. K3 adds engineering memory and the
-lifecycle that keeps documentation living rather than accumulating.
+K1 established canonical records and relationships, K2 stable identities and typed relationship intelligence,
+K2.1 incremental maintenance and atomic publication, K3 engineering memory and living-documentation
+lifecycle. K4 makes retrieval knowledge-first and indexed: relevant engineering memory is found before
+source, and both are read through indexes rather than linear scans.
 
-Authority order: current source is authoritative for implementation, approved decisions for intended
-behaviour, and reports only guide discovery. One topic has one active canonical record.
+Authority order is unchanged: current source is authoritative for implementation, approved decisions for
+intended behaviour, and reports guide discovery. One topic has one active canonical record.
 
 ## 2. Preserved capabilities
 
-The K1, K2 and K2.1 contracts remain unchanged and their tests still pass: stable IDs derived from type and
-deterministic key; typed directional relationships with evidence and verification; on-demand diagrams;
-paginated/ID-only search over a standalone projection; byte-span reads; content-fingerprint cache
-invalidation; incremental equal to a clean full rebuild; ordered journal publication with recovery; and
-semantic ingestion that degrades to heuristics without failing.
+The K1–K3 contracts remain unchanged and their tests still pass: stable IDs from type plus deterministic
+key; typed directional relationships with evidence and verification; on-demand diagrams; byte-span record
+reads; content-fingerprint invalidation; incremental refresh equal to a clean full rebuild; ordered journal
+publication with recovery; engineering memory and lifecycle operations; semantic ingestion that degrades
+to heuristics without failing.
 
-## 3. Dictionary schema (`upi-knowledge/3`)
+## 3. Artifacts and schema
 
-K3 is additive. `outcome`, `issue`, `solution` and `blocker` join `task`, `decision`, `business_rule`, `bug`,
-`workflow` and `verification` as knowledge record types. Knowledge records gain optional `status`,
-`root_cause`, `merge_history`, `replace_history`, `superseded_by`, `superseded_reason`, `merged_into` and
-`stale_links`. Provenance remains the `evidence[]` list (kind, detail, confidence); relationships remain
-typed and directional. Storage is unchanged: interned `DICTIONARY.json`, span `INDEX.json`, `SEARCH.jsonl`
-projection and the `UPDATE.json` journal; only `knowledge.py`, CLI options, configuration and tests changed.
+The dictionary schema stays `upi-knowledge/3`. Storage under `docs/architecture/knowledge/`:
 
-## 4. Engineering memory
+| Artifact | Purpose |
+|---|---|
+| `DICTIONARY.json` | interned records, relationships, evidence, history |
+| `INDEX.json` | byte spans, relationship offsets, artifact metadata, children |
+| `SEARCH.jsonl` | one searchable line per record (projection) |
+| `SEARCH.json` | projection size/mtime guard |
+| `SEARCH.idx.json` | inverted index `upi-knowledge-search-index/3` |
+| `ADJACENCY.json` | incoming/outgoing byte spans, `upi-knowledge-adjacency/1` |
+| `UPDATE.json` | publication journal |
 
-| Memory | Type | Default/status set | Typical relationships |
-|---|---|---|---|
-| Task outcome | `outcome` | in-progress, completed, partial, blocked, abandoned | documents topic report and files |
-| Approved decision | `decision` | proposed, approved, rejected, superseded | documents topic; supersedes prior |
-| Business rule | `business_rule` | active, retired | documents task and source |
-| Known issue and root cause | `issue`/`bug` | open, mitigated/resolved/fixed/wontfix/accepted | documents or resolves source |
-| Implemented solution | `solution` | proposed, implemented, verified, reverted | documents changed source |
-| Execution workflow | `workflow` | active, deprecated | documents task and tests |
-| Verification result | `verification` | passed, failed, partial | verifies source or claim |
-| Outstanding blocker | `blocker` | open, resolved, accepted | documents blocked task |
+Every reader validates artifact signatures against the dictionary and falls back to exhaustive code when
+an artifact is missing, stale, corrupt or of an older schema. Correctness never depends on an index existing.
 
-IDs are `type:<slug>` (`outcome:k3-memory`), never line numbers. `root_cause` is capped at 100 words.
+## 4. Knowledge-first search
 
-## 5. Lifecycle operations
+### 4.1 Relevance and priority
+
+Results are ordered by relevance (deterministic field-weighted score) and only then by knowledge tier:
+current knowledge (0), current source (1), historical (2). Engineering memory therefore outranks source
+evidence of equal relevance, but an unrelated report can only match if its own indexed fields match the
+query; it never displaces relevant source evidence. Records whose lifecycle is not active, whose
+verification is `needs-verification`, or whose status is rejected/superseded/retired/deprecated/abandoned/
+reverted/wontfix/failed are marked `historical`, carry `stale`/`status`, and are excluded from
+current-knowledge priority while remaining findable.
+
+Scoring fields: exact record ID 70; name token 22 (prefix 14); qualified name 12/8; alias 10/6; signature
+8/4; description 4/2; module/namespace 2/1; phrase bonuses (name 40, qualified name 36, alias 24,
+description 6). Identifiers tokenise into camelCase, acronym and underscore segments, so
+`ApprovalRequestDomainTests` is found by `request`; matching is exact-segment or segment-prefix and other
+mid-token substrings are indexed by neither path, so indexed and exhaustive search agree by construction.
+
+### 4.2 Inverted index
+
+`SEARCH.idx.json` stores stable integer ordinals (`ordinals`, `next_ordinal`, `span_by_ordinal`), vocabulary
+postings, exact name/qualified-name/alias maps, and type/module filters; postings hold ordinals, not IDs.
+Unchanged records reuse their previous ordinal and their previous projection line bytes byte-for-byte;
+only dirty, added and removed records are re-tokenised. Candidate generation uses bisect prefix ranges
+(bounded to 512 expansions, otherwise falls back to exhaustive scanning).
+
+### 4.3 Supported queries
+
+Exact ID, exact/partial name, qualified symbol and signature terms, description words, natural-language
+task keywords, repository aliases, and type/module filters; output is concise, paginated (`limit`,
+`offset`), field-projected (`--fields`) or ID-only, and can be capped by `--max-bytes`/`--max-tokens`.
 
 ```text
-upi.py knowledge --root . --action <action> [--id --type --topic --title --summary --link --status --reason --verification --supersedes]
+upi.py knowledge --root . --action search --query "status update" --type class --module orders
+upi.py knowledge --root . --action search --query "OrderRepository" --fields id,type --limit 20
+upi.py knowledge --root . --action search --query "policy" --ids-only --max-tokens 200
 ```
+
+## 5. Relationship retrieval
+
+`ADJACENCY.json` maps each record to the byte spans of its outgoing and incoming relationships, guarded by
+a relationship digest. Direct relationships, bounded multi-hop traversal, change impact, related reports/
+decisions and children are served by reading only the record's own spans and the dictionary byte ranges of
+the endpoints — relationship bodies are not all loaded for a small query.
+
+`--action path` performs static execution-path discovery over call/http/instantiation/inheritance/
+registration/import/reference/dependency categories and returns an explicit `uncertainty` note; a missing
+static path returns `found: false` with the statement that this is not proof of no runtime path. Execution
+paths are never invented from unrelated edges.
+
+```text
+upi.py knowledge --root . --action relationships --id "class:src/OrderService.cs#OrderService"
+upi.py knowledge --root . --action traverse --id "file:src/OrderService.cs" --depth 2 --categories call,http
+upi.py knowledge --root . --action impact --id "class:src/OrderRepository.cs" --depth 3
+upi.py knowledge --root . --action path --id "file:src/Controller.cs" --to "file:src/Repository.cs"
+upi.py knowledge --root . --action docs --id "file:src/OrderService.cs"
+```
+
+## 6. Progressive context retrieval
+
+`--action context` returns the smallest useful payload and expands on request:
+
+| Level | Content |
+|---|---|
+| 1 | ID, type, name, description (metadata only) |
+| 2 | qualified name, signature, source location, module, verification, lifecycle, related knowledge |
+| 3 | direct relationships, dependencies, related documents, children |
+| 4 | explicitly requested source line ranges only (`--source-ranges "10-40,60-80"`) |
+
+`--delta` removes lower-level content already delivered; `--max-bytes`/`--max-tokens` trim deterministically
+and report `truncated`, `omitted`, `limits` and `exceeds_limit`. Source text is read only when ranges are
+explicitly requested; empty or unverifiable evidence is reported, never filled automatically.
+
+## 7. Incremental index maintenance
+
+A refresh updates only affected search entries and adjacency spans, reuses unchanged projection lines and
+ordinals, and publishes dictionary, projection, index and adjacency in a recoverable order behind the
+`UPDATE.json` journal. Publisher and reader both verify a span digest: adjacency is reused only when every
+relationship byte span is unchanged, so a body-only edit can never leave stale spans. Single-file and
+report-only changes stay incremental; the reported fallbacks are `interrupted-update`, schema migration,
+change-scope and semantic input change/drift. Incremental results are verified equal to a clean full
+rebuild (records, relationships and indexes).
+
+## 8. Engineering memory and lifecycle (K3, unchanged)
+
+### 8.1 Memory types
+
+`outcome`, `issue`, `solution` and `blocker` join `task`, `decision`, `business_rule`, `bug`, `workflow` and
+`verification`. Knowledge records carry optional `status`, `root_cause` (100 words), `merge_history`,
+`replace_history`, `superseded_by`, `superseded_reason`, `merged_into` and `stale_links`. IDs are
+`type:<slug>`; provenance is the `evidence[]` list.
+
+### 8.2 Lifecycle operations
 
 | Operation | Action | Guarantee |
 |---|---|---|
 | SEARCH | `search`, `quality` | Locate existing knowledge before writing |
-| UPDATE | `update`, `record-report`, `record` | Updates the canonical record in place; ID unchanged |
-| REPLACE | `replace` | Replaces obsolete content inside the same record; prior description kept in `replace_history` |
-| MERGE | `merge` | Canonical ID survives; merged records become `superseded` with `merged_into`; incoming edges retargeted; prior descriptions kept in `merge_history` |
-| CREATE | `create`, `record-*` | `create` refuses when the canonical ID exists |
-| SUPERSEDE | `supersede` | Old record retained, `superseded_by` set, ranked historical |
+| UPDATE | `update`, `record-report`, `record` | Canonical record updated in place; ID unchanged |
+| REPLACE | `replace` | Prior description kept in `replace_history` |
+| MERGE | `merge` | Canonical ID survives; merged records become `superseded`; edges retargeted; unsafe merges refused byte-for-byte |
+| CREATE | `create`, `record-*` | Refuses when the canonical ID exists |
+| SUPERSEDE | `supersede` | Old record retained and ranked historical |
 
-Merge is deliberately conservative: mixed types, archived, deleted or already-superseded members are
-refused before any write, so a failed merge leaves the dictionary byte-identical. Merged records are never
-deleted; a merged record carrying `needs-verification` transfers that flag to the canonical record.
+### 8.3 Quality and freshness
 
-## 6. Quality validation
+`validate`/`quality` reports confirmed conflicts, suspected semantic duplication (Jaccard threshold,
+review only), outdated knowledge, broken references, orphan active knowledge, over-length descriptions,
+missing evidence and unverified implementation claims. When linked source changes, only the knowledge
+records referencing it receive `verification_status=needs-verification` and `stale_links`; re-verification
+is explicit.
 
-`validate` (and `--action quality`) reports: confirmed conflicts (two active same-type records on one topic
-with differing statuses, or duplicate active canonical records), suspected semantic duplication (token
-Jaccard at or above the configured threshold, `review_required`), outdated knowledge, broken references
-(dangling endpoints, missing report/source/supersession targets), orphan active knowledge, over-length
-descriptions, missing evidence and unverified implementation claims. Confirmed conflicts and definite
-defects raise warnings and exit code 3; suspected duplication is advisory only. Nothing is remerged or
-deleted automatically, and unresolved conflicts are distinguished from suspected overlap.
+### 8.4 Documentation limits
 
-## 7. Freshness
+`knowledge.documentation_limits` (progress 50, final summary 100, canonical report 300, file 30, class 25,
+method 20, relationship 15 words; `duplicate_similarity` 0.72). Limits are applied on write and validated,
+not disabled; justified exceptions are recorded in evidence/history.
 
-Each relationship stores `verified_fingerprint`. When linked source changes or disappears, only the
-knowledge records that reference it receive `verification_status=needs-verification` and `stale_links`;
-unaffected records keep their revision and verification. Re-verification is explicit through `record`,
-`replace` or `record-report` with `--verification`. Superseded, archived and stale records never outrank
-active source knowledge in search; active knowledge outranks active source.
+### 8.5 Finalize
 
-## 8. Documentation limits
+`knowledge --action finalize` refreshes source records, marks affected knowledge, records an outcome when
+`--topic`/`--summary` are supplied, validates documentation, reports conflicts, suspected duplication and
+task-scope archives without linked knowledge, and persists its revision. Agent participation remains
+required to author reports, resolve suspected duplication, approve decisions and judge re-verification;
+external enforcement is K5 scope.
 
-Defaults live in `knowledge.documentation_limits` in `upi_config.json` (not part of `config_hash`, so no
-reparse): progress update 50, final task summary 100, canonical topic report 300, file 30, class 25, method
-20, relationship 15 words. Records, relationships and validation use the configured values; justified
-technical or regulatory exceptions are recorded in `replace_history`/evidence rather than by disabling the
-limits. `duplicate_similarity` defaults to 0.72.
+## 9. Verification
 
-## 9. Task finalization
-
-`knowledge --action finalize` refreshes source records and relationships, marks affected knowledge, records
-a concise outcome when `--topic`/`--summary` are supplied, validates documentation integrity, reports
-conflicts, suspected duplication and task-scope archives created since the previous finalize that have no
-linked knowledge, and persists its revision so later refreshes retain it. Automated: refresh, marking,
-outcome recording, validation, conflict/orphan/claim reporting and gap listing. Agent participation remains
-required to author or replace report content, resolve suspected duplication, approve decisions and judge
-re-verification. External agent enforcement is K5 scope.
-
-## 10. Verification (K3)
-
-`tests/test_knowledge_k3.py` (12 tests, neutral disposable fixture) covers: stable engineering-memory types
-and in-place repeats; REPLACE preserving ID and relationships; MERGE preserving history, retargeting edges,
-committing its journal and refusing unsafe merges byte-for-byte; SUPERSEDE demoting ranking; confirmed
-decision conflicts without deletion; suspected duplication requiring review and not merged; stale/orphan/
-broken-reference detection; freshness limited to affected knowledge; configurable caps and over-length
-flags; missing evidence and unverified claims; finalize outcome recording, pending post-task detection and
-repeat finalize.
+`tests/test_knowledge_k4.py` (16 tests, neutral disposable fixture) covers relevant report priority,
+unrelated report exclusion, equal-relevance tier order, stale and superseded handling, exact ID/symbol
+retrieval, compound-identifier segment search, overloaded method discovery, indexed
+relationships/traversal/impact equivalence, execution-path uncertainty, context levels/delta/limits,
+incremental index maintenance with ordinal reuse, corrupt or interrupted publication fallback and
+recovery, adjacency integrity, adjacency span consistency after a body-only publication and
+fast/exhaustive query parity.
 
 ```text
-python -m unittest discover -s tests -p "test_knowledge*.py"   -> 54 tests, OK
-python -m unittest discover -s tests -p "test_*.py"            -> result recorded in the task report
-python upi.py knowledge --root . --action finalize             -> exit per dictionary state
+python -m unittest discover -s tests -p "test_knowledge*.py"   -> 70 tests, OK
 ```
 
-## 11. Preserved measurement evidence (K2.1)
+K1/K2/K2.1/K3 capabilities remain covered by their existing suites (K2 16, K2.1 11, K3 12 tests).
 
-These measurements remain the historical K2.1 benchmark evidence; K3 did not re-run them.
+## 10. Measured performance
 
-| Measure | K2.1 |
-|---|---|
-| Repository no-op build + reconcile + write | 0.92 s |
-| `finalize` (no-op refresh + validate) | 2.60 s |
-| Search, 10 results | 15.9 ms median / 19.3 ms P95 |
-| `get` by ID | 1.30 ms median / 2.16 ms P95 |
-| Unchanged-refresh identity | 100% (0 dirty records) |
-| FOPX PM dictionary / index / projection | 84.3 MB / 32.3 MB / 25.4 MB |
-| FOPX PM full rebuild / single-file update / no-op | 31.8 s / 20.1 s / 26.5 s |
-| FOPX PM incremental vs clean rebuild | 0 record or relationship differences |
-| Identity dropped / added after two real edits | 0 / 3 |
-| Dangling relationships / validate | 0 / 0 errors |
+K3 (commit `8ec19e5`) and K4 were measured on disposable copies of the FOPX PM (55.5k records) and
+Strategic Game (6k records) sources with the benchmark harness and an interleaved probe; no sealed
+benchmark answers were used. In-process timings exclude interpreter startup; CLI timings include it.
+Ranges cover a quiet window and a window with heavy background host load, because absolute latency on this
+workstation varied by up to 2x between runs; paired rounds ran K4 and K3 back to back.
 
-Storage fell 54% for the dictionary and 29% for all knowledge artifacts versus K2. Earlier K1→K2 comparison
-notes and the Phase 3 report series stay valid and are not restated. Decision and audit history is unchanged;
-existing duplicate documents remain identified, not deleted.
+| Measure | PMO K3 | PMO K4 | SG K3 | SG K4 |
+|---|---|---|---|---|
+| Records / relationships | 55,476 / 157,704 | 55,478 / 157,706 | 6,000 / 10,819 | 6,000 / 10,819 |
+| Warm indexed search, median | 243–260 ms | 49–54 ms | 26.8–26.9 ms | 8.1–10.4 ms |
+| Warm indexed search, P95 | 262–550 ms | 301–313 ms | 32–40 ms | 24–25 ms |
+| Fast vs exhaustive, identical top 10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| Exact-ID get, median | 0.23 ms | 0.68 ms | 1.40 ms | 0.30 ms |
+| Two-hop traversal, median | 231 ms | 3.0 ms | 44.6 ms | 0.80 ms |
+| CLI search end-to-end, median | 0.80–0.93 s | 0.65–1.40 s | 0.59–0.79 s | 0.64–0.79 s |
+| CLI two-hop traversal, median | 7.8–11.0 s | 0.67–2.01 s | 1.01 s | 0.67 s |
+| Single-file update, median | 50.5–92.4 s | 49.6–75.9 s | 8.3–28.1 s | 6.0–14.0 s |
+| Report-only update, median | 21.4–28.4 s | 18.8–18.9 s | 1.45–2.44 s | 0.78–3.81 s |
+| Search payload, 10 results | 4.4–6.4 KB | 5.2–7.1 KB | 5.9–7.6 KB | 6.3–8.0 KB |
+| Knowledge artifacts, total | 142.0 MB | 187.6 MB | 13.9 MB | 18.4 MB |
+| Peak search memory | 9.2 MB | 12.7 MB | 1.0 MB | 1.3 MB |
+| Peak build memory | 939 MB | 973–1,206 MB | 80 MB | 85–103 MB |
 
-## 12. Remaining limitations
+Target status. Warm indexed search ≤100 ms: met at median on both repositories (49–54 ms PMO, 8–10 ms SG);
+P95 on PMO misses at 301–313 ms for common words matching 3–5k candidates. Single-file update ≤5 s
+excluding semantic provider: not met at PMO scale (49.6–75.9 s, dominated by structural rescan and
+dictionary load; K3 is equal or slower) and misses on SG under load (6.0–14.0 s). Zero dangling
+relationships: met (tests and `validate`). Zero unexplained identity changes: met (ordinal reuse and
+stable-ID tests). Incremental/full equivalence: met (tests). No relevance regression from report
+prioritisation: met (relevant report priority, unrelated-report exclusion and fast/exhaustive parity
+tests); cross-engine top-10 overlap on PMO is 78/100, and the differences come from relevance-first
+ordering and segment tokenisation, not from report records displacing relevant source. Token counts are
+byte/3.5 estimates; no LLM token savings are claimed.
 
-- K2.1 performance limits are recorded, not reopened here: single-file update 20.1 s at PMO scale against
-  the suggested ≤5 s; warm search 0.33–0.59 s in-process (0.86–0.97 s one-shot) against ≤100 ms; full
-  previous-dictionary load, full reconcile and full index rebuild; 1.2 GB peak; `relationships`/`traverse`/
-  `impact` load all edges. Inverted search, adjacency and incremental index deltas stay future work.
-- Conflict detection is scoped to knowledge records grouped by type and documented task topic; semantic
-  duplication is token overlap, so unrelated wording can escape review.
-- Merge and supersede are explicit agent operations and never automatic; PO approval governs consolidation.
-- Verification states are evidence labels, not runtime proof; static edges do not prove execution paths.
+## 11. Remaining limitations
+
+- The inverted index and adjacency are JSON sidecars validated by size, mtime, endpoint digest and
+  relationship span digest; a first CLI query in a fresh process parses them, so end-to-end CLI latency
+  includes index load. Warm in-process queries are the indexed target; CLI timings are reported separately.
+- Generic single-word queries return exact-name parameter and method records first, by the approved
+  relevance-before-tier order; compound classes are findable but rank below exact matches, and queries
+  matching several thousand candidates reach 300 ms on PMO.
+- Single-file update time is dominated by structural rescan and full previous-dictionary load; K2.1 limits
+  on dictionary loading remain.
+- Conflict detection is scoped to knowledge records grouped by type and documented topic; semantic
+  duplication is token overlap.
+- Merge and supersede are explicit agent operations; verification states are evidence labels, not runtime
+  proof; static edges do not prove execution paths.
 - `finalize` remains manual; K5 external enforcement is unimplemented.
