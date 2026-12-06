@@ -89,19 +89,25 @@ Use `Not run`, `No` or `Unknown` when evidence is missing. Never assert a result
 never cite a benchmark score as acceptance evidence, and never describe inferred or statically extracted
 relationships as runtime behaviour.
 
-## Rule F — Living documentation governance (K1)
+## Rule F — Living documentation governance (K1–K3)
 
-Documentation is a maintained knowledge system, not an append-only archive. Before creating any report,
-search the UPI knowledge dictionary for an existing canonical topic record and apply exactly one operation:
+Documentation is a maintained knowledge system, not an append-only archive. Engineering memory covers task
+outcomes, approved decisions, business rules, known issues and root causes, implemented solutions, execution
+workflows, verification results and outstanding blockers. Before creating any report, **SEARCH** the UPI
+knowledge dictionary for an existing canonical topic record and apply exactly one operation:
 
 - **UPDATE** the existing knowledge record with new verified facts.
-- **REPLACE** obsolete content inside the canonical record, preserving its record ID.
-- **MERGE** overlapping records after preserving every useful fact and link.
+- **REPLACE** obsolete content inside the canonical record, preserving its record ID and relationships.
+- **MERGE** overlapping records after preserving every useful fact and link; unsafe merges are refused.
+- **SUPERSEDE** to retain historical knowledge without presenting it as current.
 - **CREATE** a new record only when no suitable canonical record exists.
+
+Quality validation distinguishes confirmed conflicts from suspected semantic duplication that requires agent
+review; nothing is merged or deleted automatically when consolidation safety cannot be established.
 
 Default rule: one topic, one active canonical record. Never automatically delete historical audit evidence,
 sealed benchmark evidence, approved decision history or mandatory compliance records. For existing duplicate
-documents, identify consolidation candidates and report them; do not delete them during K1. Use stable record
+documents, identify consolidation candidates and report them; do not delete them during K1–K3. Use stable record
 IDs and explicit `supersedes` relationships instead of deleting or forking records.
 
 Authority order is fixed: current source remains authoritative for implementation, approved decisions remain
@@ -129,9 +135,11 @@ Before reporting task completion, run the knowledge validation and refresh opera
 
 Do not claim that external agents run it automatically. Query and maintain the dictionary through the
 existing CLI: `upi.py knowledge --root . --action` one of `search`, `get`, `children`, `parents`,
-`relationships`, `docs`, `location`, `diagram`, `record-report`, `record-decision`, `record`, `refresh`,
-`finalize`, `validate`, with the options `--query`, `--id`, `--type`, `--topic`, `--path`, `--title`,
-`--summary`, `--link` and `--all`.
+`relationships`, `docs`, `location`, `diagram`, `record-report`, `record-decision`, `record`, `create`,
+`update`, `replace`, `merge`, `supersede`, `quality`, `refresh`, `finalize`, `validate`, with the options
+`--query`, `--id`, `--type`, `--topic`, `--path`, `--title`, `--summary`, `--link`, `--status`, `--reason`,
+`--root-cause`, `--verification`, `--supersedes` and `--all`. Word limits are configurable under
+`knowledge.documentation_limits` in `upi_config.json`.
 
 ## Quick command reference
 

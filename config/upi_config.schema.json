@@ -161,6 +161,36 @@
       "default": {},
       "x-upi-impact": "reparse"
     },
+    "knowledge": {
+      "title": "Knowledge dictionary and living documentation",
+      "description": "Governs the K3 knowledge dictionary. documentation_limits caps record and relationship descriptions per artifact; canonical_topic_report applies to task, decision, business_rule, bug, workflow, verification, outcome, issue, solution and blocker descriptions, file_description/class_description/method_description mirror the source-record caps, and relationship_description caps every relationship description. duplicate_similarity is the token-Jaccard threshold above which active same-type knowledge records are reported as suspected duplication for agent review (never auto-merged). Read by knowledge.py; not part of config_hash and never forces a source reparse.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "documentation_limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "progress_update": {"type": "integer", "minimum": 1, "default": 50},
+            "final_task_summary": {"type": "integer", "minimum": 1, "default": 100},
+            "canonical_topic_report": {"type": "integer", "minimum": 1, "default": 300},
+            "file_description": {"type": "integer", "minimum": 1, "default": 30},
+            "class_description": {"type": "integer", "minimum": 1, "default": 25},
+            "method_description": {"type": "integer", "minimum": 1, "default": 20},
+            "relationship_description": {"type": "integer", "minimum": 1, "default": 15}
+          },
+          "default": {}
+        },
+        "duplicate_similarity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.72
+        }
+      },
+      "x-upi-impact": "routing-only"
+    },
     "critical_flows": {
       "title": "Critical flow templates",
       "description": "Routing-only, Product-Owner-approved end-to-end flow templates. When a task text matches a flow's match_any/action_any terms (and no exclude_any term), upi.py:classify_critical_flow() activates the flow, forces its module and evaluates each step and relation against the active snapshot to produce a coverage gate. Flows never affect config_hash, file metadata or snapshot indexes. The canonical default MUST be empty: no flow template is shipped, because flow templates are product vocabulary and previously contaminated generic routing benchmarks. Steps are matched by glob against indexed files of the flow module; every step and relation id is required by the engine (missing ids raise KeyError), but a step that references a path that is not indexed simply reports no candidate file. File existence is therefore not validated by `validate`.",
@@ -763,7 +793,8 @@
       "schema_version",
       "critical_flows",
       "semantic",
-      "execution_graph"
+      "execution_graph",
+      "knowledge"
     ],
     "validateChecks": {
       "errors": [

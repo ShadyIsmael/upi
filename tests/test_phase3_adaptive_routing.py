@@ -372,6 +372,36 @@ class Phase31BudgetAndReadinessTest(unittest.TestCase):
         self.assertFalse(result["false_positive_readiness"])
         self.assertFalse(result["false_negative_readiness"])
 
+    def test_missing_execution_layer_blocks_readiness_even_when_status_says_verified(self):
+        result = upi._calibrate_readiness(
+            "Update order status", None,
+            {"status": "verified-static-flow", "required_layers": ["api_client",
+             "http_endpoint", "service_operation", "persistence"],
+             "observed_layers": ["api_client", "http_endpoint", "service_operation"],
+             "missing_layers": ["persistence"], "confirmed_dependency_count": 3},
+            {"selected_evidence": {"active_components": [{"path": "OrderPanel.tsx"}],
+                                    "inactive_candidates": []}},
+            {"providers_operational": ["csharp"], "semantic_edges_used": 5,
+             "coverage": {"coverage_percent": 80}, "unresolved_dependencies": []},
+            [], [], [{"path": "OrderPanel.tsx", "role": "primary"}],
+            {"level": "high"})
+
+        self.assertFalse(result["implementation_ready"])
+        self.assertIn("execution-path-incomplete", result["implementation"]["reasons"])
+        self.assertIn("persistence", result["execution_path"]["missing"])
+
+    def test_readiness_coverage_is_zero_without_assessable_evidence(self):
+        result = upi._calibrate_readiness(
+            "Review an unknown change", None, {"status": "unassessed"},
+            {"selected_evidence": {}}, {}, [], [], [], None)
+
+        self.assertEqual(result["readiness_coverage"], 0.0)
+        self.assertEqual(result["readiness_coverage_dimensions"], {
+            "retrieval": False, "execution_path": False,
+            "implementation": False, "verification": False,
+        })
+        self.assertFalse(result["implementation_ready"])
+
 
 if __name__ == "__main__":
     unittest.main()

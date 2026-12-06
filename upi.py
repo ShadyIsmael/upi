@@ -2954,6 +2954,29 @@ def handoff_markdown(handoff):
     return lines
 
 
+def _normalise_line_ranges(ranges, line_count=None):
+    """Return sorted, clamped, non-overlapping line ranges."""
+    normalized = []
+    for item in ranges or []:
+        if not isinstance(item, (list, tuple)) or len(item) < 2:
+            continue
+        try:
+            start, end = int(item[0]), int(item[1])
+        except (TypeError, ValueError):
+            continue
+        start = max(1, start)
+        end = min(int(line_count), end) if line_count is not None else end
+        if end >= start:
+            normalized.append([start, end])
+    merged = []
+    for start, end in sorted(normalized):
+        if merged and start <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+
 def fit_ranges_to_budget(root, file, ranges, budget_tokens, cfg):
     """Shrink line ranges so estimated reading cost fits budget_tokens.
 
@@ -2962,6 +2985,9 @@ def fit_ranges_to_budget(root, file, ranges, budget_tokens, cfg):
     so the estimate loop converges on the real counter rather than per-line math.
     """
     if budget_tokens <= 0:
+        return None
+    ranges = _normalise_line_ranges(ranges, file.get("lines"))
+    if not ranges:
         return None
     cost, token_method, approximate = token_cost_for_ranges(root, file, ranges, cfg)
     if cost <= budget_tokens:
@@ -3009,9 +3035,10 @@ def task_focused_ranges(root, file, spans, query_terms, budget_tokens, cfg):
         lines = (root / file["path"]).read_text(encoding="utf-8", errors="replace").splitlines()
     except (OSError, UnicodeError):
         return None
-    normalized_terms = {normalize(term) for term in query_terms if len(normalize(term)) >= 4}
-    if not normalized_terms:
+    spans = _normalise_line_ranges(spans, len(lines))
+    if not spans:
         return None
+    normalized_terms = {normalize(term) for term in query_terms if len(normalize(term)) >= 4}
     covered = set()
     for start, end in spans:
         covered.update(range(max(1, start), min(len(lines), end) + 1))
@@ -3025,8 +3052,17 @@ def task_focused_ranges(root, file, spans, query_terms, budget_tokens, cfg):
             for term in hits:
                 term_lines.setdefault(term, 0)
                 term_lines[term] += 1
-    if not line_terms:
-        return None
+    if not normalized_terms or not line_terms:
+        # Keep the explicitly matched symbol declarations even when no task
+        # term occurs in their bodies. This is preferable to falling back to
+        # the whole file or silently dropping an exact symbol under the cap.
+        declarations = [[start, min(end, start + 7)] for start, end in spans]
+        declarations = _normalise_line_ranges(declarations, len(lines))
+        cost, method, approximate = token_cost_for_ranges(root, file, declarations, cfg)
+        if cost <= budget_tokens:
+            return declarations, cost, method, approximate, True
+        fitted = fit_ranges_to_budget(root, file, declarations, budget_tokens, cfg)
+        return (fitted[0], fitted[1], fitted[2], fitted[3], True) if fitted else None
     ranked = []
     for number, hits in line_terms.items():
         score = sum(1.0 / (1.0 + term_lines[term]) for term in hits)
@@ -3043,7 +3079,8 @@ def task_focused_ranges(root, file, spans, query_terms, budget_tokens, cfg):
         return result
 
     # Preserve a concise declaration/prop window and add high-signal excerpts.
-    declaration = [[max(1, spans[0][0]), min(spans[0][1], spans[0][0] + 7)]]
+    declaration = _normalise_line_ranges(
+        [[max(1, start), min(end, start + 7)] for start, end in spans], len(lines))
     selected = declaration
     cost, method, approximate = token_cost_for_ranges(root, file, selected, cfg)
     if cost > budget_tokens:
@@ -3208,17 +3245,11 @@ def _declaration_preserve_ranges(file, ranges):
     """Ensure interface/contract declarations and import lines at the top of a
     file are retained inside the selected ranges so truncated excerpts keep
     required declarations and contracts visible."""
-    if not ranges:
-        return ranges
     lines = file.get("lines", 0)
-    head = [[1, min(12, lines)]] if lines > 0 else []
-    merged = []
-    for start, end in head + ranges:
-        if merged and start <= merged[-1][1] + 1:
-            merged[-1][1] = max(merged[-1][1], end)
-        else:
-            merged.append([start, end])
-    return merged
+    if lines <= 0:
+        return []
+    head = [[1, min(12, lines)]]
+    return _normalise_line_ranges(head + list(ranges or []), lines)
 
 
 def _continuation_plan(deferred_critical, deferred_symbols, source_cap, source_est):
@@ -3233,6 +3264,8 @@ def _continuation_plan(deferred_critical, deferred_symbols, source_cap, source_e
         needed += 800 * min(6, len(entry.get("symbols", [])))
     needed += 1500 * len(deferred_critical)
     return {
+        "bounded": True,
+        "max_continuations": 1,
         "budget_exhausted": True,
         "available_source_budget": source_cap,
         "source_reading_tokens": source_est,
@@ -3301,7 +3334,8 @@ def _provider_evidence_score(semantic_intelligence):
     return round(min(1.0, score), 3), reasons
 
 
-def _execution_path_score(execution_completeness_result, reachability, deferred_critical, deferred_symbols):
+def _execution_path_score(execution_completeness_result, reachability, deferred_critical,
+                         deferred_symbols, semantic_intelligence=None):
     """Score execution-path completeness (0-1).
 
     Based on layer coverage, missing layers, confirmed dependency count,
@@ -3319,11 +3353,15 @@ def _execution_path_score(execution_completeness_result, reachability, deferred_
         reasons.append("execution-flow:provisional")
     elif status == "unassessed":
         reasons.append("execution-flow:unassessed")
-    required = ec.get("required_layers") or []
-    observed = ec.get("observed_layers") or []
-    missing = ec.get("missing_layers") or []
+    required = sorted(set(ec.get("required_layers") or []))
+    observed = set(ec.get("observed_layers") or [])
+    missing = sorted(
+        set(ec.get("missing_layers") or [])
+        | (set(required) - observed)
+        | set(ec.get("semantic_missing_layers") or [])
+    )
     if required:
-        layer_ratio = len([l for l in required if l in observed]) / max(1, len(required))
+        layer_ratio = len(set(required) & observed) / max(1, len(required))
         score += 0.25 * layer_ratio
         reasons.append(f"layer-coverage:{int(layer_ratio*100)}%")
         if missing:
@@ -3351,6 +3389,15 @@ def _execution_path_score(execution_completeness_result, reachability, deferred_
     if deferred_symbols:
         score -= 0.05 * min(1.0, len(deferred_symbols) / 10.0)
         reasons.append(f"deferred-symbols:{len(deferred_symbols)}")
+    si = semantic_intelligence or {}
+    unresolved = si.get("unresolved_dependencies") or []
+    unresolved_total = len(unresolved) if isinstance(unresolved, list) else 0
+    if unresolved_total == 0:
+        classification = si.get("unresolved_classification") or {}
+        unresolved_total = int(classification.get("total", 0) or 0)
+    if unresolved_total:
+        score -= min(0.20, 0.04 * unresolved_total)
+        reasons.append(f"unresolved-dependencies:{unresolved_total}")
     return round(max(0.0, min(1.0, score)), 3), reasons
 
 
@@ -3363,96 +3410,160 @@ def _calibrate_readiness(task, coverage, execution_completeness_result, reachabi
     scores (0-1), reasons, missing evidence, readiness coverage and a flag for
     whether any false-confidence condition is present.
     """
-    retrieval_score, retrieval_reasons = _provider_evidence_score(semantic_intelligence)
-    # Boost retrieval score when explicit symbol matches anchor the route.
-    exact_hits = sum(1 for item in selected or []
-                     for r in item.get("reasons", [])
-                     if r.startswith(("explicit-symbol-match:", "explicit-symbol-seed:")))
+    selected = selected or []
+    si = semantic_intelligence or {}
+    ec = execution_completeness_result or {}
+    retrieval_score, retrieval_reasons = _provider_evidence_score(si)
+    exact_hit_paths = {
+        item.get("path") for item in selected
+        if any(reason.startswith(("explicit-symbol-match:", "explicit-symbol-seed:"))
+               for reason in item.get("reasons", []))
+    }
+    exact_hits = len(exact_hit_paths)
     if exact_hits:
         retrieval_score = min(1.0, retrieval_score + 0.10 * exact_hits)
-        retrieval_reasons.append(f"exact-symbol-anchors:{exact_hits}")
+        retrieval_reasons.append(f"exact-symbol-anchor-files:{exact_hits}")
+    confidence_level = (route_confidence or {}).get("level")
+    confidence_boost = {"high": 0.10, "medium": 0.05}.get(confidence_level, 0.0)
+    if confidence_boost:
+        retrieval_score = min(1.0, retrieval_score + confidence_boost)
+        retrieval_reasons.append(f"route-confidence:{confidence_level}")
     retrieval_score = round(retrieval_score, 3)
 
     exec_score, exec_reasons = _execution_path_score(
-        execution_completeness_result, reachability, deferred_critical or [],
-        deferred_symbols or [])
+        ec, reachability, deferred_critical or [], deferred_symbols or [], si)
 
-    # Implementation readiness: retrieval × execution path, but zero when the
-    # execution path is incomplete or the critical-path gate failed.
-    gate_failed = bool(coverage and not coverage.get("gate", {}).get("passed", True))
-    incomplete = (execution_completeness_result or {}).get("status") in {"provisional", "unassessed"}
-    if gate_failed or incomplete:
-        impl_score = 0.0
-    else:
-        impl_score = round(min(1.0, retrieval_score * exec_score), 3)
+    required_layers = set(ec.get("required_layers") or [])
+    observed_layers = set(ec.get("observed_layers") or [])
+    missing_layers = sorted(
+        set(ec.get("missing_layers") or [])
+        | (required_layers - observed_layers)
+        | set(ec.get("semantic_missing_layers") or [])
+    )
+    gate = coverage.get("gate") if isinstance(coverage, dict) else None
+    gate_failed = isinstance(gate, dict) and not gate.get("passed", False)
+    path_status = ec.get("status", "unassessed")
+    incomplete_reasons = []
+    if path_status in {"provisional", "unassessed"}:
+        incomplete_reasons.append(f"execution-path-status:{path_status}")
+    if missing_layers:
+        incomplete_reasons.append(f"missing-execution-layers:{','.join(missing_layers)}")
+    if deferred_critical:
+        incomplete_reasons.append(f"deferred-critical-files:{len(deferred_critical)}")
+    if deferred_symbols:
+        incomplete_reasons.append(f"deferred-symbols:{len(deferred_symbols)}")
+    if not selected:
+        incomplete_reasons.append("no-source-files-selected")
+    incomplete = bool(incomplete_reasons)
+
+    # Implementation readiness requires a usable retrieval set and an assessed,
+    # complete execution path. A passing gate or a high numeric score cannot
+    # override missing layers or budget-excluded required evidence.
+    blocked = gate_failed or incomplete
+    impl_score = 0.0 if blocked else round(min(1.0, retrieval_score * exec_score), 3)
     impl_reasons = list(retrieval_reasons) + list(exec_reasons)
     if gate_failed:
         impl_reasons.append("critical-path-gate-failed")
+    impl_reasons.extend(incomplete_reasons)
     if incomplete:
         impl_reasons.append("execution-path-incomplete")
-    if impl_score == 0.0 and not gate_failed and not incomplete:
+    if impl_score == 0.0 and not blocked:
         impl_reasons.append("insufficient-evidence-for-implementation")
 
-    # Verification readiness: test files selected and verification-layer coverage.
-    verification_files = [item for item in (selected or []) if item.get("role") == "verification"]
+    verification_files = [item for item in selected if item.get("role") == "verification"]
     verif_score = 0.0
     verif_reasons = []
     if verification_files:
         verif_score += 0.40
         verif_reasons.append(f"verification-files:{len(verification_files)}")
-    if (execution_completeness_result or {}).get("status") == "verified-static-flow":
+    if path_status == "verified-static-flow":
         verif_score += 0.30
-        verif_reasons.append("execution-flow-verified")
-    if route_confidence and route_confidence.get("level") in {"medium", "high"}:
+        verif_reasons.append("execution-flow-verified-static")
+    if confidence_level in {"medium", "high"}:
         verif_score += 0.20
-        verif_reasons.append(f"route-confidence:{route_confidence.get('level')}")
+        verif_reasons.append(f"route-confidence:{confidence_level}")
     if exec_score >= 0.6:
         verif_score += 0.10
         verif_reasons.append("execution-path-substantial")
     verif_score = round(min(1.0, verif_score), 3)
 
-    # Missing evidence per dimension.
-    missing = {}
-    if retrieval_score < 0.7:
-        missing["retrieval"] = ["No operational semantic provider", "Few exact symbol anchors"]
-        if exact_hits == 0:
-            missing["retrieval"].append("No explicit task-symbol anchors in source")
-    if exec_score < 0.8:
-        missing["execution_path"] = list((execution_completeness_result or {}).get("missing_layers") or [])
-        if deferred_critical:
-            missing["execution_path"].append(f"Deferred critical files: {', '.join(deferred_critical)}")
-    if impl_score < 0.75:
-        missing["implementation"] = []
-        if gate_failed:
-            missing["implementation"].append("Critical-path gate not passed")
-        if incomplete:
-            missing["implementation"].append("Execution path not verified-static")
-        if retrieval_score < 0.5:
-            missing["implementation"].append("Weak retrieval evidence")
-    if verif_score < 0.7:
-        missing["verification"] = []
-        if not verification_files:
-            missing["verification"].append("No verification/test files selected")
+    unresolved_records = si.get("unresolved_dependencies") or []
+    unresolved_count = (len(unresolved_records) if isinstance(unresolved_records, list)
+                        else int((si.get("unresolved_classification") or {}).get("total", 0) or 0))
+    retrieval_missing = []
+    if not (si.get("providers_operational") or []):
+        retrieval_missing.append("No operational semantic provider")
+    if exact_hits == 0:
+        retrieval_missing.append("No exact task-symbol anchor file selected")
+    if not selected:
+        retrieval_missing.append("No source files selected")
+    if unresolved_count:
+        retrieval_missing.append(f"Unresolved semantic dependencies: {unresolved_count}")
 
-    # Readiness coverage: fraction of dimensions with a determinable score.
-    dimensions = ["retrieval", "execution_path", "implementation", "verification"]
-    assessable = sum(1 for d in dimensions if missing.get(d) is not None or True)
-    readiness_coverage = round(assessable / len(dimensions), 3)
+    execution_missing = list(missing_layers)
+    if path_status == "unassessed":
+        execution_missing.append("Execution path not assessed")
+    if deferred_critical:
+        execution_missing.append(f"Deferred critical files: {', '.join(deferred_critical)}")
+    if deferred_symbols:
+        execution_missing.append(f"Deferred symbols: {len(deferred_symbols)}")
+    if unresolved_count:
+        execution_missing.append(f"Unresolved dependencies: {unresolved_count}")
 
-    # False-confidence flags: implementation-ready but evidence is weak, or
-    # implementation-not-ready but all evidence is strong.
-    false_positive = impl_score >= 0.75 and (retrieval_score < 0.5 or exec_score < 0.5)
-    false_negative = impl_score < 0.75 and retrieval_score >= 0.8 and exec_score >= 0.8 and not gate_failed and not incomplete
+    implementation_missing = list(incomplete_reasons)
+    if gate_failed:
+        implementation_missing.append("Critical-path gate not passed")
+    if impl_score < 0.75 and not implementation_missing:
+        implementation_missing.append("Combined retrieval and execution evidence is below threshold")
+    verification_missing = [] if verification_files else ["No verification/test files selected"]
+
+    reach_evidence = (reachability or {}).get("selected_evidence") or {}
+    has_reach_evidence = any(reach_evidence.get(key) for key in (
+        "active_components", "inactive_candidates", "shared_dependencies"))
+    retrieval_assessed = bool(selected) or bool(
+        si.get("providers_operational") or si.get("providers_configured")
+        or si.get("semantic_edges_used") or exact_hits
+    ) or confidence_level in {"low", "medium", "high"}
+    execution_assessed = (
+        path_status != "unassessed" or bool(required_layers or observed_layers)
+        or has_reach_evidence or bool(ec.get("confirmed_dependency_count"))
+        or unresolved_count > 0
+    )
+    assessment = {
+        "retrieval": retrieval_assessed,
+        "execution_path": execution_assessed,
+        "implementation": retrieval_assessed and execution_assessed,
+        "verification": bool(verification_files),
+    }
+    readiness_coverage = round(sum(assessment.values()) / len(assessment), 3)
+
+    implementation_ready = impl_score >= 0.75 and not blocked
+    false_positive = implementation_ready and (
+        retrieval_score < 0.5 or exec_score < 0.5 or gate_failed or incomplete
+    )
+    false_negative = (
+        not implementation_ready and retrieval_score >= 0.8 and exec_score >= 0.8
+        and not gate_failed and not incomplete
+    )
 
     return {
-        "retrieval": {"score": retrieval_score, "reasons": retrieval_reasons, "missing": missing.get("retrieval", [])},
-        "execution_path": {"score": exec_score, "reasons": exec_reasons, "missing": missing.get("execution_path", [])},
-        "implementation": {"score": impl_score, "reasons": impl_reasons, "missing": missing.get("implementation", [])},
-        "verification": {"score": verif_score, "reasons": verif_reasons, "missing": missing.get("verification", [])},
+        "retrieval": {"score": retrieval_score, "reasons": retrieval_reasons,
+                      "missing": retrieval_missing, "assessed": retrieval_assessed},
+        "execution_path": {"score": exec_score, "reasons": exec_reasons,
+                           "missing": sorted(set(execution_missing)),
+                           "assessed": execution_assessed},
+        "implementation": {"score": impl_score, "reasons": impl_reasons,
+                            "missing": sorted(set(implementation_missing)),
+                            "assessed": assessment["implementation"]},
+        "verification": {"score": verif_score, "reasons": verif_reasons,
+                         "missing": verification_missing,
+                         "assessed": assessment["verification"]},
         "readiness_coverage": readiness_coverage,
+        "readiness_coverage_dimensions": assessment,
         "false_positive_readiness": false_positive,
         "false_negative_readiness": false_negative,
-        "implementation_ready": impl_score >= 0.75 and not gate_failed and not incomplete,
+        "false_confidence": bool(false_positive or false_negative),
+        "implementation_ready": implementation_ready,
     }
 
 
@@ -4301,7 +4412,7 @@ def main(argv=None):
     p.add_argument("--interval",type=float,default=5.0,help="Watcher polling interval seconds")
     p.add_argument("--once",action="store_true",help="Watcher: one pass then exit")
     p.add_argument("--no-write",action="store_true",help="Router: do not save task report")
-    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, search, get, children, parents, relationships, docs, location, diagram, traverse, impact, http, context, record-report, record-decision, record, verify, stats)")
+    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, quality, search, get, children, parents, relationships, docs, location, diagram, traverse, impact, http, context, record-report, record-decision, record, create, update, replace, merge, supersede, verify, stats)")
     p.add_argument("--query",help="Knowledge search text")
     p.add_argument("--id",dest="record_id",help="Knowledge record ID")
     p.add_argument("--type",dest="record_type",help="Knowledge record type filter")
@@ -4313,7 +4424,10 @@ def main(argv=None):
     p.add_argument("--summary",help="Knowledge record summary")
     p.add_argument("--link",dest="links",action="append",default=[],help="Link a report or record to a file, symbol or record ID (repeatable)")
     p.add_argument("--decision",help="Decision record ID to link to a report topic")
-    p.add_argument("--status",help="Decision status: proposed, approved, rejected, superseded")
+    p.add_argument("--status",help="Decision status: proposed, approved, rejected, superseded; knowledge status: outcome, issue, solution, blocker, bug, business_rule, workflow, verification")
+    p.add_argument("--reason",help="Reason recorded by replace, merge or supersede")
+    p.add_argument("--root-cause",dest="root_cause",help="Root cause for issue, bug or outcome records")
+    p.add_argument("--verification",help="Recorded verification state: compiler-confirmed, statically-extracted, inferred, unverified, needs-verification")
     p.add_argument("--supersedes",help="Decision record superseded by this decision")
     p.add_argument("--content",help="Report markdown content written in place under docs/")
     p.add_argument("--out",help="Diagram output path")
@@ -4387,6 +4501,8 @@ def main(argv=None):
                 path=args.path, summary=args.summary, links=args.links,
                 decision=args.decision, status=args.status,
                 supersedes=args.supersedes, content=args.content, out=args.out,
+                reason=args.reason, root_cause=args.root_cause,
+                verification=args.verification,
                 limit=args.limit, include_deleted=args.include_deleted,
                 module=args.module, offset=args.offset, depth=args.depth,
                 kind=args.kind, category=args.category,

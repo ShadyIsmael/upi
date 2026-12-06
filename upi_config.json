@@ -46,6 +46,18 @@
   ],
   "max_file_bytes": 2097152,
   "tokenizer": "o200k_base",
+  "knowledge": {
+    "documentation_limits": {
+      "progress_update": 50,
+      "final_task_summary": 100,
+      "canonical_topic_report": 300,
+      "file_description": 30,
+      "class_description": 25,
+      "method_description": 20,
+      "relationship_description": 15
+    },
+    "duplicate_similarity": 0.72
+  },
   "module_aliases": {
     "frontend": [
       "frontend",

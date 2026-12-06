@@ -46,7 +46,7 @@ RECORD_TYPES = (
     "repository", "module", "folder", "file", "namespace", "class", "interface",
     "struct", "enum", "component", "function", "method", "property", "field",
     "parameter", "object", "document", "task", "decision", "business_rule",
-    "bug", "workflow", "verification",
+    "bug", "workflow", "verification", "outcome", "issue", "solution", "blocker",
 )
 RELATION_TYPES = (
     "contains", "imports", "references", "calls", "implements", "inherits",
@@ -77,9 +77,10 @@ TYPE_RECORD_TYPES = ("class", "interface", "struct", "enum", "component")
 SYMBOL_TYPES = ("class", "interface", "struct", "enum", "component", "function",
                 "method", "property", "field", "parameter", "object")
 KNOWLEDGE_RECORD_TYPES = ("document", "task", "decision", "business_rule", "bug",
-                          "workflow", "verification")
+                          "workflow", "verification", "outcome", "issue",
+                          "solution", "blocker")
 PERSISTENT_KNOWLEDGE = ("document", "task", "decision", "business_rule", "bug",
-                        "workflow")
+                        "workflow", "outcome", "issue", "solution", "blocker")
 KNOWLEDGE_RELATION_TYPES = ("documents", "verifies", "resolves", "supersedes")
 
 TYPE_ORDER = {name: index for index, name in enumerate(RECORD_TYPES)}
@@ -89,8 +90,43 @@ DESC_CAP = {
     "function": 20, "method": 20, "property": 20, "field": 20, "parameter": 20,
     "object": 20, "document": 30, "task": 300, "decision": 300,
     "business_rule": 300, "bug": 300, "workflow": 300, "verification": 30,
+    "outcome": 300, "issue": 300, "solution": 300, "blocker": 300,
 }
 REL_DESC_CAP = 15
+DEFAULT_DOCUMENTATION_LIMITS = {
+    "progress_update": 50,
+    "final_task_summary": 100,
+    "canonical_topic_report": 300,
+    "file_description": 30,
+    "class_description": 25,
+    "method_description": 20,
+    "relationship_description": 15,
+}
+LIMIT_KEY_BY_TYPE = {
+    "file": "file_description",
+    "class": "class_description", "interface": "class_description",
+    "struct": "class_description", "enum": "class_description",
+    "component": "class_description",
+    "function": "method_description", "method": "method_description",
+    "property": "method_description", "field": "method_description",
+    "parameter": "method_description", "object": "method_description",
+    "namespace": "method_description",
+}
+for _knowledge_type in KNOWLEDGE_RECORD_TYPES:
+    LIMIT_KEY_BY_TYPE.setdefault(_knowledge_type, "canonical_topic_report")
+STATUS_VALUES = {
+    "outcome": ("completed", "in-progress", "partial", "blocked", "abandoned"),
+    "issue": ("open", "mitigated", "resolved", "accepted"),
+    "solution": ("proposed", "implemented", "verified", "reverted"),
+    "blocker": ("open", "resolved", "accepted"),
+    "bug": ("open", "fixed", "wontfix", "resolved"),
+    "business_rule": ("active", "retired"),
+    "workflow": ("active", "deprecated"),
+    "verification": ("passed", "failed", "partial"),
+}
+CLAIM_STATUSES = {"implemented", "completed", "fixed", "resolved", "verified",
+                  "passed"}
+CONFIRMED_VERIFICATION = ("compiler-confirmed", "statically-extracted")
 VERIFICATION_RANK = {
     "compiler-confirmed": 4, "statically-extracted": 3, "inferred": 2,
     "unverified": 1, "needs-verification": 0,
@@ -342,7 +378,8 @@ def _compact_record(record):
     optional_none = ("signature", "kind_raw", "provider", "topic", "canonical_path",
                      "namespace", "superseded_by", "renamed_from", "relocated_from",
                      "current_fingerprint", "instance_kind", "type_name", "status",
-                     "rename_fingerprint")
+                     "rename_fingerprint", "merged_into", "root_cause",
+                     "merge_history", "replace_history", "superseded_reason")
     compact = {}
     for key, value in record.items():
         if key in optional_empty and not value:
@@ -359,7 +396,8 @@ OPTIONAL_RECORD_FIELDS = (
     "signature", "kind_raw", "provider", "fqname", "overload_key", "topic",
     "canonical_path", "instance_kind", "type_name", "status", "superseded_by",
     "namespace", "rename_fingerprint", "current_fingerprint",
-    "content_fingerprint",
+    "content_fingerprint", "merged_into", "root_cause", "merge_history",
+    "replace_history", "superseded_reason",
 )
 
 
@@ -402,6 +440,40 @@ def _project_config(root):
     cfg.setdefault("excluded_directories", sorted(DEFAULT_EXCLUDED))
     cfg.setdefault("max_file_bytes", 3000000)
     return cfg
+
+
+def _documentation_limits(root):
+    """Configurable word caps; unknown or non-positive values fall back."""
+    limits = dict(DEFAULT_DOCUMENTATION_LIMITS)
+    configured = (_project_config(root).get("knowledge") or {}).get(
+        "documentation_limits") or {}
+    if isinstance(configured, dict):
+        for key, value in configured.items():
+            if key in limits and isinstance(value, int) and value > 0:
+                limits[key] = value
+    return limits
+
+
+def _desc_cap(root, record_type):
+    limits = _documentation_limits(root)
+    key = LIMIT_KEY_BY_TYPE.get(record_type)
+    if key:
+        return limits[key]
+    return DESC_CAP.get(record_type, 30)
+
+
+def _rel_cap(root):
+    return _documentation_limits(root)["relationship_description"]
+
+
+def _check_status(record_type, status):
+    allowed = STATUS_VALUES.get(record_type)
+    if status is None or allowed is None:
+        return None
+    value = str(status).strip().lower()
+    if value not in allowed:
+        raise ValueError(f"status must be one of {', '.join(allowed)} for {record_type}")
+    return value
 
 
 def _current_snapshot(root):
@@ -2500,6 +2572,8 @@ def _reconcile(previous, current, revision, plan=None):
             "reason": "source-removed",
         })
     current["history"] = history[-1000:]
+    if previous.get("finalize"):
+        current["finalize"] = previous["finalize"]
     current["reconciliation"] = {
         "remapped": len(remap),
         "removed_source_records": len(removed),
@@ -3438,7 +3512,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
         "type": "task",
         "name": title or Path(rel).stem,
         "qualified_name": rel,
-        "description": _word_cap(description, 300),
+        "description": _word_cap(description, _desc_cap(root, "task")),
         "parent_id": None,
         "source": _source(rel, 1, max(1, len(text.splitlines()))),
         "module": None,
@@ -3450,7 +3524,8 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
         "canonical_path": rel,
         "updated_revision": revision,
     })
-    record.setdefault("created_revision", revision)
+    if not record.get("created_revision"):
+        record["created_revision"] = revision
     record.pop("stale_links", None)
     record.setdefault("evidence", [])
     records[record_id] = record
@@ -3464,7 +3539,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
         rels[key] = {
             "id": f"rel:{_key(record_id)}|documents|{_key(target_id)}",
             "from": record_id, "type": "documents", "to": target_id,
-            "description": _word_cap(f"documents {target_record['name']}", REL_DESC_CAP),
+            "description": _word_cap(f"documents {target_record['name']}", _rel_cap(root)),
             "evidence": [_evidence("task-report", "declared report link",
                                    "unverified")],
             "verification": "unverified",
@@ -3484,7 +3559,7 @@ def record_report(root, topic, title, path, summary=None, links=None, content=No
         rels[key] = {
             "id": f"rel:{_key(decision_id)}|documents|{_key(record_id)}",
             "from": decision_id, "type": "documents", "to": record_id,
-            "description": _word_cap(f"documents {record['name']}", REL_DESC_CAP),
+            "description": _word_cap(f"documents {record['name']}", _rel_cap(root)),
             "evidence": [_evidence("decision-topic-link", "explicit link",
                                    "unverified")],
             "verification": "unverified",
@@ -3516,11 +3591,13 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
         [_evidence("decision-record", "explicit decision record", "unverified")],
         "unverified")
     record.update({
-        "name": title, "description": _word_cap(summary, 300), "status": status,
+        "name": title, "description": _word_cap(summary, _desc_cap(root, "decision")),
+        "status": status,
         "lifecycle_status": "active" if status != "superseded" else "superseded",
         "updated_revision": revision,
     })
-    record.setdefault("created_revision", revision)
+    if not record.get("created_revision"):
+        record["created_revision"] = revision
     records[record_id] = record
     rels = {(item["from"], item["type"], item["to"]): item
             for item in dictionary.get("relationships", [])}
@@ -3530,7 +3607,7 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
             "id": f"rel:{_key(record_id)}|documents|{_key(topic_id)}",
             "from": record_id, "type": "documents", "to": topic_id,
             "description": _word_cap(f"documents {records[topic_id]['name']}",
-                                     REL_DESC_CAP),
+                                     _rel_cap(root)),
             "evidence": [_evidence("decision-topic-link", "explicit link",
                                    "unverified")],
             "verification": "unverified",
@@ -3547,7 +3624,7 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
         rels[(record_id, "supersedes", old_id)] = {
             "id": f"rel:{_key(record_id)}|supersedes|{_key(old_id)}",
             "from": record_id, "type": "supersedes", "to": old_id,
-            "description": _word_cap(f"supersedes {old['name']}", REL_DESC_CAP),
+            "description": _word_cap(f"supersedes {old['name']}", _rel_cap(root)),
             "evidence": [_evidence("decision-supersession", "explicit link",
                                    "unverified")],
             "verification": "unverified",
@@ -3562,10 +3639,19 @@ def record_decision(root, slug, title, status, summary, topic=None, supersedes=N
     return record
 
 
+KNOWLEDGE_EXPLICIT_TYPES = ("business_rule", "bug", "workflow", "verification",
+                            "issue", "solution", "blocker", "outcome")
+DEFAULT_STATUS = {
+    "outcome": "in-progress", "issue": "open", "blocker": "open",
+    "solution": "proposed", "bug": "open",
+}
+
+
 def record_knowledge(root, record_type, slug, title, summary, links=None,
-                     status=None, write=True):
-    if record_type not in ("business_rule", "bug", "workflow", "verification"):
-        raise ValueError("type must be business_rule, bug, workflow or verification")
+                     status=None, write=True, root_cause=None, supersedes=None,
+                     create_only=False, update_only=False, verification=None):
+    if record_type not in KNOWLEDGE_EXPLICIT_TYPES:
+        raise ValueError("type must be one of " + ", ".join(KNOWLEDGE_EXPLICIT_TYPES))
     root = _repo_root(root)
     dictionary = load(root)
     if dictionary is None:
@@ -3573,19 +3659,46 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
     revision = _bump(dictionary)
     records = _index(dictionary)
     record_id = rid(record_type, _slug(slug))
-    record = records.get(record_id) or _record(
+    existing = records.get(record_id)
+    if create_only and existing:
+        raise ValueError(f"Canonical record already exists: {record_id}; apply UPDATE")
+    if update_only and not existing:
+        raise ValueError(f"No canonical record {record_id}; apply CREATE first")
+    if existing and existing.get("lifecycle_status") in ("superseded", "deleted"):
+        raise ValueError(f"Record {record_id} is {existing['lifecycle_status']}; "
+                         "create a new canonical record instead of rewriting history")
+    status = _check_status(record_type, status)
+    record = existing or _record(
         record_type, record_id, title, _slug(slug), summary, None, None, None,
         "", "",
         [_evidence("knowledge-record", "explicit knowledge record", "unverified")],
         "unverified")
+    resolved_status = status if status is not None else (
+        existing.get("status") if existing else DEFAULT_STATUS.get(record_type))
     record.update({
-        "name": title, "description": _word_cap(summary, 300),
+        "name": title,
+        "description": _word_cap(summary, _desc_cap(root, record_type)),
         "updated_revision": revision,
         "lifecycle_status": "active",
     })
-    if status:
-        record["status"] = status
-    record.setdefault("created_revision", revision)
+    if resolved_status:
+        record["status"] = resolved_status
+    if root_cause:
+        record["root_cause"] = _word_cap(root_cause, 100)
+    if verification:
+        if verification not in VERIFICATION_STATES:
+            raise ValueError(f"Unknown verification state: {verification}")
+        record["verification_status"] = verification
+        if verification in CONFIRMED_VERIFICATION:
+            record.pop("stale_links", None)
+    if not record.get("created_revision"):
+        record["created_revision"] = revision
+    evidence_entry = _evidence(
+        "knowledge-record",
+        f"{record_type} {resolved_status or 'recorded'}",
+        verification or "unverified")
+    if evidence_entry not in record.setdefault("evidence", []):
+        record["evidence"].append(evidence_entry)
     records[record_id] = record
     rels = {(item["from"], item["type"], item["to"]): item
             for item in dictionary.get("relationships", [])}
@@ -3596,7 +3709,7 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
             "id": f"rel:{_key(record_id)}|{relation}|{_key(target_id)}",
             "from": record_id, "type": relation, "to": target_id,
             "description": _word_cap(f"{relation} {records[target_id]['name']}",
-                                     REL_DESC_CAP),
+                                     _rel_cap(root)),
             "evidence": [_evidence("knowledge-record", "explicit link",
                                    "unverified")],
             "verification": "unverified",
@@ -3604,6 +3717,9 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
                                      or records[target_id].get("source_fingerprint")),
             "source_revision": revision,
         }
+    if supersedes:
+        _supersede_existing(records, rels, record_id, _resolve_link(dictionary, supersedes),
+                            revision, root)
     dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
     dictionary["relationships"] = sorted(rels.values(),
                                          key=lambda item: (item["from"], item["type"],
@@ -3611,6 +3727,210 @@ def record_knowledge(root, record_type, slug, title, summary, links=None,
     if write:
         _save(root, dictionary)
     return record
+
+
+def _supersede_existing(records, rels, new_id, old_id, revision, root):
+    """Mark ``old_id`` superseded by ``new_id``; never delete history."""
+    if old_id == new_id:
+        raise ValueError("A record cannot supersede itself")
+    old = records.get(old_id)
+    new = records.get(new_id)
+    if not old or not new:
+        raise ValueError(f"Cannot supersede missing record: {old_id}")
+    if old["type"] not in KNOWLEDGE_RECORD_TYPES:
+        raise ValueError(f"Only knowledge records can be superseded: {old_id}")
+    if old.get("lifecycle_status") == "deleted":
+        raise ValueError(f"Deleted record cannot be superseded: {old_id}")
+    old["lifecycle_status"] = "superseded"
+    old["superseded_by"] = new_id
+    old["updated_revision"] = revision
+    rels[(new_id, "supersedes", old_id)] = {
+        "id": f"rel:{_key(new_id)}|supersedes|{_key(old_id)}",
+        "from": new_id, "type": "supersedes", "to": old_id,
+        "description": _word_cap(f"supersedes {old['name']}", _rel_cap(root)),
+        "evidence": [_evidence("supersession", "explicit replacement",
+                               "unverified")],
+        "verification": "unverified",
+        "source_revision": revision,
+    }
+
+
+def replace_record(root, record_id, summary=None, title=None, reason=None,
+                   verification=None, write=True):
+    """REPLACE obsolete content inside the canonical record; ID stays stable."""
+    if summary is None and title is None and verification is None:
+        raise ValueError("replace requires a new summary, title or verification")
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    records = _index(dictionary)
+    record = records.get(_resolve_link(dictionary, record_id))
+    if record is None:
+        raise ValueError(f"Unknown record: {record_id}")
+    if record["type"] not in KNOWLEDGE_RECORD_TYPES:
+        raise ValueError(f"Not a knowledge record: {record['id']}")
+    if record["lifecycle_status"] in ("superseded", "deleted"):
+        raise ValueError(f"Record {record['id']} is {record['lifecycle_status']}; "
+                         "create a new canonical record")
+    revision = _bump(dictionary)
+    history = list(record.get("replace_history") or [])
+    history.append({
+        "revision": record.get("updated_revision") or 0,
+        "name": record["name"],
+        "description": record.get("description"),
+        "status": record.get("status"),
+        "reason": _word_cap(reason or "replaced", 30),
+        "at": _stamp(),
+    })
+    record["replace_history"] = history[-10:]
+    if title:
+        record["name"] = title
+    if summary is not None:
+        record["description"] = _word_cap(summary, _desc_cap(root, record["type"]))
+    if verification:
+        if verification not in VERIFICATION_STATES:
+            raise ValueError(f"Unknown verification state: {verification}")
+        record["verification_status"] = verification
+        if verification in CONFIRMED_VERIFICATION:
+            record.pop("stale_links", None)
+    record["updated_revision"] = revision
+    dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
+    if write:
+        _save(root, dictionary)
+    return {"id": record["id"], "revision": revision,
+            "replace_history": len(record["replace_history"])}
+
+
+def merge_records(root, canonical_id, merged_ids, reason=None, write=True):
+    """MERGE overlapping knowledge records into one active canonical record.
+
+    The canonical ID survives. Merged records are retained as ``superseded``
+    with ``superseded_by``/``merged_into`` so history and references remain
+    resolvable; their prior descriptions are preserved in ``merge_history``.
+    Unsafe consolidations (mixed types, archived/deleted members) are refused
+    and no dictionary write occurs.
+    """
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    records = _index(dictionary)
+    canonical = records.get(_resolve_link(dictionary, canonical_id))
+    if canonical is None:
+        raise ValueError(f"Unknown canonical record: {canonical_id}")
+    if canonical["type"] not in KNOWLEDGE_RECORD_TYPES:
+        raise ValueError(f"Not a knowledge record: {canonical['id']}")
+    if canonical["lifecycle_status"] != "active":
+        raise ValueError(f"Canonical record is {canonical['lifecycle_status']}")
+    targets = []
+    for value in merged_ids or []:
+        target = records.get(_resolve_link(dictionary, value))
+        if target is None:
+            raise ValueError(f"Unknown record to merge: {value}")
+        if target["id"] == canonical["id"]:
+            raise ValueError("Cannot merge a record into itself")
+        if target["type"] != canonical["type"]:
+            raise ValueError(f"Refusing unsafe merge: {target['id']} is "
+                             f"{target['type']}, canonical is {canonical['type']}")
+        if target["lifecycle_status"] in ("archived", "deleted", "superseded"):
+            raise ValueError(f"Refusing unsafe merge: {target['id']} is "
+                             f"{target['lifecycle_status']}")
+        if target.get("superseded_by") == canonical["id"]:
+            continue
+        targets.append(target)
+    if not targets:
+        return {"canonical": canonical["id"], "merged": [], "already_merged": 0,
+                "retargeted_relationships": 0,
+                "revision": dictionary.get("revision")}
+    revision = _bump(dictionary)
+    rels = {(item["from"], item["type"], item["to"]): item
+            for item in dictionary.get("relationships", [])}
+    merged_info, retargeted = [], 0
+    for target in targets:
+        merged_info.append({
+            "id": target["id"], "name": target["name"],
+            "description": target.get("description"),
+            "status": target.get("status"),
+            "verification": target["verification_status"],
+            "revision": target.get("updated_revision") or 0,
+            "reason": _word_cap(reason or "overlapping knowledge", 30),
+        })
+        canonical["aliases"] = sorted(set(
+            (canonical.get("aliases") or []) + [target["id"], target["name"]]))
+        for key in list(rels):
+            rel = rels[key]
+            if target["id"] not in (rel["from"], rel["to"]):
+                continue
+            new_from = canonical["id"] if rel["from"] == target["id"] else rel["from"]
+            new_to = canonical["id"] if rel["to"] == target["id"] else rel["to"]
+            if new_from == new_to:
+                del rels[key]
+                continue
+            new_key = (new_from, rel["type"], new_to)
+            if new_key == key:
+                continue
+            del rels[key]
+            if new_key in rels:
+                continue
+            retargeted_rel = dict(rel)
+            retargeted_rel["from"], retargeted_rel["to"] = new_from, new_to
+            retargeted_rel["id"] = _relationship_id(new_from, rel["type"], new_to)
+            retargeted_rel["source_revision"] = revision
+            rels[new_key] = retargeted_rel
+            retargeted += 1
+        target["lifecycle_status"] = "superseded"
+        target["superseded_by"] = canonical["id"]
+        target["merged_into"] = canonical["id"]
+        target["updated_revision"] = revision
+        rels[(canonical["id"], "supersedes", target["id"])] = {
+            "id": _relationship_id(canonical["id"], "supersedes", target["id"]),
+            "from": canonical["id"], "type": "supersedes", "to": target["id"],
+            "description": _word_cap(f"supersedes {target['name']}", _rel_cap(root)),
+            "evidence": [_evidence("merge", "explicit consolidation", "unverified")],
+            "verification": "unverified",
+            "source_revision": revision,
+        }
+        if target["verification_status"] == "needs-verification":
+            canonical["verification_status"] = "needs-verification"
+    canonical["merge_history"] = (list(canonical.get("merge_history") or [])
+                                  + merged_info)[-50:]
+    canonical["updated_revision"] = revision
+    dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
+    dictionary["relationships"] = sorted(rels.values(),
+                                         key=lambda item: (item["from"], item["type"],
+                                                           item["to"]))
+    if write:
+        _save(root, dictionary)
+    return {"canonical": canonical["id"],
+            "merged": [item["id"] for item in merged_info],
+            "retargeted_relationships": retargeted, "revision": revision}
+
+
+def supersede_record(root, old_id, new_id, reason=None, write=True):
+    """SUPERSEDE: keep the old record and its history, ranked as historical."""
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    records = _index(dictionary)
+    old = records.get(_resolve_link(dictionary, old_id))
+    new = records.get(_resolve_link(dictionary, new_id))
+    if old is None or new is None:
+        raise ValueError("Both the superseded and the superseding record must exist")
+    revision = _bump(dictionary)
+    rels = {(item["from"], item["type"], item["to"]): item
+            for item in dictionary.get("relationships", [])}
+    _supersede_existing(records, rels, new["id"], old["id"], revision, root)
+    old["superseded_reason"] = _word_cap(reason or "superseded", 30)
+    dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
+    dictionary["relationships"] = sorted(rels.values(),
+                                         key=lambda item: (item["from"], item["type"],
+                                                           item["to"]))
+    if write:
+        _save(root, dictionary)
+    return {"superseded": old["id"], "superseded_by": new["id"],
+            "revision": revision}
 
 
 def verify_links(root, topic, write=True):
@@ -3644,6 +3964,281 @@ def verify_links(root, topic, write=True):
 
 
 # ---------------------------------------------------------------------------
+# knowledge quality
+# ---------------------------------------------------------------------------
+def _similarity(left, right):
+    a = {term for term in _terms(left)}
+    b = {term for term in _terms(right)}
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def _knowledge_topics(dictionary, records):
+    topics = {}
+    for rel in dictionary.get("relationships", []):
+        origin = records.get(rel.get("from"))
+        target = records.get(rel.get("to"))
+        if (origin and target and origin["type"] in KNOWLEDGE_RECORD_TYPES
+                and target["type"] == "task" and rel.get("type") in
+                ("documents", "verifies", "resolves")):
+            topics.setdefault(origin["id"], set()).add(target["id"])
+    for record in records.values():
+        topic = record.get("topic")
+        if (record["type"] in KNOWLEDGE_RECORD_TYPES and topic
+                and not str(topic).startswith("scope/")):
+            topics.setdefault(record["id"], set()).add(f"topic:{topic}")
+    return topics
+
+
+def _claim_has_confirmation(record, records, outgoing, incoming):
+    if record["verification_status"] in CONFIRMED_VERIFICATION:
+        return True
+    for rel in outgoing.get(record["id"], ()):
+        if rel.get("type") not in ("verifies", "documents"):
+            continue
+        if rel.get("verification") == "needs-verification":
+            continue
+        target = records.get(rel.get("to"))
+        if target and target["verification_status"] in CONFIRMED_VERIFICATION:
+            return True
+    for rel in incoming.get(record["id"], ()):
+        if rel.get("type") != "verifies":
+            continue
+        origin = records.get(rel.get("from"))
+        if (origin and origin["type"] == "verification" and origin.get("status") == "passed"
+                and origin.get("evidence")):
+            return True
+    return False
+
+
+def quality_report(root, dictionary=None):
+    """Detect duplicates, stale knowledge, conflicts, broken/orphan records,
+    over-length reports, missing evidence and unverified implementation claims.
+
+    Confirmed conflicts and definite defects are reported for action; semantic
+    overlap is reported separately as suspected duplication requiring agent
+    review. Nothing is deleted or merged automatically.
+    """
+    root = _repo_root(root)
+    dictionary = dictionary if dictionary is not None else load(root)
+    empty = {"conflicts": [], "suspected_duplication": [], "outdated": [],
+             "broken_references": [], "orphan_records": [],
+             "excessive_length": [], "missing_evidence": [],
+             "unverified_claims": [], "counts": {}}
+    if dictionary is None:
+        return empty
+    records = {record.get("id"): record for record in dictionary.get("records", [])}
+    rels = dictionary.get("relationships", [])
+    knowledge = {record_id: record for record_id, record in records.items()
+                 if record.get("type") in KNOWLEDGE_RECORD_TYPES}
+    active = {record_id: record for record_id, record in knowledge.items()
+              if record.get("lifecycle_status") == "active"
+              and not str(record.get("topic") or "").startswith("scope/")}
+    outgoing, incoming, touched = {}, {}, set()
+    for rel in rels:
+        outgoing.setdefault(rel.get("from"), []).append(rel)
+        incoming.setdefault(rel.get("to"), []).append(rel)
+        touched.add(rel.get("from"))
+        touched.add(rel.get("to"))
+
+    # confirmed conflicts and duplicate active canonical records per topic
+    topics = _knowledge_topics(dictionary, records)
+    grouped = {}
+    for record_id, record in active.items():
+        for topic in topics.get(record_id, ()):
+            grouped.setdefault((record["type"], topic), []).append(record)
+    conflicts = []
+    conflicting_pairs = set()
+    for (record_type, topic), group in sorted(grouped.items()):
+        if len(group) < 2:
+            continue
+        statuses = sorted({str(record.get("status")) for record in group
+                           if record.get("status")})
+        kind = "status-conflict" if len(statuses) > 1 else "duplicate-active"
+        ids = sorted(record["id"] for record in group)
+        conflicts.append({"kind": kind, "type": record_type, "topic": topic,
+                          "records": ids, "statuses": statuses})
+        for index, left in enumerate(ids):
+            for right in ids[index + 1:]:
+                conflicting_pairs.add((left, right))
+
+    # suspected semantic duplication: review required, never auto-merge
+    similarity = None
+    configured = (_project_config(root).get("knowledge") or {}).get(
+        "duplicate_similarity", 0.72)
+    if isinstance(configured, (int, float)) and 0 < configured <= 1:
+        similarity = float(configured)
+    suspected = []
+    by_type = {}
+    for record in active.values():
+        by_type.setdefault(record["type"], []).append(record)
+    for record_type, group in sorted(by_type.items()):
+        group = sorted(group, key=lambda record: record["id"])
+        for index, left in enumerate(group):
+            for right in group[index + 1:]:
+                pair = tuple(sorted((left["id"], right["id"])))
+                if pair in conflicting_pairs:
+                    continue
+                score = _similarity(left.get("description"), right.get("description"))
+                same_name = left.get("name") == right.get("name")
+                if similarity is not None and (score >= similarity
+                                               or (same_name and score >= 0.4)):
+                    suspected.append({"type": record_type, "records": list(pair),
+                                      "similarity": round(score, 3),
+                                      "review_required": True})
+
+    outdated = {}
+    broken = []
+    orphan = []
+    excessive = []
+    missing_evidence = []
+    claims = []
+    rel_cap = _rel_cap(root)
+    for record_id, record in sorted(active.items()):
+        reasons = list(outdated.get(record_id, []))
+        if record.get("stale_links"):
+            reasons.append("linked source changed")
+        canonical = record.get("canonical_path")
+        if canonical and record["type"] == "task":
+            path = root / canonical
+            expected = record.get("source_fingerprint")
+            if not path.exists():
+                broken.append({"kind": "missing-report", "id": record_id,
+                               "path": canonical})
+            elif expected and _sha256_file(path) != expected:
+                reasons.append("canonical report changed outside UPDATE")
+        source = record.get("source") or {}
+        if source.get("path") and not (root / source["path"]).exists():
+            broken.append({"kind": "missing-source", "id": record_id,
+                           "path": source["path"]})
+        superseded_by = record.get("superseded_by")
+        if superseded_by and superseded_by not in records:
+            broken.append({"kind": "missing-supersession", "id": record_id,
+                           "superseded_by": superseded_by})
+        merged_into = record.get("merged_into")
+        if merged_into and merged_into not in records:
+            broken.append({"kind": "missing-merge-target", "id": record_id,
+                           "merged_into": merged_into})
+        if reasons:
+            outdated[record_id] = reasons
+        if record_id not in touched:
+            orphan.append({"id": record_id, "type": record["type"]})
+        words = len(str(record.get("description") or "").split())
+        cap = _desc_cap(root, record["type"])
+        if words > cap:
+            excessive.append({"kind": "record-description", "id": record_id,
+                              "words": words, "cap": cap})
+        if not record.get("evidence"):
+            missing_evidence.append({"id": record_id, "type": record["type"]})
+        if (record.get("status") in CLAIM_STATUSES
+                and not _claim_has_confirmation(record, records, outgoing, incoming)):
+            claims.append({"id": record_id, "status": record.get("status"),
+                           "verification": record["verification_status"],
+                           "reason": "status claims implementation without "
+                                     "confirmed evidence"})
+    for rel in rels:
+        if len(str(rel.get("description") or "").split()) > rel_cap:
+            excessive.append({"kind": "relationship-description",
+                              "id": rel.get("id"), "cap": rel_cap})
+            if len(excessive) >= 50:
+                break
+    outdated_items = [{"id": record_id, "reasons": reasons}
+                      for record_id, reasons in sorted(outdated.items())]
+    result = {
+        "conflicts": conflicts,
+        "suspected_duplication": suspected,
+        "outdated": outdated_items,
+        "broken_references": broken,
+        "orphan_records": orphan,
+        "excessive_length": excessive,
+        "missing_evidence": missing_evidence,
+        "unverified_claims": claims,
+    }
+    result["counts"] = {key: len(value) for key, value in result.items()}
+    result["review_required"] = len(suspected)
+    return result
+
+
+def _pending_post_task_updates(dictionary, since_revision):
+    records = {record.get("id"): record for record in dictionary.get("records", [])}
+    linked = set()
+    for rel in dictionary.get("relationships", []):
+        origin = records.get(rel.get("from"))
+        target = records.get(rel.get("to"))
+        if (origin and target and origin.get("lifecycle_status") == "active"
+                and origin.get("type") in KNOWLEDGE_RECORD_TYPES
+                and target.get("lifecycle_status") == "active"
+                and rel.get("type") in ("documents", "verifies", "resolves")):
+            linked.add(rel.get("to"))
+    pending = []
+    for record_id, record in sorted(records.items()):
+        topic = str(record.get("topic") or "")
+        if (record.get("type") == "task" and topic.startswith("scope/")
+                and record.get("lifecycle_status") == "archived"
+                and int(record.get("created_revision") or 0) > int(since_revision or 0)
+                and record_id not in linked):
+            pending.append({"id": record_id,
+                            "task": record.get("name"),
+                            "created_revision": record.get("created_revision")})
+    return pending
+
+
+def finalize(root, dictionary=None, outcome=None, write=True):
+    """Refresh, optionally record a task outcome, validate and report gaps.
+
+    Automated: snapshot refresh already performed by the CLI, source record and
+    relationship refresh, needs-verification marking, outcome recording when
+    supplied, validation, conflict/quality detection and post-task gap listing.
+    Manual: authoring report content, resolving suspected duplication, approving
+    decisions and judging re-verification.
+    """
+    root = _repo_root(root)
+    if dictionary is None:
+        dictionary = refresh(root)
+    outcome_record = None
+    if outcome and (outcome.get("summary") or outcome.get("title")):
+        topic = outcome.get("topic") or "task-outcome"
+        outcome_record = record_knowledge(
+            root, "outcome", topic, outcome.get("title") or f"Outcome: {topic}",
+            outcome.get("summary") or outcome.get("title"),
+            links=outcome.get("links"),
+            status=outcome.get("status") or "completed",
+            root_cause=outcome.get("root_cause"),
+            verification=outcome.get("verification"))
+    dictionary = load(root)
+    previous = dictionary.get("finalize") or {}
+    report = validate(root, dictionary)
+    pending = _pending_post_task_updates(dictionary, previous.get("revision") or 0)
+    revision = _bump(dictionary)
+    dictionary["finalize"] = {
+        "revision": revision, "at": _stamp(),
+        "outcome": outcome_record["id"] if outcome_record else previous.get("outcome"),
+        "pending_post_task_updates": len(pending),
+    }
+    if write:
+        _save(root, dictionary)
+    payload = _summary(load(root))
+    payload.update({
+        "validation": report,
+        "outcome": outcome_record["id"] if outcome_record else None,
+        "pending_post_task_updates": pending,
+        "automated": [
+            "source record and relationship refresh", "needs-verification marking",
+            "outcome recording when --topic/--summary supplied",
+            "documentation integrity and quality validation",
+            "conflict, stale, orphan and unverified-claim reporting",
+        ],
+        "manual": [
+            "authoring or replacing report content", "resolving suspected duplication",
+            "approving decisions", "judging re-verification of changed sources",
+        ],
+    })
+    code = 2 if not report["ok"] else 3 if report["warnings"] else 0
+    return payload, code
+
+
+# ---------------------------------------------------------------------------
 # validation
 # ---------------------------------------------------------------------------
 def validate(root, dictionary=None, check_source=True):
@@ -3671,6 +4266,10 @@ def validate(root, dictionary=None, check_source=True):
         if record.get("identity_ambiguous") and record.get(
                 "verification_status") != "needs-verification":
             errors.append(f"Ambiguous identity not marked for verification: {record_id}")
+        allowed_status = STATUS_VALUES.get(record.get("type"))
+        if (record.get("status") and allowed_status
+                and record["status"] not in allowed_status):
+            warnings.append(f"Unknown status '{record['status']}': {record_id}")
         parent = record.get("parent_id")
         if parent and parent not in records:
             errors.append(f"Dangling parent: {record_id}")
@@ -3735,6 +4334,20 @@ def validate(root, dictionary=None, check_source=True):
         if dictionary_path(root).exists() and _read_index(root) is None:
             warnings.append("Knowledge index sidecar missing or stale; "
                             "run 'knowledge --action refresh'")
+    quality = quality_report(root, dictionary)
+    for item in quality["conflicts"]:
+        warnings.append(f"Knowledge conflict ({item['kind']}): "
+                        + ", ".join(item["records"][:3]))
+    for item in quality["broken_references"]:
+        warnings.append(f"Broken knowledge reference ({item['kind']}): {item['id']}")
+    for item in quality["orphan_records"]:
+        warnings.append(f"Orphan knowledge record: {item['id']}")
+    for item in quality["excessive_length"]:
+        warnings.append(f"Documentation over limit: {item['id']}")
+    for item in quality["missing_evidence"]:
+        warnings.append(f"Knowledge record lacks evidence: {item['id']}")
+    for item in quality["unverified_claims"]:
+        warnings.append(f"Unverified implementation claim: {item['id']}")
     return {
         "ok": not errors,
         "errors": errors[:100],
@@ -3746,6 +4359,7 @@ def validate(root, dictionary=None, check_source=True):
         "record_counts": dictionary.get("diagnostics", {}).get("record_counts", {}),
         "unresolved_relationships": dictionary.get("diagnostics", {}).get(
             "unresolved_total", 0),
+        "quality": quality,
     }
 
 
@@ -3800,11 +4414,50 @@ def run(root, action, **options):
     if action == "refresh":
         return _summary(refresh(root)), 0
     if action == "finalize":
-        dictionary = refresh(root)
-        report = validate(root, dictionary)
-        payload = _summary(dictionary)
-        payload["validation"] = report
-        return payload, (2 if not report["ok"] else 3 if report["warnings"] else 0)
+        return finalize(root, outcome={
+            "topic": options.get("topic"), "title": options.get("title"),
+            "summary": options.get("summary"), "status": options.get("status"),
+            "links": options.get("links"), "root_cause": options.get("root_cause"),
+            "verification": options.get("verification"),
+        })
+    if action == "quality":
+        report = validate(root, check_source=False)
+        return {"ok": report["ok"], "quality": report["quality"]}, 0
+    if action in ("create", "update"):
+        if not options.get("record_type") or not options.get("topic"):
+            raise ValueError(f"{action} requires --type and --topic")
+        record = record_knowledge(
+            root, options["record_type"], options["topic"],
+            options.get("title") or options["topic"],
+            options.get("summary") or "",
+            links=options.get("links"), status=options.get("status"),
+            root_cause=options.get("root_cause"),
+            supersedes=options.get("supersedes"),
+            create_only=(action == "create"), update_only=(action == "update"),
+            verification=options.get("verification"))
+        return _summary(load(root)) | {"record": record["id"]}, 0
+    if action == "replace":
+        if not options.get("record_id"):
+            raise ValueError("replace requires --id")
+        result = replace_record(
+            root, options["record_id"], summary=options.get("summary"),
+            title=options.get("title"), reason=options.get("reason"),
+            verification=options.get("verification"))
+        return _summary(load(root)) | {"replacement": result}, 0
+    if action == "merge":
+        if not options.get("record_id"):
+            raise ValueError("merge requires --id as the canonical record")
+        if not options.get("links"):
+            raise ValueError("merge requires at least one --link to merge")
+        result = merge_records(root, options["record_id"], options["links"],
+                               reason=options.get("reason"))
+        return _summary(load(root)) | {"merge": result}, 0
+    if action == "supersede":
+        if not options.get("record_id") or not options.get("supersedes"):
+            raise ValueError("supersede requires --id (old) and --supersedes (new)")
+        result = supersede_record(root, options["record_id"],
+                                  options["supersedes"], reason=options.get("reason"))
+        return _summary(load(root)) | {"supersession": result}, 0
     if action == "validate":
         report = validate(root)
         return report, (2 if not report["ok"] else 3 if report["warnings"] else 0)
@@ -3917,7 +4570,10 @@ def run(root, action, **options):
         record = record_knowledge(
             root, options["record_type"], options["topic"],
             options.get("title") or options["topic"],
-            options.get("summary") or "", links=options.get("links"))
+            options.get("summary") or "", links=options.get("links"),
+            status=options.get("status"), root_cause=options.get("root_cause"),
+            supersedes=options.get("supersedes"),
+            verification=options.get("verification"))
         return _summary(load(root)) | {"record": record["id"]}, 0
     if action == "verify":
         if not options.get("topic"):
@@ -3931,7 +4587,8 @@ def run(root, action, **options):
     raise ValueError(f"Unknown knowledge action: {action}")
 
 
-ACTIONS = ("build", "refresh", "finalize", "validate", "search", "get", "children",
-           "parents", "relationships", "docs", "location", "diagram", "traverse",
-           "impact", "http", "context", "record-report", "record-decision", "record",
-           "verify", "stats")
+ACTIONS = ("build", "refresh", "finalize", "validate", "quality", "search", "get",
+           "children", "parents", "relationships", "docs", "location", "diagram",
+           "traverse", "impact", "http", "context", "record-report",
+           "record-decision", "record", "create", "update", "replace", "merge",
+           "supersede", "verify", "stats")

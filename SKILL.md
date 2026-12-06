@@ -116,16 +116,20 @@ without a re-route turns the budget into a formality and hides unread dependenci
 - Report token estimates as estimates. Projected source-reading tokens exclude instructions, tool output, model reasoning and follow-up turns.
 - A successful technical verification is not acceptance. Feature status is reported as `IMPLEMENTED — TECHNICALLY VERIFIED — PENDING PO UAT` until the Product Owner accepts it.
 
-## Knowledge dictionary (K1)
+## Knowledge dictionary (K1–K3)
 
-Documentation is governed by the knowledge dictionary (K1), specified by the canonical architecture document
+Documentation is governed by the knowledge dictionary, specified by the canonical architecture document
 `docs/UPI-KNOWLEDGE-ARCHITECTURE.md`. The dictionary lives at
 `docs/architecture/knowledge/DICTIONARY.json`; it is generated, never hand-edited.
 
-Before creating any report, search the dictionary for an existing canonical topic record and apply exactly
-one operation: **UPDATE** existing knowledge; **REPLACE** obsolete content inside the canonical record;
-**MERGE** overlapping records after preserving useful information; **CREATE** only when no suitable
-canonical record exists. Default rule: one topic, one active canonical record.
+Engineering memory covers task outcomes, decisions, business rules, issues and root causes, solutions,
+workflows, verification results and blockers. Before creating any report, search the dictionary for an
+existing canonical topic record and apply exactly one operation: **SEARCH**, then **UPDATE** existing
+knowledge; **REPLACE** obsolete content inside the canonical record; **MERGE** overlapping records after
+preserving useful information; **SUPERSEDE** to retain history without presenting it as current; **CREATE**
+only when no suitable canonical record exists. Default rule: one topic, one active canonical record.
+Quality detection reports confirmed conflicts separately from suspected semantic duplication, which needs
+agent review; nothing is merged or deleted automatically.
 
 - Never automatically delete historical audit evidence, sealed benchmark evidence, approved decision history
   or mandatory compliance records. For existing duplicates, identify consolidation candidates only.
@@ -146,11 +150,14 @@ canonical record exists. Default rule: one topic, one active canonical record.
 | Relationship description | 15 |
 
 Justified exceptions are allowed where technical or regulatory evidence requires more detail; never repeat
-information already available through dictionary relationships. Run
-`upi.py knowledge --root . --action finalize` before reporting completion; no external agent runs it
-automatically. Commands: `search`, `get`, `children`, `parents`, `relationships`, `docs`, `location`,
-`diagram`, `record-report`, `record-decision`, `record`, `refresh`, `finalize`, `validate`; options
-`--query`, `--id`, `--type`, `--topic`, `--path`, `--title`, `--summary`, `--link`, `--all`.
+information already available through dictionary relationships. Limits are configurable under
+`knowledge.documentation_limits` in `upi_config.json`. Run `upi.py knowledge --root . --action finalize`
+before reporting completion; it records an outcome when `--topic`/`--summary` are supplied and lists
+task-scope archives with no linked knowledge. No external agent runs it automatically. Commands: `search`,
+`get`, `children`, `parents`, `relationships`, `docs`, `location`, `diagram`, `record-report`,
+`record-decision`, `record`, `create`, `update`, `replace`, `merge`, `supersede`, `quality`, `refresh`,
+`finalize`, `validate`; options `--query`, `--id`, `--type`, `--topic`, `--path`, `--title`, `--summary`,
+`--link`, `--status`, `--reason`, `--root-cause`, `--verification`, `--supersedes`, `--all`.
 
 ## Anti-patterns
 

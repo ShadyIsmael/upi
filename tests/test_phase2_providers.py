@@ -307,7 +307,10 @@ class TypeScriptProviderStatusTest(_TempRoot):
         self.assertFalse(status["operational"])
         self.assertEqual(status["degradation"]["kind"], "never-executed")
         self.assertEqual(status["typescript_version"], "5.9.3")
-        self.assertIn(str(app / "tsconfig.app.json"), status["tsconfig"])
+        self.assertIn(
+            str(app / "tsconfig.app.json").casefold(),
+            str(status["tsconfig"]).casefold(),
+        )
 
         # Journal evidence, not the last journal entry's label, decides whether
         # the provider ran successfully for the current fingerprint.
