@@ -332,3 +332,12 @@ byte/3.5 estimates; no LLM token savings are claimed.
 
 ## K6 Acceptance Results (2026-12-07)
 Baseline `d54699c` frozen (HEAD 22f0063 docs-only). Validate exit 0 (ok, no stale/warnings); semantic coverage 70% (TS provider absent). K5/K4 tests pass (30/16). Independent A/B agent comparison, provider token telemetry, sealed 40-task dataset execution, and sequential memory-benefit chains: UNVERIFIED (no runner/telemetry). Prior perf targets unmet (PMO warm-search P95, single-file update). Decision: INSUFFICIENT EVIDENCE (core comparative claims); structural/governance mechanics verified. See `docs/UPI-K6-ACCEPTANCE-REPORT.md`.
+
+### K6.1 Real-Agent Pilot (2026-12-07)
+Real independent agents were available: every run is a fresh Qoder subagent with no conversation history. Runtime exposes only aggregate telemetry (`subagent_tokens`, `tool_uses`, `duration_ms`); no input/output/cached split exists, so token savings are not computable. TypeScript semantic availability was restored without engine changes by placing the app-declared TS 5.9.3 locally (PMO, SG, neutral); PMO-B then indexed with the TS provider active.
+
+Six pilots ran on isolated committed-HEAD snapshots with sealed references outside every tree and equivalent prompts, permissions and 12-action source budgets: two FOPX PM (pmo-p1/p2), two Strategic Game (sg-p1/p2), two neutral (neu-p1/p2, neu-p2 sequential after neu-p1 with only B's tree carrying the prior record). All six B runs closed the K5 lifecycle exit 0.
+
+Results — same recall in every pair (1.0/1.0, 0.556/0.556, 0.778/0.778, 1.0/1.0, 1.0/1.0, 1.0/1.0); B/A overhead: tokens 2.4×–33× (total 17.7M vs 2.3M, 7.6×), tools 3.7× (230 vs 63), wall time 5.5× (1,203s vs 220s). pmo-p2's false per-line premise was rejected correctly in both arms. Sequential reuse was genuine (B cited `task:pilot-neu-p1` and compiler relationships) yet still re-read and re-verified source, so reuse did not reduce cost at fixture scale.
+
+Not shown: any correctness advantage of UPI at this scale; token-efficiency gain; token split. Engine quirks observed: `record-report` derives the id from `--topic`, `update` refuses type=task (replace used), 100 pre-existing knowledge warnings surfaced on PMO close. Acceptance remains a Product Owner decision; raw evidence is in `docs/UPI-K6.1-PILOT-EVIDENCE.md` and `C:\k61`.

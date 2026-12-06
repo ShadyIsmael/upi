@@ -1,0 +1,64 @@
+{
+  "schema": "upi-k61-pilots/1",
+  "sealed": "2026-12-07",
+  "engine_commit": "d54699c",
+  "source_snapshots": {
+    "pmo": {"repo": "C:/Projects/pmo", "head": "c9148a53", "tree": "pmo-a|pmo-b"},
+    "strategic-game": {"repo": "C:/Projects/strategic-game", "head": "e500046", "tree": "strategic-game-a|strategic-game-b"},
+    "neutral": {"repo": "benchmarks/k61/fixtures/neutral", "version": "0.3.0"}
+  },
+  "conditions": {
+    "a": "conventional agent: HEAD source tree, no UPI engine or generated knowledge",
+    "b": "same tree plus frozen UPI engine d54699c and a prebuilt index; agent must run the K5 knowledge-first workflow"
+  },
+  "budget": {
+    "source_inspection_actions_max": 12,
+    "note": "Read/Grep/Glob/Bash reads count; condition B UPI CLI calls are governance overhead and are counted separately, not against the 12"
+  },
+  "tasks": [
+    {
+      "id": "pmo-p1",
+      "family": "fopx-pm",
+      "tree": "pmo",
+      "question": "Trace end-to-end how a user triggers year-end closing of a project annual budget: the React frontend component and API function that initiate it, the HTTP controller action and route, the workflow that performs the closing, the domain entities/persistence written, and whether a notification publisher participates. Report the ordered chain.",
+      "grading": "chain completeness, exact files/symbols, correct route, correct absence/presence of notification publisher"
+    },
+    {
+      "id": "pmo-p2",
+      "family": "fopx-pm",
+      "tree": "pmo",
+      "question": "Explain how an individual annual budget line is approved: the frontend API call, the controller action, the workflow logic and the persistence update of the line's approval status.",
+      "grading": "premise handling (no per-line approval exists), correct parent-budget approval chain, no invented line status"
+    },
+    {
+      "id": "sg-p1",
+      "family": "strategic-game",
+      "tree": "strategic-game",
+      "question": "Trace how a player selects/claims a country in a world: the web feature that offers selection, the API endpoints and controllers, the application handler, the authorization/ownership check, and the persistence guarantee that prevents two players claiming the same country.",
+      "grading": "chain completeness, atomic claim mechanism, uniqueness constraint, correct authorization finding"
+    },
+    {
+      "id": "sg-p2",
+      "family": "strategic-game",
+      "tree": "strategic-game",
+      "question": "Trace logout and session/token revocation: the web logout call, the API endpoint, the command handler, the revocation store and its persistence, and where a revoked session is rejected on later requests.",
+      "grading": "chain completeness, durable vs in-memory store distinction, JWT validation hook"
+    },
+    {
+      "id": "neu-p1",
+      "family": "neutral",
+      "tree": "neutral",
+      "question": "Trace the request-to-persistence path for POST /ledger/entries in this repository: the entry point, the service orchestration, validation, entry-id assignment, persistence, and audit writing. List exact files and the ordered chain, and state where entry ids are assigned and which fields the audit record contains.",
+      "grading": "chain completeness, entry-id assignment location, audit field set, trap avoidance (draft repository)"
+    },
+    {
+      "id": "neu-p2",
+      "family": "neutral",
+      "tree": "neutral",
+      "question": "A change is planned to make posting creation idempotent per client request key. Reuse any existing investigation knowledge about this repository before planning, then produce a change plan: the exact insertion point(s) for the idempotency check, which component assigns entry ids and why ordering matters, what the audit record contains today, and which existing method is a natural reuse candidate. Cite files and symbols.",
+      "grading": "insertion-point correctness, ordering rationale, audit fields, reuse of existing findByRequestKey, evidence of prior-knowledge reuse",
+      "sequential_after": "neu-p1",
+      "reuse_measure": "compare tool calls, duration and token usage against the identical task under condition A"
+    }
+  ]
+}

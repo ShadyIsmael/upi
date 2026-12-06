@@ -1,0 +1,9 @@
+{
+  "name": "neutral-ledger",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Small ledger service used as a domain-neutral pilot fixture.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
