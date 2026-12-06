@@ -329,3 +329,6 @@ byte/3.5 estimates; no LLM token savings are claimed.
 - Task locking and recovery use local filesystem state; there is no distributed lock or background daemon.
 - `begin` freshness covers the source index; documentation-only edits are detected by finalize at close.
 - `knowledge finalize` still runs only when invoked (`close` or an explicit command).
+
+## K6 Acceptance Results (2026-12-06)
+Engine d54699c frozen. Structural validate ok. Semantic coverage 70% (TS provider down). Independent A/B agent comparison, token telemetry, and 40-task dataset execution unverified in this environment. Recommendation: INSUFFICIENT EVIDENCE. Raw report: docs/UPI-K6-ACCEPTANCE-REPORT.md.
