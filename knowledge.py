@@ -1,0 +1,2075 @@
+#!/usr/bin/env python3
+"""UPI knowledge dictionary (K1) — canonical, queryable, evidence-based records.
+
+Knowledge-validation contract
+-----------------------------
+* Every record has a stable ID derived from record type plus a deterministic key
+  (path, qualified symbol name or topic slug). Line numbers are never part of an
+  ID, so an unchanged element keeps its identity across refreshes.
+* Every relationship references two existing record IDs and carries evidence,
+  verification state and the dictionary revision it was observed at. Dangling or
+  duplicate relationships are rejected by ``validate``.
+* Source fingerprints are content hashes. A knowledge link whose target source
+  fingerprint changed is marked ``needs-verification`` and is never silently
+  re-verified.
+* Historical, archived and superseded records are retained. Only source-derived
+  records may leave the active set; knowledge records are marked deleted.
+* Current source is authoritative for implementation, approved decisions for
+  intended behaviour, and reports guide discovery without overriding source.
+
+The dictionary is generated data under ``docs/architecture/knowledge/``. Edit the
+engine or the records through the CLI, never by hand.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from urllib.parse import quote
+
+KNOWLEDGE_SCHEMA = "upi-knowledge/1"
+KNOWLEDGE_DIR = Path("docs") / "architecture" / "knowledge"
+DICTIONARY_NAME = "DICTIONARY.json"
+
+RECORD_TYPES = (
+    "repository", "module", "folder", "file", "namespace", "class", "interface",
+    "struct", "enum", "component", "function", "method", "property", "field",
+    "parameter", "object", "document", "task", "decision", "business_rule",
+    "bug", "workflow", "verification",
+)
+RELATION_TYPES = (
+    "contains", "imports", "references", "calls", "implements", "inherits",
+    "instantiates", "depends-on", "reads", "writes", "persists", "registers",
+    "documents", "modifies", "verifies", "resolves", "supersedes",
+)
+VERIFICATION_STATES = (
+    "compiler-confirmed", "statically-extracted", "inferred", "unverified",
+    "needs-verification",
+)
+LIFECYCLE_STATES = ("active", "archived", "superseded", "deleted")
+TYPE_RECORD_TYPES = ("class", "interface", "struct", "enum", "component")
+SYMBOL_TYPES = ("class", "interface", "struct", "enum", "component", "function",
+                "method", "property", "field", "parameter", "object")
+KNOWLEDGE_RECORD_TYPES = ("document", "task", "decision", "business_rule", "bug",
+                          "workflow", "verification")
+PERSISTENT_KNOWLEDGE = ("document", "task", "decision", "business_rule", "bug",
+                        "workflow")
+KNOWLEDGE_RELATION_TYPES = ("documents", "verifies", "resolves", "supersedes")
+
+TYPE_ORDER = {name: index for index, name in enumerate(RECORD_TYPES)}
+DESC_CAP = {
+    "repository": 30, "module": 30, "folder": 30, "file": 30, "namespace": 25,
+    "class": 25, "interface": 25, "struct": 25, "enum": 25, "component": 25,
+    "function": 20, "method": 20, "property": 20, "field": 20, "parameter": 20,
+    "object": 20, "document": 30, "task": 300, "decision": 300,
+    "business_rule": 300, "bug": 300, "workflow": 300, "verification": 30,
+}
+REL_DESC_CAP = 15
+VERIFICATION_RANK = {
+    "compiler-confirmed": 4, "statically-extracted": 3, "inferred": 2,
+    "unverified": 1, "needs-verification": 0,
+}
+CONFIDENCE_TO_STATE = {
+    "compiler-confirmed": "compiler-confirmed",
+    "statically-extracted": "statically-extracted",
+    "inferred": "inferred",
+}
+EDGE_RELATION_MAP = {
+    "CALLS_METHOD": "calls", "CALLS_TYPED_METHOD": "calls",
+    "CALLS_IMPORTED_SYMBOL": "calls", "SERVICE_TO_REPOSITORY": "calls",
+    "ACTION_TO_SERVICE": "calls", "CALLS_API_ROUTE": "calls",
+    "CALLS_API_ENDPOINT": "calls", "ENDPOINT_TO_ACTION": "calls",
+    "COMPONENT_TO_HOOK": "calls", "HOOK_TO_ENDPOINT": "calls",
+    "IMPORTS": "imports", "IMPLEMENTS_INTERFACE": "implements",
+    "INHERITS": "inherits", "EXTENDS": "inherits",
+    "USES_NAMESPACE": "depends-on", "REFERENCES_TYPE": "references",
+    "INJECTS_INTO": "depends-on", "PERSISTS_CHANGES": "persists",
+    "PERSISTS_ENTITY": "persists", "READS": "reads", "WRITES": "writes",
+    "REGISTERS": "registers", "MODIFIES": "modifies", "VERIFIES": "verifies",
+    "RESOLVES": "resolves", "SUPERSEDES": "supersedes",
+    "DOCUMENTS": "documents", "INSTANTIATES": "instantiates",
+}
+DEFAULT_EXCLUDED = {
+    ".git", "node_modules", "bin", "obj", "dist", ".venv", "__pycache__",
+    "docs", ".agents", ".cache", ".vs", ".idea", "build", "coverage", "artifacts",
+    "temp", "tmp", "vendor", "venv", "TestResults",
+}
+STOPWORDS = {
+    "the", "a", "an", "and", "or", "of", "to", "in", "for", "with", "on", "by",
+    "is", "are", "was", "be", "this", "that", "it", "as", "at", "from", "into",
+}
+
+
+# ---------------------------------------------------------------------------
+# small helpers
+# ---------------------------------------------------------------------------
+def _stamp():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _read_json(path, default=None):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _sha256_text(text):
+    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _word_cap(text, cap):
+    words = str(text or "").split()
+    if len(words) <= cap:
+        return " ".join(words)
+    return " ".join(words[:cap]).rstrip(" ,;:") + "…"
+
+
+def _slug(value):
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", str(value))
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "topic"
+
+
+def _key(value):
+    return quote(str(value).replace("\\", "/").strip(), safe="/._#~:@")
+
+
+def rid(record_type, key):
+    return f"{record_type}:{_key(key)}"
+
+
+def _best_verification(*values):
+    best = "unverified"
+    for value in values:
+        if VERIFICATION_RANK.get(value, -1) > VERIFICATION_RANK.get(best, -1):
+            best = value
+    return best
+
+
+def _source(path=None, start=1, end=1):
+    if not path:
+        return None
+    return {"path": path, "start_line": int(start), "end_line": max(int(start), int(end))}
+
+
+def _record(record_type, record_id, name, qualified_name, description, parent_id,
+            source, module, fingerprint, source_fingerprint, evidence,
+            verification, lifecycle="active", **extra):
+    record = {
+        "id": record_id,
+        "type": record_type,
+        "name": name,
+        "qualified_name": qualified_name or name,
+        "description": _word_cap(description, DESC_CAP.get(record_type, 30)),
+        "parent_id": parent_id,
+        "source": source,
+        "module": module,
+        "fingerprint": fingerprint or "",
+        "source_fingerprint": source_fingerprint or "",
+        "evidence": list(evidence or []),
+        "verification_status": verification,
+        "lifecycle_status": lifecycle,
+        "updated_revision": 0,
+        "created_revision": 0,
+        "aliases": [],
+    }
+    record.update(extra)
+    return record
+
+
+def _evidence(kind, detail, confidence):
+    return {"kind": kind, "detail": _word_cap(detail, 20),
+            "confidence": confidence}
+
+
+def _record_fingerprint(file_sha, record_type, name, source):
+    if not file_sha:
+        return ""
+    start = (source or {}).get("start_line", 1)
+    end = (source or {}).get("end_line", start)
+    payload = f"{file_sha}:{record_type}:{name}:{start}:{end}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# project inputs
+# ---------------------------------------------------------------------------
+def _repo_root(path):
+    root = Path(path).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError(f"Not a directory: {root}")
+    return root
+
+
+def _project_config(root):
+    local = root / "tools" / "upi" / "upi_config.json"
+    packaged = Path(__file__).with_name("upi_config.json")
+    cfg = _read_json(local) or _read_json(packaged) or {}
+    cfg.setdefault("excluded_directories", sorted(DEFAULT_EXCLUDED))
+    cfg.setdefault("max_file_bytes", 3000000)
+    return cfg
+
+
+def _current_snapshot(root):
+    pointer = _read_json(root / "docs" / "architecture" / "CURRENT.json")
+    name = (pointer or {}).get("snapshot")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        return None
+    snapshot = root / "docs" / "architecture" / "snapshots" / name
+    return snapshot if (snapshot / "manifest.json").exists() else None
+
+
+def _read_jsonl(path, limit=None):
+    rows = []
+    if not Path(path).exists():
+        return rows
+    with open(path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+            if limit and len(rows) >= limit:
+                break
+    return rows
+
+
+def _load_snapshot(root):
+    snapshot = _current_snapshot(root)
+    if snapshot is None:
+        raise ValueError("No active UPI index; run 'upi.py init --root .' first")
+    indexes = snapshot / "indexes"
+    manifest = _read_json(snapshot / "manifest.json") or {}
+    return {
+        "path": snapshot,
+        "manifest": manifest,
+        "files": _read_jsonl(indexes / "files.jsonl"),
+        "symbols": _read_jsonl(indexes / "symbols.jsonl"),
+        "edges": _read_jsonl(indexes / "dependencies.jsonl"),
+        "semantic_symbols": _read_jsonl(indexes / "semantic_symbols.jsonl"),
+        "semantic_edges": _read_jsonl(indexes / "semantic_graph.jsonl"),
+    }
+
+
+def dictionary_path(root):
+    return Path(root) / KNOWLEDGE_DIR / DICTIONARY_NAME
+
+
+def load(root):
+    return _read_json(dictionary_path(root))
+
+
+def _save(root, dictionary):
+    _write_json(dictionary_path(root), dictionary)
+
+
+# ---------------------------------------------------------------------------
+# document discovery (docs are not part of the source index)
+# ---------------------------------------------------------------------------
+def _text(root, rel, cfg, cache):
+    if rel in cache:
+        return cache[rel]
+    path = Path(root) / rel
+    try:
+        if path.stat().st_size > int(cfg.get("max_file_bytes") or 3000000):
+            cache[rel] = ""
+            return ""
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    cache[rel] = text
+    return text
+
+
+def _doc_description(text):
+    in_front = False
+    for index, line in enumerate(text.splitlines()[:80]):
+        stripped = line.strip()
+        if index == 0 and stripped == "---":
+            in_front = True
+            continue
+        if in_front:
+            if stripped == "---":
+                in_front = False
+            continue
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            return _word_cap(stripped.lstrip("#").strip(), 30)
+        return _word_cap(re.sub(r"[*_`\[\]()>]", "", stripped), 30)
+    return "Document"
+
+
+def _iter_documents(root, cfg):
+    # `docs` is excluded from the source index, but it is exactly where
+    # documentation lives, so only the generated sub-trees are pruned here.
+    excluded = set(cfg.get("excluded_directories") or DEFAULT_EXCLUDED) - {"docs"}
+    skip_prefixes = ("docs/architecture/snapshots", "docs/architecture/knowledge",
+                     "docs/architecture/task-scopes")
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(
+            name for name in dirnames
+            if name not in excluded and not name.startswith("."))
+        rel_dir = Path(dirpath).relative_to(root).as_posix()
+        if rel_dir == ".":
+            rel_dir = ""
+        if any(rel_dir == prefix or rel_dir.startswith(prefix + "/")
+               for prefix in skip_prefixes):
+            dirnames[:] = []
+            continue
+        for filename in sorted(filenames):
+            if not filename.lower().endswith(".md"):
+                continue
+            rel = f"{rel_dir}/{filename}" if rel_dir else filename
+            if rel == "docs/architecture/INDEX.md":
+                continue
+            yield rel
+
+
+# ---------------------------------------------------------------------------
+# builder
+# ---------------------------------------------------------------------------
+class _Builder:
+    def __init__(self, root, snapshot, revision, cfg):
+        self.root = root
+        self.snapshot = snapshot
+        self.revision = revision
+        self.cfg = cfg
+        self.records = {}
+        self.relationships = {}
+        self.unresolved = []
+        self.texts = {}
+        self.files = {item["path"]: item for item in snapshot["files"]}
+        self.by_file_name = {}
+        self.type_records = {}
+        self.module_records = {}
+        self.namespace_records = {}
+        self.file_records = {}
+        self.file_namespace = {}
+        self.doc_fingerprints = {}
+        repo_name = _slug(root.name) or "repository"
+        self.repo_id = f"repository:{repo_name}"
+        self.repo_name = root.name
+
+    # -- record / relationship primitives --------------------------------
+    def add(self, record):
+        existing = self.records.get(record["id"])
+        if existing is None:
+            self.records[record["id"]] = record
+            return record
+        merged = existing["evidence"] + [
+            item for item in record.get("evidence", [])
+            if item not in existing["evidence"]]
+        existing["evidence"] = merged[:6]
+        existing["verification_status"] = _best_verification(
+            existing["verification_status"], record["verification_status"])
+        if not existing.get("source") and record.get("source"):
+            existing["source"] = record["source"]
+        return existing
+
+    def add_rel(self, from_id, relation, to_id, description, evidence,
+                verification, *, relation_raw=None, verified_fingerprint=None):
+        if not from_id or not to_id or from_id == to_id:
+            return
+        if relation not in RELATION_TYPES:
+            raise ValueError(f"Unknown relationship type: {relation}")
+        key = (from_id, relation, to_id)
+        existing = self.relationships.get(key)
+        if existing is None:
+            item = {
+                "id": f"rel:{_key(from_id)}|{relation}|{_key(to_id)}",
+                "from": from_id,
+                "type": relation,
+                "to": to_id,
+                "description": _word_cap(description, REL_DESC_CAP),
+                "evidence": [evidence],
+                "verification": verification,
+                "source_revision": self.revision,
+            }
+            if relation_raw:
+                item["relation_raw"] = relation_raw
+            if verified_fingerprint:
+                item["verified_fingerprint"] = verified_fingerprint
+            self.relationships[key] = item
+            return
+        if evidence not in existing["evidence"]:
+            existing["evidence"] = (existing["evidence"] + [evidence])[:4]
+        existing["verification"] = _best_verification(
+            existing["verification"], verification)
+        existing["source_revision"] = min(existing["source_revision"],
+                                          self.revision)
+
+    def symbol_id(self, path, name, line=None):
+        candidates = self.by_file_name.get((path, name)) or []
+        if not candidates:
+            simple = name.split(":")[-1].split(".")[-1]
+            candidates = self.by_file_name.get((path, simple)) or []
+        if not candidates:
+            return None
+        if line:
+            for record in candidates:
+                source = record.get("source") or {}
+                if source.get("start_line", 0) <= line <= source.get("end_line", 0):
+                    return record["id"]
+        return sorted(candidates, key=lambda item: item["id"])[0]["id"]
+
+    def resolve_type(self, name, preferred_file=None):
+        simple = name.split(":")[-1].split(".")[-1]
+        candidates = [record for record in self.type_records.get(simple, [])
+                      if record["type"] in TYPE_RECORD_TYPES]
+        if not candidates:
+            return None
+        if preferred_file:
+            local = [record for record in candidates
+                     if (record.get("source") or {}).get("path") == preferred_file]
+            if len(local) == 1:
+                return local[0]["id"]
+        return sorted(candidates, key=lambda item: item["id"])[0]["id"]
+
+    # -- build phases -----------------------------------------------------
+    def build(self):
+        self._repository()
+        self._modules()
+        self._folders()
+        self._namespaces()
+        self._files()
+        self._symbols()
+        self._members()
+        self._objects()
+        self._inheritance()
+        self._documents()
+        self._task_scopes()
+        self._verifications()
+        self._contains()
+        self._graph_relationships()
+        return self.snapshot["files"]
+
+    def _repository(self):
+        manifest = self.snapshot["manifest"]
+        self.add(_record(
+            "repository", self.repo_id, self.repo_name, str(self.root),
+            f"Repository {self.repo_name} indexed at snapshot {manifest.get('snapshot')}.",
+            None, _source(".", 1, 1), None, "",
+            str(manifest.get("git_head") or ""),
+            [_evidence("snapshot-manifest", "UPI snapshot manifest", "statically-extracted")],
+            "statically-extracted"))
+
+    def _modules(self):
+        counts = Counter(item.get("module") or "unclassified"
+                         for item in self.snapshot["files"])
+        for name in sorted(counts):
+            module_id = rid("module", name)
+            self.module_records[name] = module_id
+            self.add(_record(
+                "module", module_id, name, name,
+                f"Module {name} owning {counts[name]} indexed files.",
+                self.repo_id, None, name, "", "",
+                [_evidence("snapshot-file-ownership", f"{counts[name]} files",
+                           "statically-extracted")],
+                "statically-extracted"))
+
+    def _folders(self):
+        stats = {}
+        for item in self.snapshot["files"]:
+            parts = Path(item["path"]).parts[:-1]
+            module = item.get("module") or "unclassified"
+            for depth in range(1, len(parts) + 1):
+                rel = "/".join(parts[:depth])
+                entry = stats.setdefault(rel, {"files": 0, "modules": Counter()})
+                entry["files"] += 1
+                entry["modules"][module] += 1
+        for rel in sorted(stats, key=lambda value: (value.count("/"), value)):
+            module = stats[rel]["modules"].most_common(1)[0][0]
+            parent_rel = rel.rsplit("/", 1)[0] if "/" in rel else None
+            parent_id = rid("folder", parent_rel) if parent_rel else self.repo_id
+            self.add(_record(
+                "folder", rid("folder", rel), rel.rsplit("/", 1)[-1], rel,
+                f"Folder {rel} containing {stats[rel]['files']} indexed files.",
+                parent_id, None, module, "", "",
+                [_evidence("file-path", "derived from indexed file paths",
+                           "statically-extracted")],
+                "statically-extracted"))
+
+    def _namespaces(self):
+        grouped = {}
+        for item in self.snapshot["files"]:
+            namespace = item.get("namespace")
+            if namespace:
+                grouped.setdefault(namespace, []).append(item)
+        for namespace in sorted(grouped):
+            items = sorted(grouped[namespace], key=lambda item: item["path"])
+            first = items[0]
+            module = Counter(item.get("module") or "unclassified"
+                             for item in items).most_common(1)[0][0]
+            text = _text(self.root, first["path"], self.cfg, self.texts)
+            line = 1
+            match = re.search(r"^\s*namespace\s+" + re.escape(namespace), text, re.M)
+            if match:
+                line = text.count("\n", 0, match.start()) + 1
+            self.namespace_records[namespace] = rid("namespace", namespace)
+            self.add(_record(
+                "namespace", rid("namespace", namespace), namespace, namespace,
+                f"Namespace {namespace} declared across {len(items)} files.",
+                self.module_records.get(module, self.repo_id),
+                _source(first["path"], line, line), module,
+                _record_fingerprint(first.get("sha256"), "namespace", namespace,
+                                    _source(first["path"], line, line)),
+                first.get("sha256") or "",
+                [_evidence("source-namespace-declaration",
+                           f"declared in {first['path']}", "statically-extracted")],
+                "statically-extracted"))
+
+    def _files(self):
+        for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
+            path = item["path"]
+            parts = Path(path).parts[:-1]
+            parent_id = rid("folder", "/".join(parts)) if parts else self.repo_id
+            namespace = item.get("namespace")
+            kind = item.get("kind") or "source"
+            description = f"{kind} file"
+            if namespace:
+                description += f" in namespace {namespace}"
+            description += f" with {item.get('symbols', 0)} indexed declarations."
+            record_id = rid("file", path)
+            self.file_records[path] = record_id
+            if namespace:
+                self.file_namespace[path] = namespace
+            self.add(_record(
+                "file", record_id, Path(path).name, path, description, parent_id,
+                _source(path, 1, max(1, int(item.get("lines") or 1))),
+                item.get("module") or "unclassified",
+                _record_fingerprint(item.get("sha256"), "file", path,
+                                    _source(path, 1, item.get("lines") or 1)),
+                item.get("sha256") or "",
+                [_evidence("snapshot-file-index",
+                           f"{kind} file from UPI snapshot", "statically-extracted")],
+                "statically-extracted", kind_raw=kind))
+
+    def _declared_type(self, path, name, line):
+        text = _text(self.root, path, self.cfg, self.texts)
+        lines = text.splitlines()
+        if 1 <= line <= len(lines):
+            match = re.search(r"\b(class|interface|struct|enum|record|type)\s+"
+                              + re.escape(name) + r"\b", lines[line - 1])
+            if match:
+                keyword = match.group(1)
+                if keyword == "class":
+                    return "class", "class"
+                if keyword == "interface":
+                    return "interface", "interface"
+                if keyword == "struct":
+                    return "struct", "struct"
+                if keyword == "enum":
+                    return "enum", "enum"
+                if keyword == "record":
+                    return "class", "record"
+                return "class", "type-alias"
+        return "class", "type"
+
+    def _semantic_type(self, kind):
+        kind = (kind or "").lower()
+        if kind == "record":
+            return "class", "record"
+        if kind in ("class", "interface", "struct", "enum"):
+            return kind, kind
+        if kind in ("component",):
+            return "component", "component"
+        return "class", kind or "type"
+
+    def _symbols(self):
+        heuristic = {}
+        for item in self.snapshot.get("symbols") or []:
+            heuristic.setdefault(item["file"], []).append(item)
+        semantic = {}
+        for item in self.snapshot.get("semantic_symbols") or []:
+            semantic.setdefault(item["file"], []).append(item)
+
+        # semantic non-method records first so containing types resolve
+        fqmap = {}
+        for path in sorted(semantic):
+            item = self.files.get(path)
+            if not item:
+                continue
+            for symbol in sorted(semantic[path], key=lambda row: (row.get("start_line", 0),
+                                                                 row.get("name", ""))):
+                kind = (symbol.get("kind") or "").lower()
+                if kind in ("method", "constructor", "property", "field"):
+                    continue
+                record_type, raw = self._semantic_type(kind)
+                if Path(path).suffix.lower() in (".tsx", ".jsx") and record_type == "class":
+                    record_type, raw = "component", "component"
+                source = _source(path, symbol.get("start_line", 1),
+                                 symbol.get("end_line", symbol.get("start_line", 1)))
+                qname = symbol.get("fqname") or symbol.get("name")
+                key = qname
+                record_id = rid(record_type, f"{path}#{key}")
+                record = _record(
+                    record_type, record_id, symbol.get("name"), qname,
+                    f"{raw} {symbol.get('name')} declared in {Path(path).name}.",
+                    self._semantic_parent(symbol, item, fqmap), source,
+                    item.get("module") or "unclassified",
+                    _record_fingerprint(item.get("sha256"), record_type,
+                                        symbol.get("name"), source),
+                    item.get("sha256") or "",
+                    [_evidence("semantic-symbol",
+                               f"{kind} from {symbol.get('provider')} provider",
+                               "compiler-confirmed")],
+                    "compiler-confirmed", kind_raw=raw,
+                    signature=symbol.get("signature"),
+                    provider=symbol.get("provider"), fqname=qname)
+                record["qualified_name"] = qname or record["qualified_name"]
+                stored = self.add(record)
+                fqmap[qname] = record_id
+                self.by_file_name.setdefault((path, symbol.get("name")), []).append(stored)
+                if record_type in TYPE_RECORD_TYPES:
+                    self.type_records.setdefault(symbol.get("name"), []).append(stored)
+
+        # semantic methods and members
+        for path in sorted(semantic):
+            item = self.files.get(path)
+            if not item:
+                continue
+            for symbol in sorted(semantic[path], key=lambda row: (row.get("start_line", 0),
+                                                                 row.get("name", ""))):
+                kind = (symbol.get("kind") or "").lower()
+                if kind not in ("method", "constructor", "property", "field"):
+                    continue
+                record_type = "property" if kind == "property" else (
+                    "field" if kind == "field" else "method")
+                source = _source(path, symbol.get("start_line", 1),
+                                 symbol.get("end_line", symbol.get("start_line", 1)))
+                qname = symbol.get("fqname") or symbol.get("name")
+                parent_id = self._semantic_parent(symbol, item, fqmap)
+                record_id = rid(record_type, f"{path}#{qname}")
+                record = _record(
+                    record_type, record_id, symbol.get("name"), qname,
+                    self._member_description(record_type, symbol),
+                    parent_id, source, item.get("module") or "unclassified",
+                    _record_fingerprint(item.get("sha256"), record_type,
+                                        symbol.get("name"), source),
+                    item.get("sha256") or "",
+                    [_evidence("semantic-symbol",
+                               f"{kind} from {symbol.get('provider')} provider",
+                               "compiler-confirmed")],
+                    "compiler-confirmed",
+                    signature=symbol.get("signature"),
+                    provider=symbol.get("provider"), fqname=qname)
+                stored = self.add(record)
+                self.by_file_name.setdefault((path, symbol.get("name")), []).append(stored)
+                if record_type == "method":
+                    self._parameters(stored, symbol, item)
+        # heuristic symbols, merged into semantic records where they overlap
+        for path in sorted(heuristic):
+            item = self.files.get(path)
+            if not item:
+                continue
+            rows = sorted(heuristic[path], key=lambda row: (row["start_line"], row["name"]))
+            type_rows = [row for row in rows if row["kind"] == "type"]
+            semantic_rows = semantic.get(path) or []
+            for symbol in rows:
+                overlap = None
+                for other in semantic_rows:
+                    if other.get("name") != symbol["name"]:
+                        continue
+                    if (other.get("start_line", 0) <= symbol["start_line"]
+                            <= other.get("end_line", 0)):
+                        overlap = other
+                        break
+                if overlap is not None:
+                    continue
+                source = _source(path, symbol["start_line"], symbol["end_line"])
+                suffix = Path(path).suffix.lower()
+                if symbol["kind"] == "type":
+                    record_type, raw = self._declared_type(path, symbol["name"],
+                                                           symbol["start_line"])
+                else:
+                    record_type, raw = "function", "function"
+                enclosing = None
+                for candidate in type_rows:
+                    if (candidate["start_line"] <= symbol["start_line"]
+                            and candidate["end_line"] >= symbol["end_line"]
+                            and candidate["name"] != symbol["name"]):
+                        if enclosing is None or (candidate["end_line"] - candidate["start_line"]
+                                                 < enclosing["end_line"] - enclosing["start_line"]):
+                            enclosing = candidate
+                if record_type == "function" and enclosing is not None:
+                    record_type = "method"
+                if suffix in (".tsx", ".jsx") and symbol["name"][:1].isupper():
+                    if record_type in ("function", "class"):
+                        record_type, raw = "component", "component"
+                if enclosing is not None:
+                    qname = f"{enclosing['name']}.{symbol['name']}"
+                else:
+                    qname = symbol["name"]
+                record_id = rid(record_type, f"{path}#{qname}")
+                if record_id in self.records:
+                    index = 2
+                    while rid(record_type, f"{path}#{qname}~{index}") in self.records:
+                        index += 1
+                    record_id = rid(record_type, f"{path}#{qname}~{index}")
+                    qname = f"{qname}~{index}"
+                parent_id = self.file_records.get(path, self.repo_id)
+                if record_type == "method" and enclosing is not None:
+                    parent_id = self._heuristic_type_id(path, enclosing["name"])
+                description = {
+                    "component": f"UI component {symbol['name']} declared in {Path(path).name}.",
+                    "function": f"Function {symbol['name']}.",
+                    "method": f"Method {symbol['name']}.",
+                }.get(record_type, f"{raw} {symbol['name']} declared in {Path(path).name}.")
+                record = _record(
+                    record_type, record_id, symbol["name"], qname, description,
+                    parent_id, source, item.get("module") or "unclassified",
+                    _record_fingerprint(item.get("sha256"), record_type,
+                                        symbol["name"], source),
+                    item.get("sha256") or "",
+                    [_evidence("heuristic-symbol",
+                               "declaration scan of indexed source", "inferred")],
+                    "inferred", kind_raw=raw)
+                self.add(record)
+                self.by_file_name.setdefault((path, symbol["name"]), []).append(record)
+                if record_type in TYPE_RECORD_TYPES:
+                    self.type_records.setdefault(symbol["name"], []).append(record)
+
+    def _heuristic_type_id(self, path, name):
+        for record in self.by_file_name.get((path, name), []):
+            if record["type"] in TYPE_RECORD_TYPES:
+                return record["id"]
+        return self.file_records.get(path, self.repo_id)
+
+    def _semantic_parent(self, symbol, file_item, fqmap):
+        fqname = symbol.get("fqname") or symbol.get("name") or ""
+        parts = fqname.split(".")
+        for end in range(len(parts) - 1, 0, -1):
+            parent = ".".join(parts[:end])
+            if parent in fqmap:
+                return fqmap[parent]
+        containing = symbol.get("containing")
+        if containing:
+            for key, value in fqmap.items():
+                if key == containing or key.endswith("." + containing):
+                    return value
+        return self.file_records.get(file_item["path"], self.repo_id)
+
+    def _member_description(self, record_type, symbol):
+        sig = symbol.get("signature")
+        if record_type == "method" and sig:
+            return _word_cap(f"Method {symbol.get('name')} signature {sig}.", 20)
+        return f"Member {symbol.get('name')} of its containing type."
+
+    def _parameters(self, method_record, symbol, file_item):
+        signature = symbol.get("signature") or ""
+        match = re.search(r"\(([^)]*)\)", signature)
+        if not match:
+            return
+        inner = match.group(1).strip()
+        if not inner:
+            return
+        for part in _split_top(inner)[:32]:
+            cleaned = re.sub(r"^(?:ref|out|in|params|this)\s+", "", part.strip())
+            typed = re.match(r"(.+?)\s+([A-Za-z_]\w*)(?:\s*=.*)?$", cleaned)
+            if typed:
+                name, type_name = typed.group(2), typed.group(1).strip()
+            elif re.fullmatch(r"[A-Za-z_]\w*", cleaned):
+                name, type_name = cleaned, None
+            else:
+                continue
+            source = method_record.get("source") or _source(file_item["path"], 1, 1)
+            record = _record(
+                "parameter", rid("parameter", f"{method_record['id']}#{name}"),
+                name, f"{method_record['qualified_name']}({name})",
+                f"Parameter {name}" + (f" of type {type_name}." if type_name else "."),
+                method_record["id"], source,
+                file_item.get("module") or "unclassified",
+                _record_fingerprint(file_item.get("sha256"), "parameter", name, source),
+                file_item.get("sha256") or "",
+                [_evidence("semantic-signature",
+                           "compiler provider method signature", "compiler-confirmed")],
+                "compiler-confirmed", type_name=type_name)
+            self.add(record)
+            self.by_file_name.setdefault((file_item["path"], name), []).append(record)
+
+    def _members(self):
+        for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
+            path = item["path"]
+            for member in item.get("typed_members") or []:
+                name = member.get("name")
+                line = member.get("line")
+                if not name or not line:
+                    continue
+                lines = _text(self.root, path, self.cfg, self.texts).splitlines()
+                if not (1 <= line <= len(lines)):
+                    continue
+                if not re.search(rf"\b{re.escape(name)}\s*(?:[;=]|\{{)", lines[line - 1]):
+                    continue
+                parent = None
+                for record in self.records.values():
+                    if (record["type"] in TYPE_RECORD_TYPES
+                            and (record.get("source") or {}).get("path") == path
+                            and record["source"]["start_line"] <= line <= record["source"]["end_line"]):
+                        if parent is None or (record["source"]["end_line"] - record["source"]["start_line"]
+                                              < parent["source"]["end_line"] - parent["source"]["start_line"]):
+                            parent = record
+                if parent is None:
+                    continue
+                if self.by_file_name.get((path, name)):
+                    continue
+                source = _source(path, line, line)
+                record = _record(
+                    "field", rid("field", f"{path}#{parent['qualified_name']}.{name}"),
+                    name, f"{parent['qualified_name']}.{name}",
+                    f"Field {name}" + (f" of type {member.get('type')}."
+                                       if member.get("type") else "."),
+                    parent["id"], source, item.get("module") or "unclassified",
+                    _record_fingerprint(item.get("sha256"), "field", name, source),
+                    item.get("sha256") or "",
+                    [_evidence("typed-member-scan",
+                               "declaration heuristic, may include locals", "inferred")],
+                    "inferred", type_name=member.get("type"))
+                self.add(record)
+                self.by_file_name.setdefault((path, name), []).append(record)
+
+    def _objects(self):
+        pattern = re.compile(
+            r"(?:(?P<var>[A-Za-z_$][\w$]*)\s*=\s*)?new\s+(?P<type>[A-Za-z_][\w.]*)"
+            r"\s*(?:<[^;\n()]*>)?\s*\(")
+        for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
+            path = item["path"]
+            if Path(path).suffix.lower() not in (".cs", ".ts", ".tsx", ".js", ".jsx", ".py"):
+                continue
+            text = _text(self.root, path, self.cfg, self.texts)
+            if not text:
+                continue
+            counters = Counter()
+            for match in list(pattern.finditer(text))[:200]:
+                type_name = match.group("type").split(".")[-1]
+                line = text.count("\n", 0, match.start()) + 1
+                var = match.group("var")
+                counters[type_name] += 1
+                if var:
+                    key = f"{path}#{var}@{counters[type_name]}"
+                    name = var
+                else:
+                    key = f"{path}#{type_name}~{counters[type_name]}"
+                    name = f"{type_name} instance"
+                parent = None
+                for record in self.records.values():
+                    if (record["type"] in ("method", "function", "component")
+                            and (record.get("source") or {}).get("path") == path
+                            and record["source"]["start_line"] <= line <= record["source"]["end_line"]):
+                        if parent is None or (record["source"]["end_line"] - record["source"]["start_line"]
+                                              < parent["source"]["end_line"] - parent["source"]["start_line"]):
+                            parent = record
+                source = _source(path, line, line)
+                record = _record(
+                    "object", rid("object", key), name,
+                    f"{parent['qualified_name'] if parent else Path(path).stem}.{name}@{line}",
+                    f"Static declaration of {type_name} at line {line}; not runtime evidence.",
+                    parent["id"] if parent else self.file_records.get(path),
+                    source, item.get("module") or "unclassified",
+                    _record_fingerprint(item.get("sha256"), "object", name, source),
+                    item.get("sha256") or "",
+                    [_evidence("instantiation-scan",
+                               "source-text new expression", "statically-extracted")],
+                    "statically-extracted", instance_kind="static-declaration",
+                    type_name=type_name)
+                self.add(record)
+                target = self.resolve_type(type_name, preferred_file=path)
+                if target:
+                    self.add_rel(record["id"], "instantiates", target,
+                                 f"instantiates {target.split('#')[-1]}",
+                                 _evidence("instantiation-scan", f"new {type_name} at line {line}",
+                                           "statically-extracted"),
+                                 "statically-extracted", relation_raw="INSTANTIATES")
+                else:
+                    self.unresolved.append({
+                        "kind": "unresolved-instantiation",
+                        "from": record["id"], "target": type_name,
+                        "line": line, "reason": "type not indexed",
+                    })
+
+    def _inheritance(self):
+        csharp = re.compile(r"\bclass\s+(?P<name>[A-Za-z_]\w*)\s*(?:<[^>\n]*>)?\s*:\s*(?P<bases>[^\n{]+)")
+        typescript = re.compile(r"\bclass\s+(?P<name>[A-Za-z_]\w*)[^\n{]*?\bextends\s+(?P<base>[A-Za-z_][\w.]*)")
+        for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
+            path = item["path"]
+            if Path(path).suffix.lower() not in (".cs", ".ts", ".tsx", ".js", ".jsx"):
+                continue
+            text = _text(self.root, path, self.cfg, self.texts)
+            if not text:
+                continue
+            for match in csharp.finditer(text):
+                owner = self._heuristic_type_id(path, match.group("name"))
+                bases = re.split(r",", re.sub(r"\bwhere\b.*$", "", match.group("bases")))
+                for base in bases:
+                    base = re.sub(r"<.*", "", base.strip())
+                    if not base:
+                        continue
+                    relation = "implements" if re.match(r"I[A-Z]", base) else "inherits"
+                    self._inheritance_edge(owner, base, relation, path, match.start(), text)
+            for match in typescript.finditer(text):
+                owner = self._heuristic_type_id(path, match.group("name"))
+                self._inheritance_edge(owner, match.group("base"), "inherits", path,
+                                       match.start(), text)
+
+    def _inheritance_edge(self, owner_id, base, relation, path, offset, text):
+        target = self.resolve_type(base, preferred_file=None)
+        line = text.count("\n", 0, offset) + 1
+        if not target:
+            self.unresolved.append({
+                "kind": "unresolved-inheritance", "from": owner_id,
+                "target": base, "line": line, "file": path,
+                "reason": "base type not indexed",
+            })
+            return
+        self.add_rel(owner_id, relation, target,
+                     f"{relation} {base}",
+                     _evidence("declaration-scan", f"{base} at line {line}",
+                               "statically-extracted"),
+                     "statically-extracted",
+                     relation_raw="IMPLEMENTS_INTERFACE" if relation == "implements" else "INHERITS")
+
+    def _documents(self):
+        for rel in _iter_documents(self.root, self.cfg):
+            path = self.root / rel
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+                fingerprint = _sha256_file(path)
+            except OSError:
+                continue
+            self.doc_fingerprints[rel] = fingerprint
+            self.add(_record(
+                "document", rid("document", rel), Path(rel).stem, rel,
+                _doc_description(text), self.repo_id,
+                _source(rel, 1, max(1, len(text.splitlines()))), None,
+                fingerprint, fingerprint,
+                [_evidence("document-discovery", "markdown file", "statically-extracted")],
+                "statically-extracted"))
+
+    def _task_scopes(self):
+        folder = self.root / "docs" / "architecture" / "task-scopes"
+        if not folder.is_dir():
+            return
+        for manifest_path in sorted(folder.glob("*.json")):
+            manifest = _read_json(manifest_path)
+            if not isinstance(manifest, dict):
+                continue
+            task_text = str(manifest.get("task") or "").strip()
+            if not task_text:
+                continue
+            rel_manifest = manifest_path.relative_to(self.root).as_posix()
+            report_path = manifest.get("report_path")
+            source_rel = report_path if isinstance(report_path, str) and (self.root / report_path).exists() else rel_manifest
+            stem = manifest_path.stem
+            record_id = rid("task", f"scope/{stem}")
+            self.add(_record(
+                "task", record_id, _word_cap(task_text, 10), rel_manifest,
+                _word_cap(task_text, 300), self.repo_id,
+                _source(source_rel, 1, 1), None, "", "",
+                [_evidence("task-manifest", "historical task scope manifest",
+                           "statically-extracted")],
+                "statically-extracted", lifecycle="archived", topic=f"scope/{stem}",
+                canonical_path=source_rel))
+            for entry in (manifest.get("selected_files") or [])[:40]:
+                if not isinstance(entry, dict):
+                    continue
+                target_path = entry.get("path")
+                if target_path in self.file_records:
+                    self.add_rel(record_id, "documents", self.file_records[target_path],
+                                 f"documents {Path(target_path).name}",
+                                 _evidence("task-manifest", "selected by task manifest",
+                                           "statically-extracted"),
+                                 "statically-extracted")
+                for symbol in (entry.get("symbols") or [])[:10]:
+                    if isinstance(symbol, dict) and symbol.get("name"):
+                        target = self.symbol_id(target_path, symbol["name"],
+                                                symbol.get("line"))
+                        if target:
+                            self.add_rel(record_id, "documents", target,
+                                         f"documents {symbol['name']}",
+                                         _evidence("task-manifest",
+                                                   "selected symbol by task manifest",
+                                                   "statically-extracted"),
+                                         "statically-extracted")
+
+    def _verifications(self):
+        for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
+            path = item["path"]
+            if item.get("kind") != "test":
+                continue
+            record_id = rid("verification", path)
+            self.add(_record(
+                "verification", record_id, Path(path).stem, path,
+                f"Verification file {Path(path).name}.", self.file_records.get(path),
+                _source(path, 1, max(1, int(item.get("lines") or 1))),
+                item.get("module") or "unclassified",
+                _record_fingerprint(item.get("sha256"), "verification", path,
+                                    _source(path, 1, item.get("lines") or 1)),
+                item.get("sha256") or "",
+                [_evidence("test-file", "indexed test file", "statically-extracted")],
+                "statically-extracted"))
+            module_id = self.module_records.get(item.get("module") or "unclassified")
+            if module_id:
+                self.add_rel(record_id, "verifies", module_id,
+                             f"verifies module {item.get('module')}",
+                             _evidence("test-file-ownership",
+                                       "test filename module ownership", "inferred"),
+                             "inferred")
+
+    def _contains(self):
+        for record in list(self.records.values()):
+            parent = record.get("parent_id")
+            if parent and parent in self.records:
+                self.add_rel(parent, "contains", record["id"],
+                             f"contains {record['name']}",
+                             _evidence("record-parent", "record hierarchy",
+                                       record["verification_status"]),
+                             record["verification_status"])
+        for item in self.snapshot["files"]:
+            module_id = self.module_records.get(item.get("module") or "unclassified")
+            file_id = self.file_records.get(item["path"])
+            if module_id and file_id:
+                self.add_rel(module_id, "contains", file_id,
+                             f"contains {Path(item['path']).name}",
+                             _evidence("file-ownership", "module ownership",
+                                       "statically-extracted"),
+                             "statically-extracted")
+        # Logical namespace membership is a relationship, not a second parent.
+        for record in list(self.records.values()):
+            if record["type"] not in TYPE_RECORD_TYPES:
+                continue
+            path = (record.get("source") or {}).get("path")
+            namespace_id = self.namespace_records.get(self.file_namespace.get(path, ""))
+            if namespace_id:
+                self.add_rel(namespace_id, "contains", record["id"],
+                             f"contains {record['name']}",
+                             _evidence("namespace-declaration", "type declared in namespace",
+                                       "statically-extracted"),
+                             "statically-extracted")
+
+    def _graph_relationships(self):
+        edges = list(self.snapshot.get("edges") or []) + list(self.snapshot.get("semantic_edges") or [])
+        for edge in edges:
+            raw = edge.get("relation") or ""
+            relation = EDGE_RELATION_MAP.get(raw)
+            from_path = edge.get("from")
+            to_path = edge.get("to")
+            if not relation:
+                self.unresolved.append({
+                    "kind": "unmapped-relation", "relation_raw": raw,
+                    "from": from_path, "to": to_path,
+                    "reason": "relationship outside K1 vocabulary",
+                })
+                continue
+            from_id = (self.symbol_id(from_path, edge.get("from_symbol"), None)
+                       if edge.get("from_symbol") else None)
+            to_id = (self.symbol_id(to_path, edge.get("to_symbol"), None)
+                     if edge.get("to_symbol") else None)
+            from_id = from_id or self.file_records.get(from_path)
+            to_id = to_id or self.file_records.get(to_path)
+            if not from_id or not to_id:
+                self.unresolved.append({
+                    "kind": "unresolved-relationship", "relation_raw": raw,
+                    "from": from_path, "to": to_path,
+                    "from_symbol": edge.get("from_symbol"),
+                    "to_symbol": edge.get("to_symbol"),
+                    "reason": "endpoint not indexed",
+                })
+                continue
+            confidence = str(edge.get("confidence") or "")
+            verification = CONFIDENCE_TO_STATE.get(
+                confidence,
+                "inferred" if "inferred" in confidence else "statically-extracted")
+            detail = str(edge.get("evidence") or raw)
+            self.add_rel(
+                from_id, relation, to_id,
+                f"{relation} {Path(to_path or '').name}",
+                _evidence("dependency-edge", detail, verification),
+                verification, relation_raw=raw)
+
+
+def _split_top(value):
+    parts, depth, current = [], 0, []
+    for char in value:
+        if char in "(<[": 
+            depth += 1
+        elif char in ")>]":
+            depth = max(0, depth - 1)
+        if char == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    if current:
+        parts.append("".join(current))
+    return [part for part in (item.strip() for item in parts) if part]
+
+
+# ---------------------------------------------------------------------------
+# build / reconcile
+# ---------------------------------------------------------------------------
+def _tracked(record):
+    return json.dumps({
+        key: record.get(key) for key in
+        ("name", "qualified_name", "description", "parent_id", "module", "source",
+         "source_fingerprint", "fingerprint", "signature", "kind_raw")
+    }, sort_keys=True)
+
+
+def _carry_identity(record, previous):
+    for key in ("created_revision", "created_at", "aliases", "topic",
+                "canonical_path", "status", "superseded_by", "stale_links",
+                "instance_kind"):
+        if key in previous and key not in record:
+            record[key] = previous[key]
+    if not record.get("created_revision"):
+        record["created_revision"] = record.get("updated_revision") or 0
+
+
+def _mark_needs_verification(record, target_id, reason):
+    record["verification_status"] = "needs-verification"
+    links = record.setdefault("stale_links", [])
+    entry = {"id": target_id, "reason": reason}
+    if entry not in links:
+        links.append(entry)
+        del links[:-20]
+
+
+def _unique_name_map(records, path):
+    grouped = {}
+    for record in records:
+        if record["type"] not in SYMBOL_TYPES:
+            continue
+        if (record.get("source") or {}).get("path") != path:
+            continue
+        grouped.setdefault((record["type"], record["name"]), []).append(record)
+    return {key: rows[0] for key, rows in grouped.items() if len(rows) == 1}
+
+
+def _reconcile(previous, current, revision):
+    if not previous or previous.get("schema") != KNOWLEDGE_SCHEMA:
+        return current
+    prev_records = {record["id"]: record for record in previous.get("records", [])}
+    cur_records = {record["id"]: record for record in current.get("records", [])}
+    remap = {}
+    current_remap = {}
+    used = set()
+
+    # 1. file renames: identical content fingerprint, different path
+    prev_files = sorted((rec for rec in prev_records.values() if rec["type"] == "file"),
+                        key=lambda rec: rec["id"])
+    cur_files = sorted((rec for rec in cur_records.values() if rec["type"] == "file"),
+                       key=lambda rec: rec["id"])
+    added_files = [rec for rec in cur_files if rec["id"] not in prev_records]
+    for old in prev_files:
+        if old["id"] in cur_records or not old.get("source_fingerprint"):
+            continue
+        candidates = [rec for rec in added_files if rec["id"] not in used
+                      and rec.get("source_fingerprint") == old["source_fingerprint"]]
+        if len(candidates) != 1:
+            continue
+        new = candidates[0]
+        used.add(new["id"])
+        remap[old["id"]] = new["id"]
+        _carry_identity(new, old)
+        new["renamed_from"] = (old.get("source") or {}).get("path")
+        new["aliases"] = sorted(set((old.get("aliases") or []) + [old["id"]]))
+        old_symbols = _unique_name_map(prev_records.values(),
+                                       (old.get("source") or {}).get("path"))
+        new_symbols = _unique_name_map(cur_records.values(), new["source"]["path"])
+        for key, old_symbol in old_symbols.items():
+            new_symbol = new_symbols.get(key)
+            if new_symbol and new_symbol["id"] != old_symbol["id"]:
+                remap.setdefault(old_symbol["id"], new_symbol["id"])
+
+    # 2. symbol renames inside an unchanged path: same type and source range
+    for path in sorted({(rec.get("source") or {}).get("path")
+                        for rec in prev_records.values() if rec.get("source")}):
+        if not path:
+            continue
+        old_rows = [rec for rec in prev_records.values()
+                    if rec["type"] in SYMBOL_TYPES
+                    and (rec.get("source") or {}).get("path") == path
+                    and rec["id"] not in cur_records]
+        new_rows = [rec for rec in cur_records.values()
+                    if rec["type"] in SYMBOL_TYPES
+                    and (rec.get("source") or {}).get("path") == path
+                    and rec["id"] not in prev_records and rec["id"] not in used]
+        for old in sorted(old_rows, key=lambda rec: rec["id"]):
+            source = old.get("source") or {}
+            candidates = [rec for rec in new_rows
+                          if rec["type"] == old["type"]
+                          and (rec.get("source") or {}).get("start_line") == source.get("start_line")
+                          and (rec.get("source") or {}).get("end_line") == source.get("end_line")]
+            if len(candidates) != 1:
+                continue
+            new = candidates[0]
+            if old["id"] in cur_records:
+                continue
+            used.add(new["id"])
+            candidate_id = new["id"]
+            del cur_records[candidate_id]
+            new["id"] = old["id"]
+            current_remap[candidate_id] = old["id"]
+            new["renamed_from"] = old["name"]
+            new["aliases"] = sorted(set((old.get("aliases") or []) + [old["name"]]))
+            _carry_identity(new, old)
+            cur_records[old["id"]] = new
+            new_rows.remove(new)
+
+    # 3. carry identity and revisions
+    for record_id, record in cur_records.items():
+        parent = record.get("parent_id")
+        if parent in current_remap:
+            record["parent_id"] = current_remap[parent]
+        previous_record = prev_records.get(record_id)
+        if not previous_record:
+            record["created_revision"] = record.get("created_revision") or revision
+            record["updated_revision"] = revision
+            continue
+        _carry_identity(record, previous_record)
+        record["created_revision"] = previous_record.get("created_revision") or revision
+        if _tracked(record) != _tracked(previous_record):
+            record["updated_revision"] = revision
+        else:
+            record["updated_revision"] = previous_record.get("updated_revision") or revision
+
+    # 4. persistent knowledge survives discovery gaps
+    for record_id, record in prev_records.items():
+        if record["type"] not in PERSISTENT_KNOWLEDGE or record_id in cur_records:
+            continue
+        carried = dict(record)
+        if carried["type"] == "document":
+            carried["lifecycle_status"] = "deleted"
+            carried["updated_revision"] = revision
+        cur_records[record_id] = carried
+
+    # 5. merge relationships, remap endpoints, verify fingerprints
+    current_rels = {}
+    for rel in current.get("relationships", []):
+        carried = dict(rel)
+        carried["from"] = current_remap.get(rel["from"], rel["from"])
+        carried["to"] = current_remap.get(rel["to"], rel["to"])
+        if carried["from"] == carried["to"]:
+            continue
+        if carried["from"] != rel["from"] or carried["to"] != rel["to"]:
+            carried["id"] = (f"rel:{_key(carried['from'])}|{carried['type']}|"
+                             f"{_key(carried['to'])}")
+        current_rels[(carried["from"], carried["type"], carried["to"])] = carried
+    for old_rel in previous.get("relationships", []):
+        from_id = remap.get(old_rel["from"], old_rel["from"])
+        to_id = remap.get(old_rel["to"], old_rel["to"])
+        if from_id not in cur_records or to_id not in cur_records:
+            origin = cur_records.get(from_id)
+            if origin and origin["type"] in PERSISTENT_KNOWLEDGE:
+                _mark_needs_verification(origin, to_id, "linked source removed")
+            continue
+        key = (from_id, old_rel["type"], to_id)
+        if key in current_rels:
+            continue
+        if old_rel["type"] not in KNOWLEDGE_RELATION_TYPES:
+            continue
+        carried = dict(old_rel)
+        carried["from"] = from_id
+        carried["to"] = to_id
+        target = cur_records[to_id]
+        expected = carried.get("verified_fingerprint")
+        if expected and target.get("source_fingerprint") and target["source_fingerprint"] != expected:
+            carried["verification"] = "needs-verification"
+            carried["current_fingerprint"] = target["source_fingerprint"]
+            origin = cur_records.get(from_id)
+            if origin:
+                _mark_needs_verification(origin, to_id, "linked source changed")
+        current_rels[key] = carried
+
+    # 6. drop dangling relationships from the freshly built set
+    for key in list(current_rels):
+        if key[0] not in cur_records or key[2] not in cur_records:
+            del current_rels[key]
+
+    removed = sorted(record_id for record_id in prev_records
+                     if record_id not in cur_records
+                     and prev_records[record_id]["type"] not in PERSISTENT_KNOWLEDGE)
+    history = list(previous.get("history") or [])
+    for record_id in removed:
+        record = prev_records[record_id]
+        history.append({
+            "id": record_id, "type": record["type"], "name": record["name"],
+            "last_revision": record.get("updated_revision") or 0,
+            "reason": "source-removed",
+        })
+    current["history"] = history[-1000:]
+    current["reconciliation"] = {
+        "remapped": len(remap),
+        "removed_source_records": len(removed),
+        "invalidated_relationships": max(0, len(previous.get("relationships", [])) - len(current_rels)),
+    }
+    current["records"] = sorted(cur_records.values(), key=lambda rec: rec["id"])
+    current["relationships"] = sorted(current_rels.values(),
+                                      key=lambda rel: (rel["from"], rel["type"], rel["to"]))
+    return current
+
+
+def _assemble(root, snapshot, revision, previous=None):
+    builder = _Builder(root, snapshot, revision, _project_config(root))
+    builder.build()
+    for record in builder.records.values():
+        if not record.get("updated_revision"):
+            record["updated_revision"] = revision
+        if not record.get("created_revision"):
+            record["created_revision"] = revision
+    dictionary = {
+        "schema": KNOWLEDGE_SCHEMA,
+        "revision": revision,
+        "generated_at": _stamp(),
+        "snapshot": snapshot["manifest"].get("snapshot"),
+        "git_head": snapshot["manifest"].get("git_head"),
+        "records": sorted(builder.records.values(), key=lambda rec: rec["id"]),
+        "relationships": sorted(builder.relationships.values(),
+                                key=lambda rel: (rel["from"], rel["type"], rel["to"])),
+        "diagnostics": {
+            "unresolved": builder.unresolved[:500],
+            "unresolved_total": len(builder.unresolved),
+            "record_counts": dict(Counter(rec["type"] for rec in builder.records.values())),
+            "relationship_counts": dict(Counter(rel["type"]
+                                                for rel in builder.relationships.values())),
+        },
+        "history": [],
+        "reconciliation": {},
+    }
+    if previous:
+        dictionary = _reconcile(previous, dictionary, revision)
+    return dictionary
+
+
+def build(root, snapshot=None, previous=None, write=True):
+    root = _repo_root(root)
+    snapshot = snapshot or _load_snapshot(root)
+    previous = previous if previous is not None else load(root)
+    revision = int((previous or {}).get("revision") or 0) + 1
+    dictionary = _assemble(root, snapshot, revision, previous)
+    if write:
+        _save(root, dictionary)
+    return dictionary
+
+
+def refresh(root, snapshot=None, write=True):
+    return build(root, snapshot=snapshot, write=write)
+
+
+# ---------------------------------------------------------------------------
+# query
+# ---------------------------------------------------------------------------
+def _terms(value):
+    return [term for term in re.split(r"[^a-z0-9_]+", str(value).lower())
+            if len(term) > 1 and term not in STOPWORDS]
+
+
+def _index(dictionary):
+    records = {record["id"]: record for record in dictionary.get("records", [])}
+    return records
+
+
+def _tier(record):
+    if record["type"] in KNOWLEDGE_RECORD_TYPES and record["lifecycle_status"] == "active":
+        return 0
+    if record["type"] not in KNOWLEDGE_RECORD_TYPES and record["lifecycle_status"] == "active":
+        return 1
+    return 2
+
+
+def search(dictionary, query=None, record_type=None, limit=20, include_deleted=False):
+    terms = _terms(query or "")
+    if not terms and not record_type:
+        raise ValueError("search requires --query or --type")
+    results = []
+    for record in dictionary.get("records", []):
+        if record_type and record["type"] != record_type:
+            continue
+        if record["lifecycle_status"] == "deleted" and not include_deleted:
+            continue
+        haystack = " ".join([
+            record["name"], record["qualified_name"], record.get("description") or "",
+            " ".join(record.get("aliases") or []),
+        ]).lower()
+        score = 0
+        for term in terms:
+            name = record["name"].lower()
+            if name == term:
+                score += 20
+            elif name.startswith(term):
+                score += 12
+            elif term in name:
+                score += 8
+            elif term in record["qualified_name"].lower():
+                score += 5
+            elif term in haystack:
+                score += 2
+        if terms and score <= 0:
+            continue
+        results.append((_tier(record), -score, TYPE_ORDER.get(record["type"], 99),
+                        record["name"].lower(), record["id"], record))
+    results.sort(key=lambda row: row[:5])
+    payload = []
+    for tier, negative, _type_order, _name, _id, record in results[:max(1, limit)]:
+        payload.append({
+            "id": record["id"],
+            "type": record["type"],
+            "name": record["name"],
+            "qualified_name": record["qualified_name"],
+            "description": record.get("description"),
+            "score": -negative,
+            "verification": record["verification_status"],
+            "lifecycle": record["lifecycle_status"],
+            "historical": record["lifecycle_status"] != "active",
+            "source": record.get("source"),
+            "module": record.get("module"),
+        })
+    return payload
+
+
+def get(dictionary, record_id):
+    record = _index(dictionary).get(record_id)
+    if record is None:
+        raise ValueError(f"Unknown knowledge record: {record_id}")
+    return record
+
+
+def children(dictionary, record_id, limit=200):
+    get(dictionary, record_id)
+    rows = [record for record in dictionary.get("records", [])
+            if record.get("parent_id") == record_id]
+    rows.sort(key=lambda record: (TYPE_ORDER.get(record["type"], 99), record["name"]))
+    return [{"id": record["id"], "type": record["type"], "name": record["name"],
+             "verification": record["verification_status"],
+             "lifecycle": record["lifecycle_status"]} for record in rows[:limit]]
+
+
+def parents(dictionary, record_id, limit=20):
+    records = _index(dictionary)
+    record = get(dictionary, record_id)
+    chain = []
+    seen = {record_id}
+    current = record
+    while current.get("parent_id") and len(chain) < limit:
+        parent = records.get(current["parent_id"])
+        if parent is None or parent["id"] in seen:
+            break
+        chain.append({"id": parent["id"], "type": parent["type"], "name": parent["name"]})
+        seen.add(parent["id"])
+        current = parent
+    return chain
+
+
+def relationships(dictionary, record_id, direction="both", relation=None, limit=500):
+    get(dictionary, record_id)
+    records = _index(dictionary)
+    rows = []
+    for rel in dictionary.get("relationships", []):
+        if relation and rel["type"] != relation:
+            continue
+        outgoing = rel["from"] == record_id
+        incoming = rel["to"] == record_id
+        if direction == "out" and not outgoing:
+            continue
+        if direction == "in" and not incoming:
+            continue
+        if direction not in ("out", "in", "both"):
+            raise ValueError("direction must be out, in or both")
+        if not outgoing and not incoming:
+            continue
+        other = records.get(rel["to"] if outgoing else rel["from"])
+        rows.append({
+            "id": rel["id"],
+            "type": rel["type"],
+            "direction": "out" if outgoing else "in",
+            "from": rel["from"],
+            "to": rel["to"],
+            "other": {"id": other["id"], "type": other["type"], "name": other["name"]}
+            if other else None,
+            "verification": rel["verification"],
+            "description": rel.get("description"),
+            "source_revision": rel.get("source_revision"),
+        })
+    rows.sort(key=lambda row: (row["type"], row["direction"], row["other"]["id"]
+                               if row["other"] else ""))
+    return rows[:limit]
+
+
+def related_docs(dictionary, record_id, limit=50):
+    get(dictionary, record_id)
+    records = _index(dictionary)
+    rows = []
+    for rel in dictionary.get("relationships", []):
+        if rel["type"] != "documents":
+            continue
+        source = records.get(rel["from"])
+        if source and source["type"] in KNOWLEDGE_RECORD_TYPES and rel["to"] == record_id:
+            rows.append({
+                "id": source["id"], "type": source["type"], "name": source["name"],
+                "path": (source.get("source") or {}).get("path"),
+                "lifecycle": source["lifecycle_status"],
+                "verification": rel["verification"],
+            })
+    rows.sort(key=lambda row: (row["lifecycle"] != "active", row["id"]))
+    return rows[:limit]
+
+
+def location(dictionary, record_id, root=None):
+    record = get(dictionary, record_id)
+    source = record.get("source")
+    payload = {"id": record_id, "source": source,
+               "source_fingerprint": record.get("source_fingerprint"),
+               "verified_current": None}
+    if root and source and source.get("path") and source["path"] != ".":
+        path = Path(root) / source["path"]
+        payload["absolute_path"] = str(path)
+        if path.exists():
+            payload["verified_current"] = (_sha256_file(path)
+                                           == record.get("source_fingerprint"))
+    return payload
+
+
+def _mermaid(name):
+    return re.sub(r"[^A-Za-z0-9_]", "_", str(name))[:60] or "X"
+
+
+def diagram(dictionary, module=None, max_nodes=25):
+    records = [record for record in dictionary.get("records", [])
+               if record["type"] in TYPE_RECORD_TYPES
+               and record["lifecycle_status"] != "deleted"
+               and (not module or record.get("module") == module)]
+    records.sort(key=lambda record: (TYPE_ORDER.get(record["type"], 99),
+                                     record["qualified_name"], record["id"]))
+    records = records[:max_nodes]
+    ids = {record["id"] for record in records}
+    labels = {}
+    used = Counter()
+    for record in records:
+        label = _mermaid(record["name"])
+        used[label] += 1
+        if used[label] > 1:
+            label = f"{label}_{used[label]}"
+        labels[record["id"]] = label
+    lines = ["classDiagram"]
+    for record in records:
+        lines.append(f"  class {labels[record['id']]} {{")
+        if record["type"] == "interface":
+            lines.append("    <<interface>>")
+        elif record["type"] == "component":
+            lines.append("    <<component>>")
+        lines.append("  }")
+        lines.append(f"  %% {record['id']}")
+    for rel in dictionary.get("relationships", []):
+        if rel["type"] not in ("implements", "inherits"):
+            continue
+        if rel["from"] not in ids or rel["to"] not in ids:
+            continue
+        arrow = "<|.." if rel["type"] == "implements" else "<|--"
+        lines.append(f"  {labels[rel['to']]} {arrow} {labels[rel['from']]} : {rel['type']}")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# engineering memory operations
+# ---------------------------------------------------------------------------
+def _safe_rel(root, rel):
+    path = (Path(root) / rel).resolve()
+    if root not in path.parents and path != root:
+        raise ValueError(f"Path escapes the repository: {rel}")
+    return path.relative_to(Path(root).resolve()).as_posix()
+
+
+def _resolve_link(dictionary, link):
+    records = _index(dictionary)
+    if link in records:
+        return link
+    file_matches = [record for record in records.values()
+                    if record["type"] == "file" and record["qualified_name"] == link]
+    if len(file_matches) == 1:
+        return file_matches[0]["id"]
+    if "/" in link or link.endswith(".md"):
+        matches = [record for record in records.values()
+                   if record["type"] in ("document", "task")
+                   and (record.get("source") or {}).get("path") == link]
+        if len(matches) == 1:
+            return matches[0]["id"]
+    name = link.split(":")[-1]
+    matches = [record for record in records.values()
+               if record["name"] == name and record["type"] in SYMBOL_TYPES]
+    if len(matches) == 1:
+        return matches[0]["id"]
+    raise ValueError(f"Cannot resolve link to one record: {link}")
+
+
+def _bump(dictionary):
+    dictionary["revision"] = int(dictionary.get("revision") or 0) + 1
+    dictionary["generated_at"] = _stamp()
+    return dictionary["revision"]
+
+
+def record_report(root, topic, title, path, summary=None, links=None, content=None,
+                  decision=None, write=True):
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    rel = _safe_rel(root, path)
+    if not rel.lower().endswith(".md"):
+        raise ValueError("Canonical report path must be a .md file")
+    target = root / rel
+    if content is not None:
+        if not rel.startswith("docs/"):
+            raise ValueError("Report content can only be written under docs/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    if not target.exists():
+        raise ValueError(f"Report file not found: {rel}")
+    text = target.read_text(encoding="utf-8", errors="replace")
+    document_sha = _sha256_file(target)
+    revision = _bump(dictionary)
+    records = _index(dictionary)
+    topic_slug = _slug(topic)
+    record_id = rid("task", topic_slug)
+    for record in records.values():
+        if (record["type"] == "task" and record.get("topic") == topic_slug
+                and record["id"] != record_id and record["lifecycle_status"] == "active"):
+            raise ValueError(f"Topic already has canonical record {record['id']}; "
+                             "use UPDATE or MERGE policy")
+    existing = records.get(record_id)
+    if existing and existing.get("canonical_path") and existing["canonical_path"] != rel:
+        raise ValueError(f"Topic canonical path is {existing['canonical_path']}; "
+                         "use REPLACE policy explicitly")
+    description = summary or _doc_description(text)
+    record = existing or _record(
+        "task", record_id, title or Path(rel).stem, rel, "", None,
+        _source(rel, 1, 1), None, "", "",
+        [_evidence("task-report", "canonical topic report", "statically-extracted")],
+        "unverified")
+    record.update({
+        "type": "task",
+        "name": title or Path(rel).stem,
+        "qualified_name": rel,
+        "description": _word_cap(description, 300),
+        "parent_id": None,
+        "source": _source(rel, 1, max(1, len(text.splitlines()))),
+        "module": None,
+        "source_fingerprint": document_sha,
+        "fingerprint": document_sha,
+        "verification_status": "unverified",
+        "lifecycle_status": "active",
+        "topic": topic_slug,
+        "canonical_path": rel,
+        "updated_revision": revision,
+    })
+    record.setdefault("created_revision", revision)
+    record.pop("stale_links", None)
+    record.setdefault("evidence", [])
+    records[record_id] = record
+
+    rels = {(item["from"], item["type"], item["to"]): item
+            for item in dictionary.get("relationships", [])}
+    for link in links or []:
+        target_id = _resolve_link(dictionary, link)
+        target_record = records[target_id]
+        key = (record_id, "documents", target_id)
+        rels[key] = {
+            "id": f"rel:{_key(record_id)}|documents|{_key(target_id)}",
+            "from": record_id, "type": "documents", "to": target_id,
+            "description": _word_cap(f"documents {target_record['name']}", REL_DESC_CAP),
+            "evidence": [_evidence("task-report", "declared report link",
+                                   "unverified")],
+            "verification": "unverified",
+            "verified_fingerprint": target_record.get("source_fingerprint"),
+            "source_revision": revision,
+        }
+        if target_record["type"] in ("file", "document"):
+            target_record["verification_status"] = _best_verification(
+                target_record["verification_status"], "statically-extracted")
+    if decision:
+        decision_id = _resolve_link(dictionary, decision)
+        decision_record = records.get(decision_id)
+        if not decision_record or decision_record["type"] != "decision":
+            raise ValueError(f"Not a decision record: {decision}")
+        key = (decision_id, "documents", record_id)
+        rels[key] = {
+            "id": f"rel:{_key(decision_id)}|documents|{_key(record_id)}",
+            "from": decision_id, "type": "documents", "to": record_id,
+            "description": _word_cap(f"documents {record['name']}", REL_DESC_CAP),
+            "evidence": [_evidence("decision-topic-link", "explicit link",
+                                   "unverified")],
+            "verification": "unverified",
+            "source_revision": revision,
+        }
+    dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
+    dictionary["relationships"] = sorted(rels.values(),
+                                         key=lambda item: (item["from"], item["type"],
+                                                           item["to"]))
+    if write:
+        _save(root, dictionary)
+    return record
+
+
+def record_decision(root, slug, title, status, summary, topic=None, supersedes=None,
+                    write=True):
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    if status not in ("proposed", "approved", "rejected", "superseded"):
+        raise ValueError("status must be proposed, approved, rejected or superseded")
+    revision = _bump(dictionary)
+    records = _index(dictionary)
+    record_id = rid("decision", _slug(slug))
+    record = records.get(record_id) or _record(
+        "decision", record_id, title, _slug(slug), summary, None,
+        None, None, "", "",
+        [_evidence("decision-record", "explicit decision record", "unverified")],
+        "unverified")
+    record.update({
+        "name": title, "description": _word_cap(summary, 300), "status": status,
+        "lifecycle_status": "active" if status != "superseded" else "superseded",
+        "updated_revision": revision,
+    })
+    record.setdefault("created_revision", revision)
+    records[record_id] = record
+    rels = {(item["from"], item["type"], item["to"]): item
+            for item in dictionary.get("relationships", [])}
+    if topic:
+        topic_id = _resolve_link(dictionary, topic)
+        rels[(record_id, "documents", topic_id)] = {
+            "id": f"rel:{_key(record_id)}|documents|{_key(topic_id)}",
+            "from": record_id, "type": "documents", "to": topic_id,
+            "description": _word_cap(f"documents {records[topic_id]['name']}",
+                                     REL_DESC_CAP),
+            "evidence": [_evidence("decision-topic-link", "explicit link",
+                                   "unverified")],
+            "verification": "unverified",
+            "source_revision": revision,
+        }
+    if supersedes:
+        old_id = _resolve_link(dictionary, supersedes)
+        old = records.get(old_id)
+        if not old or old["type"] != "decision":
+            raise ValueError(f"Not a decision record: {supersedes}")
+        old["lifecycle_status"] = "superseded"
+        old["superseded_by"] = record_id
+        old["updated_revision"] = revision
+        rels[(record_id, "supersedes", old_id)] = {
+            "id": f"rel:{_key(record_id)}|supersedes|{_key(old_id)}",
+            "from": record_id, "type": "supersedes", "to": old_id,
+            "description": _word_cap(f"supersedes {old['name']}", REL_DESC_CAP),
+            "evidence": [_evidence("decision-supersession", "explicit link",
+                                   "unverified")],
+            "verification": "unverified",
+            "source_revision": revision,
+        }
+    dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
+    dictionary["relationships"] = sorted(rels.values(),
+                                         key=lambda item: (item["from"], item["type"],
+                                                           item["to"]))
+    if write:
+        _save(root, dictionary)
+    return record
+
+
+def record_knowledge(root, record_type, slug, title, summary, links=None,
+                     status=None, write=True):
+    if record_type not in ("business_rule", "bug", "workflow", "verification"):
+        raise ValueError("type must be business_rule, bug, workflow or verification")
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    revision = _bump(dictionary)
+    records = _index(dictionary)
+    record_id = rid(record_type, _slug(slug))
+    record = records.get(record_id) or _record(
+        record_type, record_id, title, _slug(slug), summary, None, None, None,
+        "", "",
+        [_evidence("knowledge-record", "explicit knowledge record", "unverified")],
+        "unverified")
+    record.update({
+        "name": title, "description": _word_cap(summary, 300),
+        "updated_revision": revision,
+        "lifecycle_status": "active",
+    })
+    if status:
+        record["status"] = status
+    record.setdefault("created_revision", revision)
+    records[record_id] = record
+    rels = {(item["from"], item["type"], item["to"]): item
+            for item in dictionary.get("relationships", [])}
+    for link in links or []:
+        target_id = _resolve_link(dictionary, link)
+        relation = "verifies" if record_type == "verification" else "documents"
+        rels[(record_id, relation, target_id)] = {
+            "id": f"rel:{_key(record_id)}|{relation}|{_key(target_id)}",
+            "from": record_id, "type": relation, "to": target_id,
+            "description": _word_cap(f"{relation} {records[target_id]['name']}",
+                                     REL_DESC_CAP),
+            "evidence": [_evidence("knowledge-record", "explicit link",
+                                   "unverified")],
+            "verification": "unverified",
+            "verified_fingerprint": records[target_id].get("source_fingerprint"),
+            "source_revision": revision,
+        }
+    dictionary["records"] = sorted(records.values(), key=lambda item: item["id"])
+    dictionary["relationships"] = sorted(rels.values(),
+                                         key=lambda item: (item["from"], item["type"],
+                                                           item["to"]))
+    if write:
+        _save(root, dictionary)
+    return record
+
+
+def verify_links(root, topic, write=True):
+    root = _repo_root(root)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    records = _index(dictionary)
+    topic_id = rid("task", _slug(topic)) if f"task:{_slug(topic)}" in records else _resolve_link(dictionary, topic)
+    record = records.get(topic_id)
+    if not record or record["type"] != "task":
+        raise ValueError(f"Not a task record: {topic}")
+    revision = _bump(dictionary)
+    verified = 0
+    for rel in dictionary.get("relationships", []):
+        if rel["from"] != topic_id or rel["type"] != "documents":
+            continue
+        target = records.get(rel["to"])
+        if target:
+            rel["verified_fingerprint"] = target.get("source_fingerprint")
+            rel["verification"] = "unverified"
+            rel.pop("current_fingerprint", None)
+            verified += 1
+    record.pop("stale_links", None)
+    record["verification_status"] = "unverified"
+    record["updated_revision"] = revision
+    if write:
+        _save(root, dictionary)
+    return {"topic": topic_id, "reverified_links": verified, "revision": revision}
+
+
+# ---------------------------------------------------------------------------
+# validation
+# ---------------------------------------------------------------------------
+def validate(root, dictionary=None, check_source=True):
+    root = _repo_root(root)
+    dictionary = dictionary if dictionary is not None else load(root)
+    errors, warnings = [], []
+    if dictionary is None:
+        return {"ok": False, "errors": ["No knowledge dictionary; run knowledge build"],
+                "warnings": [], "records": 0, "relationships": 0}
+    if dictionary.get("schema") != KNOWLEDGE_SCHEMA:
+        errors.append("Invalid knowledge schema")
+    records = {record.get("id"): record for record in dictionary.get("records", [])}
+    if len(records) != len(dictionary.get("records", [])):
+        errors.append("Duplicate record IDs")
+    for record_id, record in records.items():
+        if not record_id or record_id != record.get("id"):
+            errors.append(f"Invalid record ID: {record_id}")
+            continue
+        if record.get("type") not in RECORD_TYPES:
+            errors.append(f"Invalid record type: {record_id}")
+        if record.get("verification_status") not in VERIFICATION_STATES:
+            errors.append(f"Invalid verification state: {record_id}")
+        if record.get("lifecycle_status") not in LIFECYCLE_STATES:
+            errors.append(f"Invalid lifecycle state: {record_id}")
+        parent = record.get("parent_id")
+        if parent and parent not in records:
+            errors.append(f"Dangling parent: {record_id}")
+        if parent == record_id:
+            errors.append(f"Self parent: {record_id}")
+        source = record.get("source")
+        if source:
+            start = source.get("start_line")
+            end = source.get("end_line")
+            if not isinstance(start, int) or not isinstance(end, int) or start < 1 or end < start:
+                errors.append(f"Invalid source range: {record_id}")
+    seen = set()
+    for rel in dictionary.get("relationships", []):
+        key = (rel.get("from"), rel.get("type"), rel.get("to"))
+        if rel.get("type") not in RELATION_TYPES:
+            errors.append(f"Invalid relationship type: {rel.get('id')}")
+        if rel.get("from") not in records or rel.get("to") not in records:
+            errors.append(f"Dangling relationship: {rel.get('id')}")
+        if rel.get("from") == rel.get("to"):
+            errors.append(f"Self relationship: {rel.get('id')}")
+        if key in seen:
+            errors.append(f"Duplicate relationship: {rel.get('id')}")
+        seen.add(key)
+        if rel.get("verification") == "needs-verification":
+            warnings.append(f"Relationship needs verification: {rel.get('id')}")
+    if check_source:
+        hashes = {}
+        for record in records.values():
+            if record.get("lifecycle_status") == "deleted":
+                continue
+            source = record.get("source")
+            if not source or not source.get("path") or source["path"] == ".":
+                continue
+            rel_path = source["path"]
+            path = root / rel_path
+            if not path.exists():
+                if record["type"] in ("file", "document"):
+                    warnings.append(f"Stale (deleted): {rel_path}")
+                continue
+            if rel_path not in hashes:
+                hashes[rel_path] = _sha256_file(path)
+            expected = record.get("source_fingerprint")
+            if expected and hashes[rel_path] != expected and record["type"] in (
+                    "file", "document", "class", "interface", "struct", "enum",
+                    "component", "function", "method", "property", "field",
+                    "parameter", "object", "namespace"):
+                warnings.append(f"Stale (source changed): {record['id']}")
+        for record in records.values():
+            if record.get("verification_status") == "needs-verification":
+                warnings.append(f"Knowledge needs verification: {record['id']}")
+    return {
+        "ok": not errors,
+        "errors": errors[:100],
+        "warnings": warnings[:100],
+        "records": len(records),
+        "relationships": len(dictionary.get("relationships", [])),
+        "revision": dictionary.get("revision"),
+        "schema": dictionary.get("schema"),
+        "record_counts": dictionary.get("diagnostics", {}).get("record_counts", {}),
+        "unresolved_relationships": dictionary.get("diagnostics", {}).get(
+            "unresolved_total", 0),
+    }
+
+
+# ---------------------------------------------------------------------------
+# CLI entry
+# ---------------------------------------------------------------------------
+def _summary(dictionary):
+    return {
+        "schema": dictionary.get("schema"),
+        "revision": dictionary.get("revision"),
+        "snapshot": dictionary.get("snapshot"),
+        "records": len(dictionary.get("records", [])),
+        "relationships": len(dictionary.get("relationships", [])),
+        "record_counts": dictionary.get("diagnostics", {}).get("record_counts", {}),
+        "relationship_counts": dictionary.get("diagnostics", {}).get(
+            "relationship_counts", {}),
+        "unresolved_total": dictionary.get("diagnostics", {}).get("unresolved_total", 0),
+        "reconciliation": dictionary.get("reconciliation", {}),
+        "path": str(KNOWLEDGE_DIR / DICTIONARY_NAME).replace("\\", "/"),
+    }
+
+
+def run(root, action, **options):
+    """Return ``(payload, exit_code)`` for the upi.py knowledge command."""
+    root = _repo_root(root)
+    if action == "build":
+        return _summary(build(root)), 0
+    if action == "refresh":
+        return _summary(refresh(root)), 0
+    if action == "finalize":
+        dictionary = refresh(root)
+        report = validate(root, dictionary)
+        payload = _summary(dictionary)
+        payload["validation"] = report
+        return payload, (2 if not report["ok"] else 3 if report["warnings"] else 0)
+    if action == "validate":
+        report = validate(root)
+        return report, (2 if not report["ok"] else 3 if report["warnings"] else 0)
+    dictionary = load(root)
+    if dictionary is None:
+        raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
+    if action == "search":
+        return {"results": search(
+            dictionary, query=options.get("query"), record_type=options.get("record_type"),
+            limit=int(options.get("limit") or 20),
+            include_deleted=bool(options.get("include_deleted")))}, 0
+    if action == "get":
+        return get(dictionary, options["record_id"]), 0
+    if action == "children":
+        return {"id": options["record_id"],
+                "children": children(dictionary, options["record_id"])}, 0
+    if action == "parents":
+        return {"id": options["record_id"],
+                "parents": parents(dictionary, options["record_id"])}, 0
+    if action == "relationships":
+        return {"id": options["record_id"],
+                "relationships": relationships(
+                    dictionary, options["record_id"],
+                    direction=options.get("direction") or "both",
+                    relation=options.get("relation"))}, 0
+    if action == "docs":
+        return {"id": options["record_id"],
+                "documents": related_docs(dictionary, options["record_id"])}, 0
+    if action == "location":
+        return location(dictionary, options["record_id"], root), 0
+    if action == "diagram":
+        text = diagram(dictionary, module=options.get("module"),
+                       max_nodes=int(options.get("limit") or 25))
+        if options.get("out"):
+            out = _safe_rel(root, options["out"])
+            target = root / out
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        return {"module": options.get("module"), "mermaid": text}, 0
+    if action == "record-report":
+        if not options.get("topic") or not options.get("path"):
+            raise ValueError("record-report requires --topic and --path")
+        record = record_report(
+            root, options["topic"], options.get("title") or options["topic"],
+            options["path"], summary=options.get("summary"),
+            links=options.get("links") or [], content=options.get("content"),
+            decision=options.get("decision"))
+        return _summary(load(root)) | {"record": record["id"]}, 0
+    if action == "record-decision":
+        if not options.get("topic"):
+            raise ValueError("record-decision requires --topic as the slug")
+        record = record_decision(
+            root, options["topic"], options.get("title") or options["topic"],
+            options.get("status") or "proposed", options.get("summary") or "",
+            topic=options.get("link"), supersedes=options.get("supersedes"))
+        return _summary(load(root)) | {"record": record["id"]}, 0
+    if action == "record":
+        if not options.get("record_type") or not options.get("topic"):
+            raise ValueError("record requires --type and --topic")
+        record = record_knowledge(
+            root, options["record_type"], options["topic"],
+            options.get("title") or options["topic"],
+            options.get("summary") or "", links=options.get("links"))
+        return _summary(load(root)) | {"record": record["id"]}, 0
+    if action == "verify":
+        if not options.get("topic"):
+            raise ValueError("verify requires --topic")
+        return verify_links(root, options["topic"]), 0
+    if action == "stats":
+        return _summary(dictionary), 0
+    raise ValueError(f"Unknown knowledge action: {action}")
+
+
+ACTIONS = ("build", "refresh", "finalize", "validate", "search", "get", "children",
+           "parents", "relationships", "docs", "location", "diagram", "record-report",
+           "record-decision", "record", "verify", "stats")

@@ -4273,17 +4273,52 @@ def validate(root,cfg,check_freshness=True):
                                   "coverage is complete or that execution paths are proven.")}
 
 
+_KNOWLEDGE = None
+
+
+def knowledge_module():
+    """Lazy-load the optional K1 knowledge dictionary module."""
+    global _KNOWLEDGE
+    if _KNOWLEDGE is None:
+        spec = importlib.util.spec_from_file_location(
+            "upi_knowledge", Path(__file__).with_name("knowledge.py"))
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Knowledge dictionary module is unavailable")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _KNOWLEDGE = module
+    return _KNOWLEDGE
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(prog="upi",description="Universal Project Intelligence — persistent architecture index and token-aware task router")
-    p.add_argument("command",choices=["init","refresh","route","validate","status","watch","explain"])
+    p.add_argument("command",choices=["init","refresh","route","validate","status","watch","explain","knowledge"])
     p.add_argument("--root",default=".",help="Repository root")
     p.add_argument("--task",help="Natural-language task for ROUTE")
-    p.add_argument("--module",help="Module for EXPLAIN")
+    p.add_argument("--module",help="Module for EXPLAIN or DIAGRAM")
     p.add_argument("--budget",type=int,default=16000,help="Illustrative total context token budget")
     p.add_argument("--max-files",type=int,default=30)
     p.add_argument("--interval",type=float,default=5.0,help="Watcher polling interval seconds")
     p.add_argument("--once",action="store_true",help="Watcher: one pass then exit")
     p.add_argument("--no-write",action="store_true",help="Router: do not save task report")
+    p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, search, get, children, parents, relationships, docs, location, diagram, record-report, record-decision, record, verify, stats)")
+    p.add_argument("--query",help="Knowledge search text")
+    p.add_argument("--id",dest="record_id",help="Knowledge record ID")
+    p.add_argument("--type",dest="record_type",help="Knowledge record type filter")
+    p.add_argument("--relation",help="Knowledge relationship type filter")
+    p.add_argument("--direction",default="both",choices=["in","out","both"],help="Relationship direction")
+    p.add_argument("--topic",help="Canonical topic slug or decision slug")
+    p.add_argument("--title",help="Knowledge record title")
+    p.add_argument("--path",help="Canonical report path")
+    p.add_argument("--summary",help="Knowledge record summary")
+    p.add_argument("--link",dest="links",action="append",default=[],help="Link a report or record to a file, symbol or record ID (repeatable)")
+    p.add_argument("--decision",help="Decision record ID to link to a report topic")
+    p.add_argument("--status",help="Decision status: proposed, approved, rejected, superseded")
+    p.add_argument("--supersedes",help="Decision record superseded by this decision")
+    p.add_argument("--content",help="Report markdown content written in place under docs/")
+    p.add_argument("--out",help="Diagram output path")
+    p.add_argument("--limit",type=int,help="Knowledge result limit")
+    p.add_argument("--all",dest="include_deleted",action="store_true",help="Include deleted records in search")
     args=p.parse_args(argv)
     try:
         root=repo_root(args.root)
@@ -4328,6 +4363,25 @@ def main(argv=None):
                 if args.once:
                     break
                 time.sleep(max(.5,args.interval))
+        elif args.command=="knowledge":
+            if not args.action:
+                p.error("--action is required for knowledge")
+            knowledge = knowledge_module()
+            # Index-affecting actions start from a fresh snapshot so the
+            # dictionary never describes a stale source tree.
+            if args.action in ("build","refresh","finalize"):
+                fresh(root,cfg)
+            payload, code = knowledge.run(
+                root, args.action, query=args.query, record_id=args.record_id,
+                record_type=args.record_type, relation=args.relation,
+                direction=args.direction, topic=args.topic, title=args.title,
+                path=args.path, summary=args.summary, links=args.links,
+                decision=args.decision, status=args.status,
+                supersedes=args.supersedes, content=args.content, out=args.out,
+                limit=args.limit, include_deleted=args.include_deleted,
+                module=args.module)
+            print(json.dumps(payload,ensure_ascii=True,indent=2))
+            return code
     except KeyboardInterrupt:
         return 0
     except (RuntimeError,ValueError,OSError, json.JSONDecodeError) as e:

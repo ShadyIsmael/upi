@@ -1,5 +1,19 @@
 # Changelog
 
+## K1 — Unified Knowledge Dictionary Foundation (2026-12-06)
+
+### Added
+- `knowledge.py`: `upi-knowledge/1` dictionary with stable IDs, typed records and
+  relationships over the existing snapshot index, plus reconciliation, tiered search,
+  class diagrams, engineering-memory records and validation.
+- `docs/UPI-KNOWLEDGE-ARCHITECTURE.md`: architecture, schema, query contract and evidence.
+- `tests/test_knowledge_k1.py`: 15 focused K1 tests.
+- `upi.py knowledge` command (build, refresh, finalize, validate, queries, recording).
+- Living-documentation governance (K1) in `AGENTS.md` Rule F and `SKILL.md`.
+
+### Verification
+- 195 tests passing (180 baseline + 15 K1). Knowledge validate and finalize exit 0.
+
 ## Phase 3.1 — Adaptive Routing Completion (2026-12-03)
 
 ### Added

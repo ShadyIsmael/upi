@@ -25,7 +25,7 @@ or when the engine is genuinely unavailable; in that case follow the fallback in
 ## Preconditions
 
 - Python 3.10+ is available, or invoke the Windows launcher `.\upi.ps1`, which probes interpreters and skips broken Microsoft Store aliases.
-- Engine files sit at the repository root in the canonical layout; the commands below assume it. If a consuming repository vendors the engine in another documented location, adjust the paths rather than copying files. Required: `upi.py`, `upi.ps1` (Windows), `execution_flow.py`, `execution_graph.py`; optional: `semantic_cs.py`, `semantic_ts.py`.
+- Engine files sit at the repository root in the canonical layout; the commands below assume it. If a consuming repository vendors the engine in another documented location, adjust the paths rather than copying files. Required: `upi.py`, `upi.ps1` (Windows), `execution_flow.py`, `execution_graph.py`; optional: `knowledge.py` (K1 knowledge dictionary), `semantic_cs.py`, `semantic_ts.py`.
 - Project configuration lives at `upi_config.json` (packaged default next to the engine; a project overrides at `tools/upi/upi_config.json`) with schema `config/upi_config.schema.json`. With no config the engine runs on neutral defaults and module routing is poor; add module aliases and path rules before trusting a route.
 - Optional capabilities: `tiktoken` (exact token counts), Node with the analysed app's local `typescript` (TypeScript semantics), .NET SDK with NuGet restore (C# semantics). Any of them may be missing; routing then degrades, it does not fail.
 - Indexing reads source only and writes only under `docs/architecture/`. No application data, database, or repository content leaves the machine.
@@ -115,6 +115,42 @@ without a re-route turns the budget into a formality and hides unread dependenci
 - No benchmark-derived shortcuts: never populate `critical_flows`, module aliases or thresholds to reproduce a known evaluation answer, and never cite an internal benchmark score as acceptance evidence. Use held-out tasks for real confidence.
 - Report token estimates as estimates. Projected source-reading tokens exclude instructions, tool output, model reasoning and follow-up turns.
 - A successful technical verification is not acceptance. Feature status is reported as `IMPLEMENTED — TECHNICALLY VERIFIED — PENDING PO UAT` until the Product Owner accepts it.
+
+## Knowledge dictionary (K1)
+
+Documentation is governed by the knowledge dictionary (K1), specified by the canonical architecture document
+`docs/UPI-KNOWLEDGE-ARCHITECTURE.md`. The dictionary lives at
+`docs/architecture/knowledge/DICTIONARY.json`; it is generated, never hand-edited.
+
+Before creating any report, search the dictionary for an existing canonical topic record and apply exactly
+one operation: **UPDATE** existing knowledge; **REPLACE** obsolete content inside the canonical record;
+**MERGE** overlapping records after preserving useful information; **CREATE** only when no suitable
+canonical record exists. Default rule: one topic, one active canonical record.
+
+- Never automatically delete historical audit evidence, sealed benchmark evidence, approved decision history
+  or mandatory compliance records. For existing duplicates, identify consolidation candidates only.
+- Use stable record IDs and explicit `supersedes` relationships instead of deleting or forking records.
+- Current source remains authoritative for implementation and approved decisions for intended behaviour;
+  reports guide discovery but never override verified source evidence.
+- When linked source changes, affected knowledge is marked `needs-verification`; superseded or historical
+  records are never ranked as current knowledge.
+
+| Artifact | Max words |
+|---|---|
+| Progress update | 50 |
+| Final task summary | 100 |
+| Canonical topic report | 300 |
+| File description | 30 |
+| Class description | 25 |
+| Method description | 20 |
+| Relationship description | 15 |
+
+Justified exceptions are allowed where technical or regulatory evidence requires more detail; never repeat
+information already available through dictionary relationships. Run
+`upi.py knowledge --root . --action finalize` before reporting completion; no external agent runs it
+automatically. Commands: `search`, `get`, `children`, `parents`, `relationships`, `docs`, `location`,
+`diagram`, `record-report`, `record-decision`, `record`, `refresh`, `finalize`, `validate`; options
+`--query`, `--id`, `--type`, `--topic`, `--path`, `--title`, `--summary`, `--link`, `--all`.
 
 ## Anti-patterns
 

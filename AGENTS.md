@@ -89,6 +89,50 @@ Use `Not run`, `No` or `Unknown` when evidence is missing. Never assert a result
 never cite a benchmark score as acceptance evidence, and never describe inferred or statically extracted
 relationships as runtime behaviour.
 
+## Rule F — Living documentation governance (K1)
+
+Documentation is a maintained knowledge system, not an append-only archive. Before creating any report,
+search the UPI knowledge dictionary for an existing canonical topic record and apply exactly one operation:
+
+- **UPDATE** the existing knowledge record with new verified facts.
+- **REPLACE** obsolete content inside the canonical record, preserving its record ID.
+- **MERGE** overlapping records after preserving every useful fact and link.
+- **CREATE** a new record only when no suitable canonical record exists.
+
+Default rule: one topic, one active canonical record. Never automatically delete historical audit evidence,
+sealed benchmark evidence, approved decision history or mandatory compliance records. For existing duplicate
+documents, identify consolidation candidates and report them; do not delete them during K1. Use stable record
+IDs and explicit `supersedes` relationships instead of deleting or forking records.
+
+Authority order is fixed: current source remains authoritative for implementation, approved decisions remain
+authoritative for intended behaviour, and reports guide discovery but never override verified source evidence.
+
+When linked source changes, affected knowledge is marked `needs-verification`; superseded or historical
+records are never ranked as current knowledge.
+
+Documentation limits (maximum words; justified exceptions allowed where technical or regulatory evidence
+requires more detail; do not repeat information already available through dictionary relationships):
+
+| Artifact | Max words |
+|---|---|
+| Progress update | 50 |
+| Final task summary | 100 |
+| Canonical topic report | 300 |
+| File description | 30 |
+| Class description | 25 |
+| Method description | 20 |
+| Relationship description | 15 |
+
+Before reporting task completion, run the knowledge validation and refresh operation:
+
+`.\upi.ps1 knowledge --root . --action finalize`
+
+Do not claim that external agents run it automatically. Query and maintain the dictionary through the
+existing CLI: `upi.py knowledge --root . --action` one of `search`, `get`, `children`, `parents`,
+`relationships`, `docs`, `location`, `diagram`, `record-report`, `record-decision`, `record`, `refresh`,
+`finalize`, `validate`, with the options `--query`, `--id`, `--type`, `--topic`, `--path`, `--title`,
+`--summary`, `--link` and `--all`.
+
 ## Quick command reference
 
 | Purpose | Command |
@@ -100,6 +144,7 @@ relationships as runtime behaviour.
 | Status (non-failing) | `.\upi.ps1 status --root .` |
 | One watcher pass | `.\upi.ps1 watch --root . --once` |
 | Module overview | `.\upi.ps1 explain --root . --module <name>` |
+| Knowledge query/validation | `.\upi.ps1 knowledge --root . --action search --query "<term>"` |
 
 On non-Windows hosts or with a working interpreter, replace `.\upi.ps1` with `python upi.py`. `validate`
 exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. `route` also accepts
@@ -113,6 +158,7 @@ exits 0 when consistent, 2 on errors, 3 on stale or warning conditions. `route` 
   upi.ps1                     Windows launcher; discovers a usable Python 3.10+ interpreter
   execution_flow.py           bounded execution-flow expansion over the dependency graph
   execution_graph.py          semantic merge, confidence tiers, snapshot indexes
+  knowledge.py                K1 knowledge dictionary: records, relationships, queries, validation
   semantic_cs.py              optional C# semantic provider bridge
   semantic_ts.py              optional TypeScript semantic provider bridge
   upi_config.json             neutral default configuration (packaged next to upi.py; a project overrides at tools/upi/upi_config.json)
