@@ -1,15 +1,18 @@
-# UPI Knowledge Architecture — K2 Knowledge Relationships & Query Efficiency
+# UPI Knowledge Architecture — K2.1 Incremental Maintenance & Storage Closure
 
-Status: **K2 — KNOWLEDGE RELATIONSHIPS & QUERY EFFICIENCY IMPLEMENTED — PENDING PO REVIEW**
+Status: **K2.1 — INCREMENTAL MAINTENANCE & STORAGE CLOSURE IMPLEMENTED — TECHNICALLY VERIFIED — PENDING PO UAT**
 Date: 2026-12-06
-Scope: K2 slice on the K1 canonical dictionary. K3 is not implemented; nothing is pushed or deployed;
-both application repositories were measured only through disposable read-only copies.
+Scope: K2.1 closure slice on the K1/K2 canonical dictionary. K3 is not implemented; nothing is
+pushed or deployed; both application repositories were measured only through disposable read-only copies.
 
 ## 1. Objective and boundary
 
 UPI maintains a lightweight, deterministic, evidence-based knowledge dictionary that an agent queries
-before reading source. K2 adds stable cross-revision identities, typed relationship intelligence,
-on-demand diagrams, paginated/ID-only queries and byte-range reads, while preserving K1 history.
+before reading source. K2 added stable cross-revision identities, typed relationship intelligence,
+on-demand diagrams, paginated/ID-only queries and byte-range reads. K2.1 makes dictionary updates
+genuinely incremental, shrinks the stored artifacts with a shared string table and a one-record-per-line
+wire form, adds a standalone search projection, and publishes atomically through a recovery journal.
+K1 history and every K2 capability are preserved.
 
 Authority order is unchanged: current source is authoritative for implementation, approved decisions
 are authoritative for intended behaviour, and reports guide discovery but never override source.
@@ -34,33 +37,37 @@ behaviour, benchmark answer or historical evidence was rewritten or deleted.
 
 No duplicated indexer, parser or benchmark code was written.
 
-## 4. Dictionary schema (`upi-knowledge/2`)
+## 4. Dictionary schema (`upi-knowledge/3`)
 
-Storage: `docs/architecture/knowledge/DICTIONARY.json` (one record/relationship per line, byte spans
-recorded in the sidecar) and `docs/architecture/knowledge/INDEX.json` (record offsets, children map,
-section spans, sha256, size, dictionary mtime, counts). Both are generated; never hand-edited.
+Storage is a compact wire form plus derived sidecars under `docs/architecture/knowledge/`:
 
-Record fields: `id`, `type`, `name`, `qualified_name`, `description`, `parent_id`,
-`source {path,start_line,end_line}`, `module`, `fingerprint`, `source_fingerprint`,
-`content_fingerprint`, `rename_fingerprint` (name-masked body hash), `evidence[]`,
-`verification_status`, `lifecycle_status`, `created_revision`, `updated_revision`, `aliases[]`, plus
-type fields (`signature`, `kind_raw`, `provider`, `fqname`, `overload_key`, `identity_ambiguous`,
-`topic`, `canonical_path`, `instance_kind`, `type_name`, `superseded_by`).
+| Artifact | Content |
+|---|---|
+| `DICTIONARY.json` | One interned record or relationship per line, in sorted order; shared `strings` and `evidence` tables; short relationship keys (`f,r,t,c,d,e,v,s`) |
+| `INDEX.json` | Record and relationship byte spans, children map, intern tables, counts, dictionary size/mtime/sha256 |
+| `SEARCH.jsonl` | Search projection, one `\x1f`-separated row per record (13 fields), independent of the dictionary |
+| `SEARCH.json` | Sidecar binding the projection to the dictionary stat and sha256 |
+| `UPDATE.json` | Publication journal: `applying` → `committed`/`failed`, base sha256, counters |
 
-Relationship fields: `id`, `from`, `type`, `to`, `category`, `description`, `evidence[]`,
-`verification`, `source_revision`, optional `relation_raw`, `verified_fingerprint`. Types: contains,
-imports, references, calls, implements, inherits, instantiates, depends-on, reads, writes, persists,
-registers, documents, modifies, verifies, resolves, supersedes. Categories: structure, reference,
-call, import, dependency, inheritance, instantiation, data, http, knowledge. Validation rejects an
-unknown category, and unmapped snapshot relations stay in `diagnostics.unresolved`, never guessed.
+Records keep the K2 field set: `id`, `type`, `name`, `qualified_name`, `description`, `parent_id`,
+`source`, `module`, `fingerprint`, `source_fingerprint`, `content_fingerprint`, `rename_fingerprint`,
+`evidence[]`, `verification_status`, `lifecycle_status`, `created_revision`, `updated_revision`,
+`aliases[]`, type fields, and `identity_ambiguous`. Relationships keep `id`, `from`, `type`, `to`,
+`category`, `description`, `evidence[]`, `verification`, `source_revision`, `relation_raw`,
+`verified_fingerprint`. Types and categories are unchanged: contains, imports, references, calls,
+implements, inherits, instantiates, depends-on, reads, writes, persists, registers, documents,
+modifies, verifies, resolves, supersedes across structure, reference, call, import, dependency,
+inheritance, instantiation, data, http and knowledge categories. Validation rejects an unknown
+category, and unmapped snapshot relations stay in `diagnostics.unresolved`, never guessed.
 
-Verification vocabulary: `compiler-confirmed`, `statically-extracted`, `inferred`,
-`needs-verification`, `unverified`. Provider confidence `compiler-resolved` maps to
-`compiler-confirmed`; `CALLS_FUNCTION`/`IMPORTS_SYMBOL` map to `calls`/`imports`.
+Records and relationships keep every K2 field. Interning removes repeated paths, qualified names and
+evidence objects; unchanged bodies are copied byte-for-byte from the previous file during an
+incremental save, so a stable record is byte-identical across revisions. Publication is ordered
+journal → dictionary (write `.tmp`, `os.replace`) → search projection → index; any reader that finds a
+mismatched stat or sha256 falls back to the dictionary file, and `validate` re-checks the stored sha256.
 
 Small reads never parse the whole dictionary. `get`/`children`/`parents`/`location` read one record
-span from the dictionary file (about 10 KB peak); the sidecar is trusted only when the dictionary
-size and mtime match, and `validate` independently re-checks the stored sha256.
+span; `search` reads only `SEARCH.jsonl` (about 25 MB at PMO scale) and never loads the dictionary.
 
 ## 5. Stable identity
 
@@ -112,32 +119,65 @@ upi.py knowledge --root . --action <action> [options]
 
 Ranking is deterministic tiers: active knowledge records first, active source records next,
 superseded/archived/deleted last with `historical` flags; stale or superseded knowledge never displaces
-active source evidence. Diagrams are rendered on demand and never persisted automatically; use `--out`
+active source evidence. `search` scores the `SEARCH.jsonl` projection directly and reproduces the
+in-memory ranking exactly; it falls back to the record path only when the projection or its sidecar is
+missing or stale. Diagrams are rendered on demand and never persisted automatically; use `--out`
 explicitly. No LLM, network service or external database participates.
 
 ## 8. Incremental maintenance
 
-`refresh` rebuilds derived records from the refreshed snapshot and reconciles against the previous
-revision using record-level fingerprints: unchanged elements keep identity and revision, changed
-elements update only changed fields, renames/relocations keep IDs, removed endpoints drop edges and
-mark dependent knowledge `needs-verification`. Reconciliation reports `renamed_symbols`,
-`relocated_symbols`, `ambiguous_identity`, `remapped`, `removed_source_records`,
-`invalidated_relationships` and `legacy_migrated`. Historical evidence is never deleted; deleted
-documents keep `lifecycle_status=deleted`.
+`refresh` first computes an explicit plan against the previous dictionary and the refreshed snapshot.
+Affected files are those whose snapshot `sha256` differs from the previous file record's
+`source_fingerprint`, plus removed paths. When the plan is `incremental`:
 
-## 9. Verification (K2)
+- Every record of an unaffected file is seeded from the previous revision, so its ID, aliases,
+  fingerprints, verification and creation revision survive untouched.
+- Every non-knowledge relationship whose endpoints touch only unaffected paths is seeded by reference;
+  only relationships around changed files are re-derived.
+- Extraction loops (`_symbols`, `_members`, `_objects`, `_inheritance`, `_graph_relationships`,
+  containment) skip unaffected paths; reconciliation still checks renames, relocations, deletions,
+  persistent-knowledge carry-over and dangling endpoints across the whole record set.
+- After reconciliation the exact dirty record and dirty relationship sets are computed by dict
+  equality; the writer copies every other body byte-for-byte from the previous file and rewrites the
+  search projection only when a record changed.
+- `_key` memoises URL quoting, and the semantic-input digest keeps one digest per source file, so an
+  ordinary edit invalidates only its own file's semantic inputs.
+
+A full rebuild is used only with a recorded reason: `no-previous-dictionary`, `schema-migration`,
+`interrupted-update` (journal not `committed`), `change-scope` (>500 changed files or more than a
+quarter of the tree), `semantic-input-changed` (previous dictionary predates per-file digests),
+`semantic-input-drift` (unaffected files' compiler evidence moved, e.g. after a build-config change),
+and `explicit-snapshot` (a caller-supplied snapshot cannot be proven compatible). The plan and its
+counts are published in `diagnostics.incremental`.
+
+Reconciliation still reports `renamed_symbols`, `relocated_symbols`, `ambiguous_identity`, `remapped`,
+`removed_source_records`, `invalidated_relationships` and `legacy_migrated`. Historical evidence is
+never deleted; removed source records are recorded in `history`; deleted documents keep
+`lifecycle_status=deleted`; linked knowledge whose source changed or vanished is marked
+`needs-verification`.
+
+## 9. Verification (K2.1)
 
 ```text
-python -m unittest discover -s tests -p "test_*.py"   -> Ran 211 tests, OK
-python upi.py knowledge --root . --action finalize    -> exit 0 (1,464 records, 3,085 relationships,
-                                                         0 errors, 0 warnings, 0 dangling)
+python -m unittest discover -s tests -p "test_*.py"        -> (full suite; see below)
+python -m unittest discover -s tests -p "test_knowledge*.py" -> 42 tests, OK
+python upi.py knowledge --root . --action finalize         -> exit per dictionary state
 ```
 
-`tests/test_knowledge_k2.py` (16 tests) covers overload IDs, content-based rename, ambiguous rename
-marking, direction/category/verification filters, traverse depth, impact, HTTP edges, module
-dependency aggregation, pagination/ID-only/field projection, fast-path equivalence, CLI dispatch,
-all five diagram kinds, single-file incremental update, sidecar tamper detection and legacy
-`upi-knowledge/1` migration. The 15 K1 tests still pass.
+`tests/test_knowledge_k21.py` (11 tests) covers: single-file update staying incremental with stable
+IDs and untouched `updated_revision` on unaffected records; a no-op refresh producing exactly zero
+dirty records and relationships; byte-identical reuse of unchanged record bodies; symbol rename and
+file deletion keeping identity with zero dangling relationships; incremental result equal to a clean
+full rebuild (same IDs, core fields and relationship triples); journal interruption forcing a full
+rebuild; semantic drift outside changed files forcing a full rebuild; semantic change inside the
+changed file staying incremental; fast search parity with dictionary search; projection invalidation
+after republish. The 15 K1 and 16 K2 tests still pass unchanged.
+
+On the FOPX PM copy (1,942 files, 55k+ records, 157k+ relationships) the incremental result was
+compared with a clean full rebuild after two real C# edits (a new method and a new static factory):
+0 records only in one side, 0 record-field differences across nine identity/content fields, 0
+relationship differences, `validate` 0 errors. Identity was preserved for every pre-existing record:
+0 IDs dropped, 3 new IDs corresponding exactly to the two added symbols and one parameter.
 
 Semantic ingestion was verified against real analyzers, not fixtures alone: the C# provider produced
 63 compiler-confirmed records and 247 compiler edges on this repository; the TypeScript provider ran
@@ -146,43 +186,49 @@ interface/class/component records and imports/calls edges.
 
 ## 10. Measurements
 
-Repository (75 indexed files; K1 comparison in parentheses):
+Repository (76 indexed files, 1,513 records / 3,154 relationships):
 
-| Measure | K2 | K1 |
+| Measure | K2.1 |
+|---|---|
+| No-op `build` + reconcile + write | 0.92 s |
+| `knowledge --action finalize` (no-op refresh + validate) | 2.60 s |
+| Search, 10 results (projection) | 15.9 ms median / 19.3 ms P95 |
+| `get` by ID (span read) | 1.30 ms median / 2.16 ms P95 |
+| Search payload (10 results) | 4.6 KB |
+| `get` payload | 1.1 KB |
+| Unchanged-refresh identity | 100% (dirty records/relationships 0) |
+
+FOPX PM disposable copy (1,942 files, 55,477 records, 157,708 relationships after the two test edits;
+K2 baseline in parentheses). Timings exclude semantic-provider execution:
+
+| Measure | K2.1 | K2 |
 |---|---|---|
-| Records / relationships | 1,464 / 3,085 | 1,396 / 2,946 |
-| Dictionary + index | 3,201,296 B + 237,990 B | 3.6 MB (dictionary) |
-| Build + reconcile + write | ~0.6 s | 0.61 s |
-| Search, 10 results | 13.4 ms median / 16.8 ms P95 | 3.3 ms |
-| `get` by ID | 0.51 ms / 9.8 KB peak | 0.19 ms |
-| `children` / `parents` / `location` | 2.2 / 2.2 / 2.2 ms | 0.3 ms (`children`) |
-| `traverse` depth 3 / `impact` | 1.6 / 3.7 ms | n/a |
-| Search context | 4.9 KB | 5.99 KB |
-| Unchanged-refresh identity | 100% | 100% |
+| Dictionary `DICTIONARY.json` | 84.3 MB | 182.1 MB |
+| Index `INDEX.json` | 32.3 MB | 18.4 MB |
+| Search projection + sidecar | 25.4 MB | — |
+| Knowledge artifacts total | 142.0 MB | 200.5 MB |
+| Full rebuild (explicit snapshot, no previous) | 31.8 s | 81 s |
+| **Single-file update (incremental)** | **20.1 s** | 90.4 s (full rebuild) |
+| No-op update (incremental, 0 affected) | 26.5 s | — |
+| Update phase split (single file) | snapshot 2.4 s, previous load 4.8 s, plan 0.5 s, assemble+reconcile 5.8 s, index view 0.6 s, serialize 2.2 s, remainder (journal, write, search, index, sha256) 3.8 s | — |
+| Peak working set during an incremental update | 1.2 GB | 630 MB (full load) |
+| Warm in-process search (projection) | 0.33–0.59 s | 1.0 s |
+| One-shot CLI search | 0.86–0.97 s | 10.3 s |
+| `get` by ID (span read, warm) | 1.2 ms | 0.21 ms |
+| Search context (10 results) | 6.1 KB | 6.2 KB |
+| `get` context | 1.4 KB | — |
+| Incremental vs clean full rebuild | 0 record/relationship differences | n/a |
+| Identity dropped / added | 0 / 3 (the two edited symbols + parameter) | 0 / 0 |
+| Dangling relationships | 0 | 0 |
+| Validate | 0 errors, warnings capped at 100 | 0 errors |
 
-Scale copies (both application repositories were copied; originals untouched):
-
-| Measure | FOPX PM (1,942 files) | Strategic Game (187 files) |
-|---|---|---|
-| Records / relationships | 55,474 / 157,704 | 5,996 / 10,817 |
-| Dictionary / index | 182.1 MB / 18.4 MB | 16.3 MB / 2.1 MB |
-| Build (cold) | 81 s | 8.6 s |
-| Full load / query load | 6.5 s / 6.3 s (630 MB peak) | 454 ms / 841 ms |
-| `get` / `children` | 0.21 / 0.59 ms | 0.6 / 0.65 ms |
-| `relationships` / `traverse` / `impact` (in-process) | 262 / 568 / 1,125 ms | 22 / 38 / 78 ms |
-| Search (in-process) | 1.0 s | 87 ms |
-| CLI search / `get` / `traverse` (warm) | 10.3 s / 1.16 s / 14.2 s | 1.5 s / 0.81 s / 1.8 s |
-| Context size | 6.2 KB | 5.8 KB |
-| Single-file touch → refresh | 90.4 s (full rebuild) | 7.9 s (full rebuild) |
-| Identity retained / renamed / dangling | 100% / 0 / 0 | 100% / 0 / 0 |
-| Validate | 0 errors, warnings capped at 100 | 0 errors, 34 warnings |
-
-K1 baseline comparison on the same snapshots: Strategic Game K1 assembled 5,926 records / 9,626
-relationships / 14.07 MB in 7.69 s, versus K2 5,996 / 10,817 / 16.32 MB in 4.67 s. The K1 baseline
-did not complete one assemble on the FOPX PM snapshot inside a ten-minute observation window
-(quadratic parent resolution); K2 completes it in 81 s. K2 stores more per record on purpose
-(name-free fingerprints, content fingerprints, categories); its build is faster because parent
-resolution, per-path candidate lists and line/text caches are now indexed.
+Two suggested targets are **not met** at PMO scale and are reported as such: the single-file update
+takes 20.1 s against the suggested ≤5 s, and warm search takes 0.3–0.6 s in-process (0.9 s one-shot
+CLI) against the suggested ≤100 ms. Both are limited by linear passes over 55k records / 157k
+relationships and a linear search projection; the fixes (per-record adjacency and an inverted token
+sidecar) are K3 scope. Storage reduced by 54% for the dictionary and 29% for the artifacts as a whole.
+The earlier K2 comparison notes (K1 assemble vs K2 on Strategic Game, FOPX PM) remain valid for the
+K1→K2 generation and are not restated here.
 
 ## 11. Living documentation governance
 
@@ -199,18 +245,22 @@ Consolidation candidates stay identified and **not deleted**: the Phase 3 report
 
 ## 12. Limitations and next scope
 
-- Search scans records linearly: 13 ms on this repository, 1 s at 55k records. An inverted token
-  sidecar is the K3 candidate; no adaptive ranking is planned.
-- `relationships`/`traverse`/`impact` load the full relationship set (not the whole dictionary); a
-  per-record adjacency sidecar would remove the multi-second CLI cost at 157k edges.
-- `refresh` re-derives every record before reconciling (`90 s` at PMO scale). Identity and
-  relationships are incremental; extraction is not yet partial.
-- The dictionary repeats long paths in IDs, qualified names and sources; safe de-duplication would
-  reduce the 182 MB PMO dictionary.
+- Search stays linear over the projection: 0.33–0.59 s in-process and 0.86–0.97 s one-shot at 55k
+  records, against the suggested ≤100 ms. It no longer loads the dictionary, but an inverted token
+  sidecar is still required and is K3 scope.
+- The single-file update still pays a full previous-dictionary load + parse (≈4.8 s), a full reconcile
+  (≈5.8 s inside assemble), and a full index rebuild; 20.1 s at PMO scale against the suggested ≤5 s.
+  Incremental parsing of only the affected bodies and an incremental index are K3 candidates.
+- `relationships`/`traverse`/`impact` load the full relationship set; a per-record adjacency sidecar
+  would remove the multi-second CLI cost at 157k edges.
+- Incremental updates need memory for the previous dictionary, the new dictionary and the serialized
+  buffer at once: 1.2 GB peak working set on the PMO copy.
+- The index sidecar grew to 32.3 MB because it carries both span tables and the intern tables; span
+  tables are reused verbatim for unchanged bodies but not yet delta-written.
 - Heuristic declarations remain `inferred`; TypeScript semantics require the consuming app's local
   `typescript`; unresolved semantic facts and ambiguity are surfaced, not hidden.
 - Field extraction is conservative; locals are filtered but completeness is unproven.
 - `finalize` remains manual by policy; no background daemon or agent integration is claimed.
 
-Next scope (not implemented): K3 partial extraction and adjacency search indexes, dictionary
-path de-duplication, deeper TypeScript ingestion, and consolidation execution under PO approval.
+Next scope (not implemented): K3 partial extraction, inverted search index and adjacency indexes,
+incremental index deltas, deeper TypeScript ingestion, and consolidation execution under PO approval.

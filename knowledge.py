@@ -32,12 +32,15 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
 
-KNOWLEDGE_SCHEMA = "upi-knowledge/2"
-LEGACY_SCHEMAS = ("upi-knowledge/1",)
+KNOWLEDGE_SCHEMA = "upi-knowledge/3"
+LEGACY_SCHEMAS = ("upi-knowledge/2", "upi-knowledge/1")
 KNOWLEDGE_DIR = Path("docs") / "architecture" / "knowledge"
 DICTIONARY_NAME = "DICTIONARY.json"
 INDEX_NAME = "INDEX.json"
-INDEX_SCHEMA = "upi-knowledge-index/1"
+SEARCH_NAME = "SEARCH.jsonl"
+SEARCH_META_NAME = "SEARCH.json"
+JOURNAL_NAME = "UPDATE.json"
+INDEX_SCHEMA = "upi-knowledge-index/2"
 
 RECORD_TYPES = (
     "repository", "module", "folder", "file", "namespace", "class", "interface",
@@ -173,8 +176,34 @@ def _slug(value):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "topic"
 
 
+_KEY_CACHE = {}
+_KEY_SAFE = re.compile(r"[A-Za-z0-9/._#~:@-]+")
+
+
 def _key(value):
-    return quote(str(value).replace("\\", "/").strip(), safe="/._#~:@")
+    text = str(value)
+    cached = _KEY_CACHE.get(text)
+    if cached is None:
+        if _KEY_SAFE.fullmatch(text):
+            cached = text
+        else:
+            cached = quote(text.replace("\\", "/").strip(), safe="/._#~:@")
+        if len(_KEY_CACHE) < 300000:
+            _KEY_CACHE[text] = cached
+    return cached
+
+
+_BASENAME_CACHE = {}
+
+
+def _basename(path):
+    """Basename cache: pathlib parsing dominated large builds."""
+    name = _BASENAME_CACHE.get(path)
+    if name is None:
+        name = Path(path).name
+        if len(_BASENAME_CACHE) < 200000:
+            _BASENAME_CACHE[path] = name
+    return name
 
 
 def rid(record_type, key):
@@ -217,7 +246,7 @@ def _record(record_type, record_id, name, qualified_name, description, parent_id
         "aliases": [],
     }
     record.update(extra)
-    return record
+    return _normalise_record(record)
 
 
 def _evidence(kind, detail, confidence):
@@ -260,7 +289,7 @@ def _name_pattern(name):
     pattern = _NAME_PATTERNS.get(name)
     if pattern is None:
         pattern = re.compile(rf"(?<![\w$]){re.escape(str(name))}(?![\w$])")
-        if len(_NAME_PATTERNS) < 4096:
+        if len(_NAME_PATTERNS) < 100000:
             _NAME_PATTERNS[name] = pattern
     return pattern
 
@@ -326,9 +355,25 @@ def _compact_record(record):
     return compact
 
 
+OPTIONAL_RECORD_FIELDS = (
+    "signature", "kind_raw", "provider", "fqname", "overload_key", "topic",
+    "canonical_path", "instance_kind", "type_name", "status", "superseded_by",
+    "namespace", "rename_fingerprint", "current_fingerprint",
+    "content_fingerprint",
+)
+
+
 def _normalise_record(record):
+    """Give every record the same optional-field shape.
+
+    The wire form drops absent optional fields; restoring the same defaults on
+    both sides keeps an unchanged record byte-comparable across revisions.
+    """
     record.setdefault("aliases", [])
     record.setdefault("evidence", [])
+    for key in OPTIONAL_RECORD_FIELDS:
+        record.setdefault(key, None)
+    record.setdefault("identity_ambiguous", False)
     return record
 
 
@@ -411,51 +456,282 @@ def index_path(root):
     return Path(root) / KNOWLEDGE_DIR / INDEX_NAME
 
 
+def search_path(root):
+    return Path(root) / KNOWLEDGE_DIR / SEARCH_NAME
+
+
+def journal_path(root):
+    return Path(root) / KNOWLEDGE_DIR / JOURNAL_NAME
+
+
 def load(root):
-    return _normalise_dictionary(_read_json(dictionary_path(root)))
+    """Load the dictionary, expanding the schema-3 wire form when present."""
+    raw = _read_json(dictionary_path(root))
+    if not isinstance(raw, dict):
+        return raw
+    records_raw = raw.get("records") or []
+    wire = (raw.get("schema") == KNOWLEDGE_SCHEMA
+            or (records_raw and isinstance(records_raw[0], dict)
+                and isinstance(records_raw[0].get("id"), int)))
+    if wire:
+        strings = raw.get("strings") or []
+        evidence = raw.get("evidence") or []
+        raw["records"] = [_expand_record(row, strings, evidence)
+                          for row in records_raw]
+        raw["relationships"] = [_expand_relationship(row, strings, evidence)
+                                for row in raw.get("relationships", [])]
+        raw.pop("strings", None)
+        raw.pop("evidence", None)
+        return raw
+    return _normalise_dictionary(raw)
 
 
-def _serialize_dictionary(dictionary):
-    """Serialise with one record/relationship per line and byte offsets.
+def _relationship_id(from_id, rel_type, to_id):
+    return f"rel:{_key(from_id)}|{rel_type}|{_key(to_id)}"
 
-    The format stays a single valid JSON document; offsets let small queries
-    read one record instead of parsing the whole dictionary.
+
+def _evidence_key(item):
+    if isinstance(item, dict) and len(item) == 3:
+        return (item.get("kind"), item.get("detail"), item.get("confidence"))
+    return json.dumps(item, sort_keys=True, separators=(",", ":"))
+
+
+class _Interner:
+    """Append-only string/evidence tables with stable references.
+
+    Stability matters: unchanged records and relationships keep their wire
+    bytes across revisions, so an incremental save can copy them verbatim.
+    """
+
+    def __init__(self, strings=None, evidence=None):
+        self.strings = list(strings or [])
+        self.evidence = list(evidence or [])
+        self._smap = {value: index for index, value in enumerate(self.strings)}
+        self._emap = {_evidence_key(item): index
+                      for index, item in enumerate(self.evidence)}
+
+    def ref(self, value):
+        value = str(value)
+        ref = self._smap.get(value)
+        if ref is None:
+            ref = len(self.strings)
+            self.strings.append(value)
+            self._smap[value] = ref
+        return ref
+
+    def ev(self, item):
+        key = _evidence_key(item)
+        ref = self._emap.get(key)
+        if ref is None:
+            ref = len(self.evidence)
+            self.evidence.append(item)
+            self._emap[key] = ref
+        return ref
+
+
+def _wire_record(record, intern):
+    row = {}
+    for key, value in _compact_record(record).items():
+        if key == "id":
+            row["id"] = intern.ref(value)
+        elif key == "parent_id" and value:
+            row["parent_id"] = intern.ref(value)
+        elif key == "source" and value:
+            row["source"] = [intern.ref(value.get("path") or ""),
+                             int(value.get("start_line") or 1),
+                             int(value.get("end_line") or 1)]
+        elif key == "evidence" and value:
+            row["evidence"] = [intern.ev(item) for item in value]
+        else:
+            row[key] = value
+    return row
+
+
+def _wire_relationship(rel, intern):
+    row = {"f": intern.ref(rel["from"]), "r": rel["type"],
+           "t": intern.ref(rel["to"])}
+    verification = rel.get("verification")
+    if verification:
+        row["v"] = verification
+    if rel.get("category"):
+        row["c"] = rel["category"]
+    if rel.get("description"):
+        row["d"] = rel["description"]
+    if rel.get("evidence"):
+        row["e"] = [intern.ev(item) for item in rel["evidence"]]
+    if rel.get("source_revision"):
+        row["s"] = rel["source_revision"]
+    if rel.get("relation_raw"):
+        row["rr"] = rel["relation_raw"]
+    if rel.get("verified_fingerprint"):
+        row["vf"] = rel["verified_fingerprint"]
+    if rel.get("current_fingerprint"):
+        row["cf"] = rel["current_fingerprint"]
+    return row
+
+
+def _expand_record(row, strings, evidence):
+    if not isinstance(row, dict):
+        return row
+    record = dict(row)
+    record_id = row.get("id")
+    if isinstance(record_id, int):
+        record["id"] = strings[record_id]
+    parent = row.get("parent_id")
+    if isinstance(parent, int):
+        record["parent_id"] = strings[parent]
+    source = row.get("source")
+    if isinstance(source, list) and len(source) == 3:
+        record["source"] = {"path": strings[source[0]],
+                            "start_line": source[1], "end_line": source[2]}
+    refs = row.get("evidence")
+    if isinstance(refs, list) and all(isinstance(item, int) for item in refs):
+        record["evidence"] = [evidence[item] for item in refs]
+    return _normalise_record(record)
+
+
+def _expand_relationship(row, strings, evidence):
+    if not isinstance(row, dict) or "f" not in row:
+        return row
+    from_id = strings[row["f"]] if isinstance(row["f"], int) else row["f"]
+    to_id = strings[row["t"]] if isinstance(row["t"], int) else row["t"]
+    rel = {"id": _relationship_id(from_id, row.get("r"), to_id),
+           "from": from_id, "type": row.get("r"), "to": to_id,
+           "category": row.get("c") or _relation_category(row.get("r")),
+           "description": row.get("d") or "",
+           "evidence": [evidence[item] for item in row.get("e") or []],
+           "verification": row.get("v") or "unverified",
+           "source_revision": row.get("s") or 0}
+    if row.get("rr"):
+        rel["relation_raw"] = row["rr"]
+    if row.get("vf"):
+        rel["verified_fingerprint"] = row["vf"]
+    if row.get("cf"):
+        rel["current_fingerprint"] = row["cf"]
+    return rel
+
+
+def _serialize_dictionary(dictionary, previous=None, dirty_records=None,
+                          dirty_relationships=None):
+    """Serialise the schema-3 wire form with one record/relationship per line.
+
+    Strings and evidence objects are interned into shared tables and
+    relationship IDs are derived from their endpoints. When a trustworthy
+    previous index is supplied, bodies of unchanged records and relationships
+    are copied byte-for-byte instead of being re-serialised.
     """
     records = dictionary.get("records", []) or []
+    if any(records[index - 1]["id"] > records[index]["id"]
+           for index in range(1, len(records))):
+        records = sorted(records, key=lambda row: row["id"])
     relationships = dictionary.get("relationships", []) or []
+    if any((relationships[index - 1]["from"], relationships[index - 1]["type"],
+            relationships[index - 1]["to"])
+           > (relationships[index]["from"], relationships[index]["type"],
+              relationships[index]["to"])
+           for index in range(1, len(relationships))):
+        relationships = sorted(relationships,
+                               key=lambda rel: (rel["from"], rel["type"], rel["to"]))
     rest = {key: value for key, value in dictionary.items()
-            if key not in ("records", "relationships")}
+            if key not in ("records", "relationships", "strings", "evidence")}
+    previous = previous or {}
+    previous_index = previous.get("index") or {}
+    reader = previous.get("reader")
+    record_offsets_old = previous_index.get("record_offsets") or {}
+    rel_offsets_old = previous_index.get("relationship_offsets") or []
+    previous_relationships = previous.get("relationships") or []
+    old_rel_spans = {}
+    if reader is not None and len(rel_offsets_old) == len(previous_relationships):
+        for rel, span in zip(previous_relationships, rel_offsets_old):
+            if isinstance(span, list) and len(span) == 2:
+                old_rel_spans[(rel["from"], rel["type"], rel["to"])] = span
+    # One read of the previous file beats 200k individual seeks: at PMO scale
+    # per-span open/seek/read dominated the update.
+    previous_bytes = None
+    if reader is not None:
+        try:
+            previous_bytes = reader.read_all()
+        except OSError:
+            previous_bytes = None
+    dirty_records = dirty_records or set()
+    dirty_relationships = dirty_relationships or set()
+    intern = _Interner(previous_index.get("strings"),
+                       previous_index.get("evidence"))
     chunks = []
     cursor = [0]
     offsets = {}
+    relationship_offsets = []
     bounds = {}
 
-    def add(text):
-        data = text.encode("utf-8")
+    def add(data):
+        if isinstance(data, str):
+            data = data.encode("utf-8")
         chunks.append(data)
         cursor[0] += len(data)
 
+    def body_for(rows, key, row_index, span):
+        if span is not None and previous_bytes is not None:
+            start, size = span
+            chunk = previous_bytes[start:start + size]
+            if len(chunk) == size:
+                return chunk
+        if key == "records":
+            payload = _wire_record(rows[row_index], intern)
+        else:
+            payload = _wire_relationship(rows[row_index], intern)
+        return json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                          separators=(",", ":")).encode("utf-8")
+
+    # Materialise every body before rendering the tables: interning continues
+    # while bodies are produced, so the tables are only complete afterwards.
+    record_bodies = []
+    for row in records:
+        row_id = row["id"]
+        reuse = None if row_id in dirty_records else record_offsets_old.get(row_id)
+        record_bodies.append(body_for(records, "records", len(record_bodies), reuse))
+    rel_bodies = []
+    for row in relationships:
+        rel_key = (row["from"], row["type"], row["to"])
+        reuse = None if rel_key in dirty_relationships else old_rel_spans.get(rel_key)
+        rel_bodies.append(body_for(relationships, "relationships",
+                                   len(rel_bodies), reuse))
+
     add("{\n")
-    keys = sorted(set(rest) | {"records", "relationships"})
+    keys = sorted(set(rest) | {"records", "relationships", "strings", "evidence"})
     for position, key in enumerate(keys):
         tail = "," if position + 1 < len(keys) else ""
+        if key == "strings":
+            value = json.dumps(intern.strings, ensure_ascii=False,
+                               separators=(",", ":"))
+            add(f'  "{key}": {value}{tail}\n')
+            continue
+        if key == "evidence":
+            value = json.dumps(intern.evidence, sort_keys=True, ensure_ascii=False,
+                               separators=(",", ":"))
+            add(f'  "{key}": {value}{tail}\n')
+            continue
         if key in ("records", "relationships"):
             rows = records if key == "records" else relationships
+            bodies = record_bodies if key == "records" else rel_bodies
             add(f'  "{key}": ')
             start = cursor[0]
             add("[\n")
+            position = cursor[0]
+            lines = []
+            last = len(rows) - 1
             for row_index, row in enumerate(rows):
-                body = json.dumps(_compact_record(row), sort_keys=True,
-                                  ensure_ascii=False, separators=(",", ":"))
-                line = "    " + body
-                if row_index + 1 < len(rows):
-                    line += ","
-                start_of_body = cursor[0] + 4
-                add(line)
+                body = bodies[row_index]
                 if key == "records":
-                    offsets[row["id"]] = [start_of_body, len(body.encode("utf-8"))]
-                if row_index + 1 < len(rows):
-                    add("\n")
+                    offsets[row["id"]] = [position + 4, len(body)]
+                else:
+                    relationship_offsets.append([position + 4, len(body)])
+                if row_index == last:
+                    lines.append(b"    " + body)
+                    position += 4 + len(body)
+                else:
+                    lines.append(b"    " + body + b",")
+                    position += 6 + len(body)
+            add(b"\n".join(lines))
             add("\n  ]")
             bounds[key] = [start, cursor[0]]
             add(tail + "\n")
@@ -464,7 +740,9 @@ def _serialize_dictionary(dictionary):
                            separators=(",", ":"))
         add(f'  "{key}": {value}{tail}\n')
     add("}\n")
-    return b"".join(chunks), offsets, bounds
+    extras = {"strings": intern.strings, "evidence": intern.evidence,
+              "relationship_offsets": relationship_offsets}
+    return b"".join(chunks), offsets, bounds, extras
 
 
 def _children_index(records):
@@ -478,16 +756,98 @@ def _children_index(records):
     return children_map
 
 
-def _save(root, dictionary):
-    for rel in dictionary.get("relationships", []) or []:
-        rel.setdefault("category", _relation_category(
-            rel.get("type"), rel.get("relation_raw")))
-    data, offsets, bounds = _serialize_dictionary(dictionary)
-    path = dictionary_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _search_line(record):
+    source = record.get("source") or {}
+    fields = (
+        record["id"], record["type"], record["name"],
+        record.get("qualified_name") or "",
+        record.get("description") or "",
+        " ".join(record.get("aliases") or []),
+        record["lifecycle_status"], record["verification_status"],
+        record.get("module") or "", record.get("namespace") or "",
+        source.get("path") or "", str(source.get("start_line") or ""),
+        str(source.get("end_line") or ""),
+    )
+    return "\x1f".join(str(field).replace("\x1f", " ").replace("\n", " ")
+                       .replace("\r", " ") for field in fields)
+
+
+def _write_search_index(root, dictionary):
+    rows = sorted(dictionary.get("records", []) or [], key=lambda row: row["id"])
+    data = ("\n".join(_search_line(record) for record in rows) + "\n").encode("utf-8")
+    path = search_path(root)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
     os.replace(tmp, path)
+    stat = path.stat()
+    meta = {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns,
+            "sha256": hashlib.sha256(data).hexdigest(), "count": len(rows)}
+    # Small sidecar: search must not parse the 32 MB index to trust this file.
+    dictionary_stat = dictionary_path(root).stat()
+    meta["dictionary_size"] = dictionary_stat.st_size
+    meta["dictionary_mtime_ns"] = dictionary_stat.st_mtime_ns
+    sidecar = path.with_name(SEARCH_META_NAME)
+    sidecar.write_text(json.dumps(meta, sort_keys=True) + "\n", encoding="utf-8")
+    return meta
+
+
+def _save(root, dictionary, previous=None, dirty_records=None,
+          dirty_relationships=None):
+    """Publish the dictionary, search projection and index atomically.
+
+    ``previous`` (``{"index", "reader", "relationships"}``) enables body reuse
+    for unchanged records and relationships. Publication is ordered so a crash
+    can never make the index describe a different dictionary: readers verify
+    size + mtime and fall back to the dictionary file when they disagree.
+    """
+    for rel in dictionary.get("relationships", []) or []:
+        rel.setdefault("category", _relation_category(
+            rel.get("type"), rel.get("relation_raw")))
+    data, offsets, bounds, extras = _serialize_dictionary(
+        dictionary, previous=previous, dirty_records=dirty_records,
+        dirty_relationships=dirty_relationships)
+    path = dictionary_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    journal = {
+        "status": "applying",
+        "revision": dictionary.get("revision"),
+        "base_sha256": ((previous or {}).get("index") or {}).get("dictionary_sha256"),
+        "records": len(dictionary.get("records", []) or []),
+        "relationships": len(dictionary.get("relationships", []) or []),
+        "started_at": _stamp(),
+    }
+    _write_json(journal_path(root), journal)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+    previous_index = (previous or {}).get("index") or {}
+    records_unchanged = (previous is not None and dirty_records is not None
+                         and not dirty_records
+                         and previous_index.get("record_count")
+                         == len(dictionary.get("records", []) or []))
+    search_meta = None
+    index_error = None
+    try:
+        if records_unchanged and previous_index.get("search") and search_path(root).exists():
+            # Same record set: the projection bytes are unchanged, only the
+            # dictionary stat the sidecar guards needs refreshing.
+            search_meta = dict(previous_index["search"])
+            search_meta["dictionary_size"] = path.stat().st_size
+            search_meta["dictionary_mtime_ns"] = path.stat().st_mtime_ns
+            search_path(root).with_name(SEARCH_META_NAME).write_text(
+                json.dumps(search_meta, sort_keys=True) + "\n", encoding="utf-8")
+        else:
+            search_meta = _write_search_index(root, dictionary)
+    except OSError as exc:
+        index_error = f"search index not published: {exc}"
+        for name in (search_path(root), search_path(root).with_name(SEARCH_META_NAME)):
+            try:
+                name.unlink()
+            except OSError:
+                pass
+    children = previous_index.get("children") if records_unchanged else None
+    if not isinstance(children, dict):
+        children = _children_index(dictionary.get("records", []) or [])
     index = {
         "schema": INDEX_SCHEMA,
         "revision": dictionary.get("revision"),
@@ -498,16 +858,38 @@ def _save(root, dictionary):
         "records": bounds.get("records"),
         "relationships": bounds.get("relationships"),
         "record_offsets": offsets,
-        "children": _children_index(dictionary.get("records", []) or []),
+        "relationship_offsets": extras["relationship_offsets"],
+        "strings": extras["strings"],
+        "evidence": extras["evidence"],
+        "children": children,
         "record_count": len(dictionary.get("records", []) or []),
         "relationship_count": len(dictionary.get("relationships", []) or []),
+        "search": search_meta,
     }
     target = index_path(root)
-    tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text(json.dumps(index, sort_keys=True, ensure_ascii=False,
-                              separators=(",", ":")) + "\n", encoding="utf-8")
-    os.replace(tmp, target)
+    try:
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(json.dumps(index, sort_keys=True, ensure_ascii=False,
+                                  separators=(",", ":")) + "\n", encoding="utf-8")
+        os.replace(tmp, target)
+    except OSError as exc:
+        index_error = f"index not published: {exc}"
+        try:
+            target.unlink()
+        except OSError:
+            pass
+    journal["status"] = "committed" if index_error is None else "failed"
+    journal["error"] = index_error
+    journal["finished_at"] = _stamp()
+    journal["dictionary_sha256"] = index["dictionary_sha256"]
+    try:
+        _write_json(journal_path(root), journal)
+    except OSError:
+        pass
     _INDEX_CACHE.clear()
+    return {"search": search_meta, "error": index_error,
+            "strings": len(extras["strings"]), "evidence": len(extras["evidence"]),
+            "dictionary_sha256": index["dictionary_sha256"]}
 
 
 _INDEX_CACHE = {}
@@ -533,6 +915,9 @@ class _SpanReader:
         with open(self.path, "rb") as handle:
             handle.seek(span[0])
             return handle.read(span[1])
+
+    def read_all(self):
+        return self.path.read_bytes()
 
 
 def _read_index(root):
@@ -585,9 +970,12 @@ def _section(index, reader, name):
 def load_records(root):
     cached = _read_index(root)
     if cached:
-        rows = _section(cached[0], cached[1], "records")
+        index, reader = cached
+        rows = _section(index, reader, "records")
         if rows is not None:
-            return [_normalise_record(row) for row in rows]
+            strings = index.get("strings") or []
+            evidence = index.get("evidence") or []
+            return [_expand_record(row, strings, evidence) for row in rows]
     dictionary = load(root) or {}
     return dictionary.get("records", [])
 
@@ -595,9 +983,12 @@ def load_records(root):
 def load_relationships(root):
     cached = _read_index(root)
     if cached:
-        rows = _section(cached[0], cached[1], "relationships")
+        index, reader = cached
+        rows = _section(index, reader, "relationships")
         if rows is not None:
-            return rows
+            strings = index.get("strings") or []
+            evidence = index.get("evidence") or []
+            return [_expand_relationship(row, strings, evidence) for row in rows]
     dictionary = load(root) or {}
     return dictionary.get("relationships", [])
 
@@ -606,11 +997,16 @@ def load_query_dictionary(root):
     """Records and relationships only, without diagnostics/history payloads."""
     cached = _read_index(root)
     if cached:
-        records = _section(cached[0], cached[1], "records")
-        relationships = _section(cached[0], cached[1], "relationships")
+        index, reader = cached
+        records = _section(index, reader, "records")
+        relationships = _section(index, reader, "relationships")
         if records is not None and relationships is not None:
-            return {"records": [_normalise_record(row) for row in records],
-                    "relationships": relationships}
+            strings = index.get("strings") or []
+            evidence = index.get("evidence") or []
+            return {"records": [_expand_record(row, strings, evidence)
+                                for row in records],
+                    "relationships": [_expand_relationship(row, strings, evidence)
+                                      for row in relationships]}
     return load(root) or {"records": [], "relationships": []}
 
 
@@ -622,7 +1018,8 @@ def get_record(root, record_id):
         if isinstance(span, list) and len(span) == 2:
             try:
                 body = reader.read(span).decode("utf-8")
-                return _normalise_record(json.loads(body))
+                return _expand_record(json.loads(body), index.get("strings") or [],
+                                      index.get("evidence") or [])
             except (UnicodeDecodeError, ValueError):
                 pass
     dictionary = load(root)
@@ -647,7 +1044,8 @@ def get_children(root, record_id, limit=200):
                     record = json.loads(reader.read(span).decode("utf-8"))
                 except (UnicodeDecodeError, ValueError):
                     return children(load_query_dictionary(root), record_id, limit)
-                rows.append(_normalise_record(record))
+                rows.append(_expand_record(record, index.get("strings") or [],
+                                           index.get("evidence") or []))
             rows.sort(key=lambda record: (TYPE_ORDER.get(record["type"], 99),
                                           record["name"]))
             return [{"id": record["id"], "type": record["type"],
@@ -747,8 +1145,23 @@ def _iter_documents(root, cfg):
 # ---------------------------------------------------------------------------
 # builder
 # ---------------------------------------------------------------------------
+SEED_RECORD_TYPES = frozenset(SYMBOL_TYPES)
+
+
+def _clone_record(record):
+    """Copy a carried record so the previous dictionary is never mutated."""
+    clone = dict(record)
+    for key in ("source", "aliases", "evidence", "stale_links"):
+        value = record.get(key)
+        if isinstance(value, dict):
+            clone[key] = dict(value)
+        elif isinstance(value, list):
+            clone[key] = list(value)
+    return clone
+
+
 class _Builder:
-    def __init__(self, root, snapshot, revision, cfg):
+    def __init__(self, root, snapshot, revision, cfg, plan=None, previous=None):
         self.root = root
         self.snapshot = snapshot
         self.revision = revision
@@ -767,9 +1180,80 @@ class _Builder:
         self.file_records = {}
         self.file_namespace = {}
         self.doc_fingerprints = {}
+        self.plan = plan if plan is not None else {}
+        self.previous = previous
+        self.incremental = bool(plan and plan.get("mode") == "incremental")
+        self.affected = set(plan.get("affected") or []) if self.incremental else None
+        self.removed = set(plan.get("removed") or []) if self.incremental else set()
+        self.previous_paths = {}
+        self.seeded_ids = set(plan.get("seeded_ids") or ()) if plan else set()
+        if self.incremental:
+            for record in previous.get("records", []):
+                path = (record.get("source") or {}).get("path")
+                if path:
+                    self.previous_paths[record["id"]] = path
         repo_name = _slug(root.name) or "repository"
         self.repo_id = f"repository:{repo_name}"
         self.repo_name = root.name
+
+    def seed_previous(self):
+        """Carry records of unaffected files so only affected files are re-derived."""
+        affected = self.affected | self.removed
+        seeded = 0
+        seeded_ids = set()
+        for record in self.previous.get("records", []):
+            if record["type"] not in SEED_RECORD_TYPES:
+                continue
+            path = (record.get("source") or {}).get("path")
+            if not path or path in affected:
+                continue
+            clone = _clone_record(record)
+            self.records[clone["id"]] = clone
+            seeded_ids.add(clone["id"])
+            seeded += 1
+            if clone["type"] in TYPE_RECORD_TYPES:
+                self.type_records.setdefault(clone["name"], []).append(clone)
+            self.by_file_name.setdefault((path, clone["name"]), []).append(clone)
+            fqname = clone.get("fqname")
+            if fqname:
+                parts = fqname.split(".")
+                for size in range(1, len(parts) + 1):
+                    self.fq_suffix.setdefault(".".join(parts[-size:]), clone["id"])
+            if clone.get("namespace"):
+                self.file_namespace.setdefault(path, clone["namespace"])
+        self.plan["seeded_records"] = seeded
+        self.plan["seeded_ids"] = seeded_ids
+
+    def seed_relationships(self):
+        """Carry graph edges no affected file participates in.
+
+        Knowledge links are owned by K1 records and are re-added or carried by
+        reconciliation; every derived edge is seeded and then merged against
+        the edges recomputed for affected files.
+        """
+        affected = self.affected | self.removed
+        seeded = 0
+        keys = set()
+        for rel in self.previous.get("relationships", []):
+            category = rel.get("category") or _relation_category(
+                rel["type"], rel.get("relation_raw"))
+            if category == "knowledge":
+                continue
+            if self._touches_affected(rel["from"], rel["to"], affected):
+                continue
+            key = (rel["from"], rel["type"], rel["to"])
+            self.relationships[key] = rel
+            keys.add(key)
+            seeded += 1
+        self.plan["seeded_relationships"] = seeded
+        self.plan["seeded_rel_keys"] = keys
+
+    def _touches_affected(self, from_id, to_id, affected):
+        paths = self.previous_paths
+        return (paths.get(from_id) in affected) or (paths.get(to_id) in affected)
+
+    def _skip_path(self, path):
+        return self.incremental and path not in self.affected
 
     def line_cache(self, path, text):
         cached = self.lines.get(path)
@@ -820,6 +1304,10 @@ class _Builder:
                 item["verified_fingerprint"] = verified_fingerprint
             self.relationships[key] = item
             return
+        # Seeded relationships are shared with the previous dictionary; copy
+        # on merge so reconciliation can still compare against clean history.
+        existing = dict(existing)
+        self.relationships[key] = existing
         if evidence not in existing["evidence"]:
             existing["evidence"] = (existing["evidence"] + [evidence])[:4]
         if _relation_category(relation, relation_raw) == "http":
@@ -858,6 +1346,9 @@ class _Builder:
 
     # -- build phases -----------------------------------------------------
     def build(self):
+        if self.incremental:
+            self.seed_previous()
+            self.seed_relationships()
         self._repository()
         self._modules()
         self._folders()
@@ -1019,7 +1510,7 @@ class _Builder:
         fqmap = {}
         for path in sorted(semantic):
             item = self.files.get(path)
-            if not item:
+            if not item or self._skip_path(path):
                 continue
             for symbol in sorted(semantic[path], key=lambda row: (row.get("start_line", 0),
                                                                  row.get("name", ""))):
@@ -1070,6 +1561,8 @@ class _Builder:
         # overloads share a qualified name; disambiguate by parameter types
         overload_groups = {}
         for path, rows in semantic.items():
+            if self._skip_path(path):
+                continue
             for symbol in rows:
                 if (symbol.get("kind") or "").lower() in ("method", "constructor"):
                     overload_groups.setdefault(
@@ -1079,7 +1572,7 @@ class _Builder:
         # semantic methods and members
         for path in sorted(semantic):
             item = self.files.get(path)
-            if not item:
+            if not item or self._skip_path(path):
                 continue
             for symbol in sorted(semantic[path], key=lambda row: (row.get("start_line", 0),
                                                                  row.get("name", ""))):
@@ -1136,7 +1629,7 @@ class _Builder:
         # heuristic symbols, merged into semantic records where they overlap
         for path in sorted(heuristic):
             item = self.files.get(path)
-            if not item:
+            if not item or self._skip_path(path):
                 continue
             rows = sorted(heuristic[path], key=lambda row: (row["start_line"], row["name"]))
             type_rows = [row for row in rows if row["kind"] == "type"]
@@ -1292,6 +1785,8 @@ class _Builder:
                     typed_by_path.setdefault(record_path, []).append(record)
         for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
             path = item["path"]
+            if self._skip_path(path):
+                continue
             for member in item.get("typed_members") or []:
                 name = member.get("name")
                 line = member.get("line")
@@ -1347,6 +1842,8 @@ class _Builder:
                     scoped_by_path.setdefault(record_path, []).append(record)
         for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
             path = item["path"]
+            if self._skip_path(path):
+                continue
             if Path(path).suffix.lower() not in (".cs", ".ts", ".tsx", ".js", ".jsx", ".py"):
                 continue
             text = _text(self.root, path, self.cfg, self.texts)
@@ -1415,6 +1912,8 @@ class _Builder:
         typescript = re.compile(r"\bclass\s+(?P<name>[A-Za-z_]\w*)[^\n{]*?\bextends\s+(?P<base>[A-Za-z_][\w.]*)")
         for item in sorted(self.snapshot["files"], key=lambda row: row["path"]):
             path = item["path"]
+            if self._skip_path(path):
+                continue
             if Path(path).suffix.lower() not in (".cs", ".ts", ".tsx", ".js", ".jsx"):
                 continue
             text = _text(self.root, path, self.cfg, self.texts)
@@ -1540,6 +2039,8 @@ class _Builder:
 
     def _contains(self):
         for record in list(self.records.values()):
+            if record["id"] in self.seeded_ids:
+                continue
             parent = record.get("parent_id")
             if parent and parent in self.records:
                 self.add_rel(parent, "contains", record["id"],
@@ -1548,6 +2049,8 @@ class _Builder:
                                        record["verification_status"]),
                              record["verification_status"])
         for item in self.snapshot["files"]:
+            if self._skip_path(item["path"]):
+                continue
             module_id = self.module_records.get(item.get("module") or "unclassified")
             file_id = self.file_records.get(item["path"])
             if module_id and file_id:
@@ -1558,7 +2061,7 @@ class _Builder:
                              "statically-extracted")
         # Logical namespace membership is a relationship, not a second parent.
         for record in list(self.records.values()):
-            if record["type"] not in TYPE_RECORD_TYPES:
+            if record["type"] not in TYPE_RECORD_TYPES or record["id"] in self.seeded_ids:
                 continue
             path = (record.get("source") or {}).get("path")
             namespace_id = self.namespace_records.get(self.file_namespace.get(path, ""))
@@ -1572,6 +2075,9 @@ class _Builder:
     def _graph_relationships(self):
         edges = list(self.snapshot.get("edges") or []) + list(self.snapshot.get("semantic_edges") or [])
         for edge in edges:
+            if self.incremental and not (
+                    edge.get("from") in self.affected or edge.get("to") in self.affected):
+                continue
             raw = edge.get("relation") or ""
             relation = EDGE_RELATION_MAP.get(raw)
             from_path = edge.get("from")
@@ -1665,6 +2171,12 @@ def _split_top(value):
 # ---------------------------------------------------------------------------
 # build / reconcile
 # ---------------------------------------------------------------------------
+TRACKED_FIELDS = ("name", "qualified_name", "description", "parent_id", "module",
+                  "fingerprint", "content_fingerprint", "signature", "kind_raw",
+                  "namespace", "type_name", "position", "overload_key",
+                  "verification_status", "lifecycle_status")
+
+
 def _tracked(record):
     """Fields whose change means the record's knowledge changed.
 
@@ -1672,13 +2184,7 @@ def _tracked(record):
     unrelated edits in the same file must not bump every record, and a moved
     element with an unchanged body keeps its identity.
     """
-    return json.dumps({
-        key: record.get(key) for key in
-        ("name", "qualified_name", "description", "parent_id", "module",
-         "fingerprint", "content_fingerprint", "signature", "kind_raw",
-         "namespace", "type_name", "position", "overload_key",
-         "verification_status", "lifecycle_status")
-    }, sort_keys=True)
+    return tuple(record.get(key) for key in TRACKED_FIELDS)
 
 
 def _carry_identity(record, previous):
@@ -1711,12 +2217,22 @@ def _unique_name_map(records, path):
     return {key: rows[0] for key, rows in grouped.items() if len(rows) == 1}
 
 
-def _reconcile(previous, current, revision):
+def _rel_content(rel):
+    """Relationship fields whose change is a real knowledge change."""
+    return (rel.get("description"), rel.get("category"),
+            tuple((item.get("kind"), item.get("detail"), item.get("confidence"))
+                  for item in rel.get("evidence") or []),
+            rel.get("verification"), rel.get("relation_raw"),
+            rel.get("verified_fingerprint"), rel.get("current_fingerprint"))
+
+
+def _reconcile(previous, current, revision, plan=None):
     if not previous or previous.get("schema") not in (KNOWLEDGE_SCHEMA, *LEGACY_SCHEMAS):
         return current
     legacy = previous.get("schema") in LEGACY_SCHEMAS
     prev_records = {record["id"]: record for record in previous.get("records", [])}
     cur_records = {record["id"]: record for record in current.get("records", [])}
+    seeded = (plan or {}).get("seeded_ids") or set()
     remap = {}
     current_remap = {}
     used = set()
@@ -1824,11 +2340,12 @@ def _reconcile(previous, current, revision):
     # name-free content fingerprint, never from the source line.
     remaining_old = [rec for rec in old_symbols if rec["id"] not in cur_records]
     by_rename = {}
-    for record in cur_records.values():
-        if (record["type"] in SYMBOL_TYPES and record["id"] not in prev_records
-                and record["id"] not in used and record.get("rename_fingerprint")):
-            by_rename.setdefault((record["type"], record["rename_fingerprint"]),
-                                 []).append(record)
+    if remaining_old:
+        for record in cur_records.values():
+            if (record["type"] in SYMBOL_TYPES and record["id"] not in prev_records
+                    and record["id"] not in used and record.get("rename_fingerprint")):
+                by_rename.setdefault((record["type"], record["rename_fingerprint"]),
+                                     []).append(record)
     for old in remaining_old:
         key = (old["type"], old.get("rename_fingerprint"))
         if not key[1]:
@@ -1855,6 +2372,8 @@ def _reconcile(previous, current, revision):
 
     # 3. carry identity and revisions
     for record_id, record in cur_records.items():
+        if record_id in seeded:
+            continue
         parent = record.get("parent_id")
         if parent in current_remap:
             record["parent_id"] = current_remap[parent]
@@ -1872,7 +2391,7 @@ def _reconcile(previous, current, revision):
 
     # 3b. parameters follow the preserved identity of their method
     for record in list(cur_records.values()):
-        if record["type"] != "parameter":
+        if record["type"] != "parameter" or record["id"] in seeded:
             continue
         old_id = record["id"]
         parent = record.get("parent_id")
@@ -1904,8 +2423,19 @@ def _reconcile(previous, current, revision):
         cur_records[record_id] = carried
 
     # 5. merge relationships, remap endpoints, verify content fingerprints
+    seeded_rel_keys = (plan or {}).get("seeded_rel_keys") or set()
+    previous_by_key = None
     current_rels = {}
     for rel in current.get("relationships", []):
+        raw_key = (rel["from"], rel["type"], rel["to"])
+        if raw_key in seeded_rel_keys:
+            current_rels[raw_key] = rel
+            continue
+        if previous_by_key is None:
+            previous_by_key = {
+                (remap.get(old["from"], old["from"]), old["type"],
+                 remap.get(old["to"], old["to"])): old
+                for old in previous.get("relationships", [])}
         carried = dict(rel)
         carried["from"] = current_remap.get(rel["from"], rel["from"])
         carried["to"] = current_remap.get(rel["to"], rel["to"])
@@ -1914,8 +2444,16 @@ def _reconcile(previous, current, revision):
         if carried["from"] != rel["from"] or carried["to"] != rel["to"]:
             carried["id"] = (f"rel:{_key(carried['from'])}|{carried['type']}|"
                              f"{_key(carried['to'])}")
-        current_rels[(carried["from"], carried["type"], carried["to"])] = carried
+        key = (carried["from"], carried["type"], carried["to"])
+        old_rel = (previous_by_key or {}).get(key)
+        if old_rel is not None and _rel_content(old_rel) == _rel_content(carried):
+            # An edge that did not change keeps the revision that derived it.
+            carried["source_revision"] = (old_rel.get("source_revision")
+                                          or carried.get("source_revision"))
+        current_rels[key] = carried
     for old_rel in previous.get("relationships", []):
+        if old_rel["type"] not in KNOWLEDGE_RELATION_TYPES:
+            continue
         from_id = remap.get(old_rel["from"], old_rel["from"])
         to_id = remap.get(old_rel["to"], old_rel["to"])
         if from_id not in cur_records or to_id not in cur_records:
@@ -1925,8 +2463,6 @@ def _reconcile(previous, current, revision):
             continue
         key = (from_id, old_rel["type"], to_id)
         if key in current_rels:
-            continue
-        if old_rel["type"] not in KNOWLEDGE_RELATION_TYPES:
             continue
         carried = dict(old_rel)
         carried["from"] = from_id
@@ -1973,16 +2509,29 @@ def _reconcile(previous, current, revision):
         "ambiguous_identity": stats["ambiguous_identity"],
         "legacy_migrated": legacy,
     }
-    current["records"] = sorted(cur_records.values(), key=lambda rec: rec["id"])
-    current["relationships"] = sorted(current_rels.values(),
-                                      key=lambda rel: (rel["from"], rel["type"], rel["to"]))
+    if plan is not None and plan.get("mode") == "incremental":
+        dirty_records = set()
+        for record_id, record in cur_records.items():
+            if record_id not in seeded and prev_records.get(record_id) != record:
+                dirty_records.add(record_id)
+        plan["dirty_records"] = dirty_records
+        dirty_relationships = set()
+        for key, rel in current_rels.items():
+            if key in seeded_rel_keys:
+                continue
+            if (previous_by_key or {}).get(key) != rel:
+                dirty_relationships.add(key)
+        plan["dirty_relationships"] = dirty_relationships
+    current["records"] = [cur_records[record_id] for record_id in sorted(cur_records)]
+    current["relationships"] = [current_rels[rel_key] for rel_key in sorted(current_rels)]
     current.setdefault("diagnostics", {})["identity_ambiguous"] = sum(
         1 for rec in cur_records.values() if rec.get("identity_ambiguous"))
     return current
 
 
-def _assemble(root, snapshot, revision, previous=None):
-    builder = _Builder(root, snapshot, revision, _project_config(root))
+def _assemble(root, snapshot, revision, previous=None, plan=None):
+    builder = _Builder(root, snapshot, revision, _project_config(root),
+                       plan=plan, previous=previous)
     builder.build()
     for record in builder.records.values():
         if not record.get("updated_revision"):
@@ -2013,19 +2562,168 @@ def _assemble(root, snapshot, revision, previous=None):
         "history": [],
         "reconciliation": {},
     }
+    semantic_inputs = (plan or {}).get("semantic_inputs")
+    if not semantic_inputs:
+        semantic_inputs = _semantic_input_digest(
+            snapshot, per_file=(plan or {}).get("mode") != "incremental")
+    if semantic_inputs.get("files") is None:
+        prior = ((previous or {}).get("diagnostics") or {}).get("semantic_inputs") or {}
+        if ("files" in prior and prior.get("digest") == semantic_inputs.get("digest")):
+            semantic_inputs = dict(prior)
+    dictionary["diagnostics"]["semantic_inputs"] = semantic_inputs
+    if plan:
+        dictionary["diagnostics"]["incremental"] = {
+            "mode": plan.get("mode"),
+            "reason": plan.get("reason"),
+            "affected_files": len(plan.get("affected") or []),
+            "removed_files": len(plan.get("removed") or []),
+            "seeded_records": plan.get("seeded_records", 0),
+            "seeded_relationships": plan.get("seeded_relationships", 0),
+        }
     if previous:
-        dictionary = _reconcile(previous, dictionary, revision)
+        dictionary = _reconcile(previous, dictionary, revision, plan)
     return dictionary
+
+
+INCREMENTAL_FILE_LIMIT = 500
+
+
+def _semantic_input_digest(snapshot, per_file=False):
+    """Digest of the compiler evidence the dictionary is derived from.
+
+    A provider reanalysis can change semantic symbols/edges for files whose
+    source hash did not move (for example after a build-config change), so
+    seeding is only safe while these digests are unchanged. ``per_file`` adds
+    one digest per source path so an ordinary edit only invalidates its own
+    file instead of the whole dictionary.
+    """
+    digest = hashlib.sha256()
+    symbols = snapshot.get("semantic_symbols") or []
+    edges = snapshot.get("semantic_edges") or []
+    per = {} if per_file else None
+    for item in symbols:
+        line = (
+            f"{item.get('file')}\x1f{item.get('kind')}\x1f{item.get('name')}\x1f"
+            f"{item.get('fqname')}\x1f{item.get('containing')}\x1f"
+            f"{item.get('start_line')}\x1f{item.get('end_line')}\x1f"
+            f"{item.get('signature')}\n").encode("utf-8", "replace")
+        digest.update(line)
+        if per is not None:
+            path = item.get("file")
+            hasher = per.get(path)
+            if hasher is None:
+                hasher = per[path] = hashlib.sha256()
+            hasher.update(line)
+    for item in edges:
+        line = (
+            f"{item.get('from')}\x1f{item.get('to')}\x1f{item.get('relation')}\x1f"
+            f"{item.get('from_symbol')}\x1f{item.get('to_symbol')}\x1f"
+            f"{item.get('confidence')}\n").encode("utf-8", "replace")
+        digest.update(line)
+        if per is not None:
+            path = item.get("from")
+            hasher = per.get(path)
+            if hasher is None:
+                hasher = per[path] = hashlib.sha256()
+            hasher.update(line)
+    result = {"digest": digest.hexdigest(), "symbols": len(symbols),
+              "edges": len(edges)}
+    if per is not None:
+        result["files"] = {str(path): hasher.hexdigest()
+                           for path, hasher in per.items()}
+    return result
+
+
+def _plan_refresh(root, snapshot, previous, current_snapshot=None):
+    """Decide between affected-record maintenance and a full rebuild.
+
+    Every fallback carries an explicit reason so an incremental result is never
+    silently claimed when the foundation changed underneath it.
+    """
+    files = snapshot.get("files") or []
+    if not previous:
+        return {"mode": "full", "reason": "no-previous-dictionary"}
+    if previous.get("schema") != KNOWLEDGE_SCHEMA:
+        return {"mode": "full", "reason": "schema-migration"}
+    journal = _read_json(journal_path(root)) or {}
+    if journal.get("status") not in (None, "committed"):
+        return {"mode": "full", "reason": "interrupted-update"}
+    prev_files = {}
+    for record in previous.get("records") or []:
+        if record.get("type") == "file":
+            path = (record.get("source") or {}).get("path")
+            if path:
+                prev_files[path] = record
+    current = {item["path"]: item for item in files}
+    affected = sorted(path for path, item in current.items()
+                      if path not in prev_files
+                      or (prev_files[path].get("source_fingerprint") or "")
+                      != (item.get("sha256") or ""))
+    removed = sorted(path for path in prev_files if path not in current)
+    changed = len(affected) + len(removed)
+    if changed > INCREMENTAL_FILE_LIMIT or (files and changed > max(50, len(files) // 4)):
+        return {"mode": "full", "reason": "change-scope",
+                "affected": affected, "removed": removed}
+    semantic_inputs = _semantic_input_digest(snapshot)
+    previous_inputs = (previous.get("diagnostics") or {}).get("semantic_inputs") or {}
+    if previous_inputs.get("digest") != semantic_inputs["digest"]:
+        semantic_inputs = _semantic_input_digest(snapshot, per_file=True)
+        previous_files = previous_inputs.get("files")
+        if previous_files is None:
+            return {"mode": "full", "reason": "semantic-input-changed",
+                    "semantic_inputs": semantic_inputs}
+        changed_paths = set(affected) | set(removed)
+        drift = sorted(
+            path for path in set(previous_files) | set(semantic_inputs["files"])
+            if path not in changed_paths
+            and previous_files.get(path) != semantic_inputs["files"].get(path))
+        if drift:
+            return {"mode": "full", "reason": "semantic-input-drift",
+                    "drifted_files": drift[:50],
+                    "semantic_inputs": semantic_inputs}
+    return {"mode": "incremental", "reason": "source-changes",
+            "affected": affected, "removed": removed,
+            "semantic_inputs": semantic_inputs}
+
+
+def _previous_view(root, previous):
+    """Previous index/reader plus the relationship order the index describes."""
+    if not previous:
+        return None
+    cached = _read_index(root)
+    if not cached:
+        return None
+    index, reader = cached
+    offsets = index.get("relationship_offsets") or []
+    relationships = previous.get("relationships") or []
+    if len(offsets) != len(relationships):
+        return None
+    return {"index": index, "reader": reader, "relationships": relationships}
 
 
 def build(root, snapshot=None, previous=None, write=True):
     root = _repo_root(root)
+    explicit_snapshot = snapshot is not None
     snapshot = snapshot or _load_snapshot(root)
     previous = previous if previous is not None else load(root)
     revision = int((previous or {}).get("revision") or 0) + 1
-    dictionary = _assemble(root, snapshot, revision, previous)
+    if explicit_snapshot:
+        # A caller-supplied snapshot is external input: its per-file heuristic
+        # and semantic inputs cannot be proven identical to the previous
+        # dictionary, so identity seeding is not safe.
+        plan = {"mode": "full", "reason": "explicit-snapshot"}
+    else:
+        plan = _plan_refresh(root, snapshot, previous)
+    dictionary = _assemble(root, snapshot, revision, previous, plan)
     if write:
-        _save(root, dictionary)
+        if plan.get("mode") == "incremental":
+            view = _previous_view(root, previous)
+            previous = None  # only index spans are needed past this point
+            _save(root, dictionary, previous=view,
+                  dirty_records=plan.get("dirty_records"),
+                  dirty_relationships=plan.get("dirty_relationships"))
+        else:
+            _save(root, dictionary)
     return dictionary
 
 
@@ -2070,31 +2768,41 @@ def _search_rows(records, query=None, record_type=None, include_deleted=False):
             continue
         if record["lifecycle_status"] == "deleted" and not include_deleted:
             continue
-        haystack = " ".join([
-            record["name"], record["qualified_name"], record.get("description") or "",
-            " ".join(record.get("aliases") or []),
-        ]).lower()
+        name_lower = record["name"].lower()
         score = 0
-        if needle and needle == record["id"].lower():
-            score += 30
-        elif needle and needle in record["id"].lower():
-            score += 6
+        if needle:
+            id_lower = record["id"].lower()
+            if needle == id_lower:
+                score += 30
+            elif needle in id_lower:
+                score += 6
+        qname_lower = None
+        haystack = None
         for term in terms:
-            name = record["name"].lower()
-            if name == term:
+            if name_lower == term:
                 score += 20
-            elif name.startswith(term):
+            elif name_lower.startswith(term):
                 score += 12
-            elif term in name:
+            elif term in name_lower:
                 score += 8
-            elif term in record["qualified_name"].lower():
-                score += 5
-            elif term in haystack:
-                score += 2
+            else:
+                if qname_lower is None:
+                    qname_lower = record["qualified_name"].lower()
+                if term in qname_lower:
+                    score += 5
+                else:
+                    if haystack is None:
+                        haystack = " ".join([
+                            record["name"], record["qualified_name"],
+                            record.get("description") or "",
+                            " ".join(record.get("aliases") or []),
+                        ]).lower()
+                    if term in haystack:
+                        score += 2
         if terms and score <= 0:
             continue
         results.append((_tier(record), -score, TYPE_ORDER.get(record["type"], 99),
-                        record["name"].lower(), record["id"], record))
+                        name_lower, record["id"], record))
     results.sort(key=lambda row: row[:5])
     return [(record, -negative) for _tier_value, negative, _order, _name, _id, record
             in results]
@@ -2144,6 +2852,109 @@ def search_page(dictionary, query=None, record_type=None, limit=20, offset=0,
             "historical": record["lifecycle_status"] != "active",
             "source": record.get("source"), "module": record.get("module"),
             "namespace": record.get("namespace"),
+        }
+        results.append({key: item[key] for key in keys if key in item})
+    return {"results": results, "total": total, "offset": offset, "limit": limit,
+            "count": len(results)}
+
+
+def _fast_search_page(root, query=None, record_type=None, limit=20, offset=0,
+                      include_deleted=False, fields=None, ids_only=False):
+    """Score SEARCH.jsonl directly, reproducing ``search_page`` exactly.
+
+    Returns ``None`` when the projection is missing or stale so callers fall
+    back to the record load path.
+    """
+    path = search_path(root)
+    try:
+        meta = _read_json(path.with_name(SEARCH_META_NAME))
+        stat = path.stat()
+        dictionary_stat = dictionary_path(root).stat()
+    except OSError:
+        return None
+    if not isinstance(meta, dict):
+        return None
+    if (meta.get("size") != stat.st_size or meta.get("mtime_ns") != stat.st_mtime_ns
+            or meta.get("dictionary_size") != dictionary_stat.st_size
+            or meta.get("dictionary_mtime_ns") != dictionary_stat.st_mtime_ns):
+        return None
+    terms = _terms(query or "")
+    if not terms and not record_type:
+        raise ValueError("search requires --query or --type")
+    needle = (query or "").strip().lower()
+    knowledge = KNOWLEDGE_RECORD_TYPES
+    rows = []
+    with open(path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            parts = line.split("\x1f")
+            if len(parts) != 13:
+                return None
+            record_id, record_kind, name, qname, description, aliases, lifecycle = parts[:7]
+            if record_type and record_kind != record_type:
+                continue
+            if lifecycle == "deleted" and not include_deleted:
+                continue
+            lower_name = name.lower()
+            score = 0
+            if needle:
+                id_lower = record_id.lower()
+                if needle == id_lower:
+                    score += 30
+                elif needle in id_lower:
+                    score += 6
+            if terms:
+                lower_qname = None
+                haystack = None
+                for term in terms:
+                    if lower_name == term:
+                        score += 20
+                    elif lower_name.startswith(term):
+                        score += 12
+                    elif term in lower_name:
+                        score += 8
+                    else:
+                        if lower_qname is None:
+                            lower_qname = qname.lower()
+                        if term in lower_qname:
+                            score += 5
+                        else:
+                            if haystack is None:
+                                haystack = f"{name} {qname} {description} {aliases}".lower()
+                            if term in haystack:
+                                score += 2
+                if score <= 0:
+                    continue
+            if record_kind in knowledge and lifecycle == "active":
+                tier = 0
+            elif record_kind not in knowledge and lifecycle == "active":
+                tier = 1
+            else:
+                tier = 2
+            rows.append((tier, -score, TYPE_ORDER.get(record_kind, 99), lower_name,
+                         record_id, parts))
+    rows.sort(key=lambda row: row[:5])
+    total = len(rows)
+    offset = max(0, int(offset or 0))
+    window = rows[offset:offset + max(1, int(limit or 20))]
+    if ids_only:
+        return {"ids": [row[4] for row in window], "total": total,
+                "offset": offset, "limit": limit, "count": len(window)}
+    keys = tuple(fields) if fields else SEARCH_FIELDS
+    results = []
+    for row in window:
+        parts = row[5]
+        source = {"path": parts[10],
+                  "start_line": int(parts[11]) if parts[11] else 1,
+                  "end_line": int(parts[12]) if parts[12] else 1}
+        item = {
+            "id": parts[0], "type": parts[1], "name": parts[2],
+            "qualified_name": parts[3], "description": parts[4],
+            "score": -row[1], "verification": parts[7], "lifecycle": parts[6],
+            "historical": parts[6] != "active", "source": source,
+            "module": parts[8], "namespace": parts[9],
         }
         results.append({key: item[key] for key in keys if key in item})
     return {"results": results, "total": total, "offset": offset, "limit": limit,
@@ -2954,6 +3765,7 @@ def _summary(dictionary):
         "relationship_categories": diagnostics.get("relationship_categories", {}),
         "identity_ambiguous": diagnostics.get("identity_ambiguous", 0),
         "unresolved_total": diagnostics.get("unresolved_total", 0),
+        "incremental": diagnostics.get("incremental"),
         "reconciliation": dictionary.get("reconciliation", {}),
         "path": str(KNOWLEDGE_DIR / DICTIONARY_NAME).replace("\\", "/"),
         "index_path": str(KNOWLEDGE_DIR / INDEX_NAME).replace("\\", "/"),
@@ -2997,6 +3809,16 @@ def run(root, action, **options):
         report = validate(root)
         return report, (2 if not report["ok"] else 3 if report["warnings"] else 0)
     if action == "search":
+        page = _fast_search_page(
+            root, query=options.get("query"),
+            record_type=options.get("record_type"),
+            limit=int(options.get("limit") or 20),
+            offset=int(options.get("offset") or 0),
+            include_deleted=bool(options.get("include_deleted")),
+            fields=_split(options.get("fields")),
+            ids_only=bool(options.get("ids_only")))
+        if page is not None:
+            return page, 0
         records = load_records(root)
         if not records:
             raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
