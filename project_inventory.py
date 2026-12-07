@@ -14,7 +14,7 @@ GENERATED = (STATE + "snapshots", STATE + "knowledge", STATE + "task-scopes",
              STATE + "workflow", STATE + "semantic-cache", STATE + "current.json", STATE + "index.md")
 SECRET_SUFFIXES = {".key", ".pem", ".pfx", ".p12", ".jks", ".kdbx"}
 SENSITIVE = re.compile(r"(?i)(?:^|[/._-])(?:secrets?|credentials?|private[-_]keys?|id_rsa|id_ed25519)(?=$|[./_-])")
-TOKEN = re.compile(r"(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-|live-|ant-)?)[A-Z0-9_-]{24,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:password|api[_-]?key|access[_-]?token|secret|connection[_-]?string)\s*['\"]?\s*[:=]\s*['\"][^'\"]+['\"]")
+TOKEN = re.compile(r"(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----|(?<![A-Z0-9_-])(?:gh[pousr]_|github_pat_|sk-(?:proj-|live-|ant-)?)[A-Z0-9_-]{24,}|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:password|api[_-]?key|access[_-]?token|secret|connection[_-]?string)\s*['\"]?\s*[:=]\s*['\"][^'\"]+['\"]")
 
 KINDS = {
     "image": {".png", ".gif", ".jpg", ".jpeg", ".webp", ".bmp", ".ico", ".svg", ".avif"},

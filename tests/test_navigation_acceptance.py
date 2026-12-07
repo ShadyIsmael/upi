@@ -19,6 +19,7 @@ class NavigationAcceptance(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.write("docs/design.md", "# Ordering design")
+        self.write("docs/TASK-16-LONG-HISTORICAL-SAMPLE-WITH-NAME.md", "# Task archive")
         self.write("shop.py", "def checkout():\n    return './assets/logo.gif'\n")
         self.write(".env", f"PASSWORD={MARKER}")
         self.write(".config/hidden.custom", "unsupported")
