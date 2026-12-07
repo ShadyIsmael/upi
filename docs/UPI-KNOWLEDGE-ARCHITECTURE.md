@@ -1,3 +1,21 @@
+# UPI Knowledge Architecture — Universal Project Index
+
+Status: **navigation redesign, Sprint 1 preflight** (not product acceptance).
+
+The Product Owner's December 7 Universal Project Index plan supersedes mandatory K5 as the default. The last confirmed engine for historical comparison is `d54699c`; committed evidence ends at `6396fc2`. K6.2's local `docs/k62/k62-ablation-results.md` was observed outside that commit and is historical evidence, not a new comparison or proof of savings.
+
+| Classification | Components |
+|---|---|
+| Core | Inventory and parsers, durable canonical IDs, typed edges, byte-span search/adjacency, atomic publication and recovery, engineering records |
+| Optional compatibility | K5 workflow ledger and its JSON contract, adaptive route, complex diagrams |
+| Retired as defaults | Enforced per-step commands, read justifications, artificial no-change reports and treating suggestions as scope permissions |
+
+`index` builds the source snapshot and canonical dictionary. Existing `knowledge` reads and strict audit remain available. The lightweight lookup and relations wrappers are planned in Sprint 3; one-step knowledge maintenance is planned in Sprint 4. Storage remains schema-compatible; no change to historical evidence, ranking engine, external applications or authorization. Canonical identity, freshness and evidence interpretation are described in the integration guide.
+
+---
+
+## Preserved K1–K5 architecture and historical claims
+
 # UPI Knowledge Architecture — K4 Knowledge-First Retrieval and K5 Agent Governance
 
 Status: **K5 — MANDATORY AGENT INTEGRATION & KNOWLEDGE GOVERNANCE VERIFIED — PENDING PO REVIEW**
@@ -329,6 +347,8 @@ byte/3.5 estimates; no LLM token savings are claimed.
 - Task locking and recovery use local filesystem state; there is no distributed lock or background daemon.
 - `begin` freshness covers the source index; documentation-only edits are detected by finalize at close.
 - `knowledge finalize` still runs only when invoked (`close` or an explicit command).
+- Runtime token telemetry is aggregate only; governance overhead is inferred from turns, tool counts and
+  wall time, never from a measured token split (K6.1/K6.2).
 
 ## K6 Acceptance Results (2026-12-07)
 Baseline `d54699c` frozen (HEAD 22f0063 docs-only). Validate exit 0 (ok, no stale/warnings); semantic coverage 70% (TS provider absent). K5/K4 tests pass (30/16). Independent A/B agent comparison, provider token telemetry, sealed 40-task dataset execution, and sequential memory-benefit chains: UNVERIFIED (no runner/telemetry). Prior perf targets unmet (PMO warm-search P95, single-file update). Decision: INSUFFICIENT EVIDENCE (core comparative claims); structural/governance mechanics verified. See `docs/UPI-K6-ACCEPTANCE-REPORT.md`.
@@ -341,3 +361,14 @@ Six pilots ran on isolated committed-HEAD snapshots with sealed references outsi
 Results — same recall in every pair (1.0/1.0, 0.556/0.556, 0.778/0.778, 1.0/1.0, 1.0/1.0, 1.0/1.0); B/A overhead: tokens 2.4×–33× (total 17.7M vs 2.3M, 7.6×), tools 3.7× (230 vs 63), wall time 5.5× (1,203s vs 220s). pmo-p2's false per-line premise was rejected correctly in both arms. Sequential reuse was genuine (B cited `task:pilot-neu-p1` and compiler relationships) yet still re-read and re-verified source, so reuse did not reduce cost at fixture scale.
 
 Not shown: any correctness advantage of UPI at this scale; token-efficiency gain; token split. Engine quirks observed: `record-report` derives the id from `--topic`, `update` refuses type=task (replace used), 100 pre-existing knowledge warnings surfaced on PMO close. Acceptance remains a Product Owner decision; raw evidence is in `docs/UPI-K6.1-PILOT-EVIDENCE.md` and `C:\k61`.
+
+### K6.2 Overhead Root Cause and Simplification Assessment (2026-12-07)
+Three families (neutral SE, Strategic Game, PMO) ran A (conventional discovery), B (dictionary/memory/relationship queries without lifecycle; diagnostic only) and C (full K5), plus an SE1→SE2 sequential pair: 11 fresh agents, isolated trees, sealed references, identical 12-source-action budgets, frozen engine.
+
+Correctness was identical in every family (neutral 6/6, SG 4/6, PMO 4/5 read-grounded; C's 1.00 grader recall on PMO cites an unopened file). Totals — A 1.645M tokens / 34 tools / 160 s; B 2.655M / 45 / 251 s (1.61× / 1.32× / 1.57×); C 9.188M / 120 / 732 s (5.59× / 3.53× / 4.59×). PMO C is worst (6.16× tokens, 6.86× time). Sequential reuse saved 0.16× tokens yet still re-read 10 files.
+
+Root cause: turn amplification. Each governance call adds a turn that resends accumulated context; K6.1 cost tracked turns (corr 0.996 with turns²) and tool calls, not retrieved bytes (B/A source bytes 1.14×). PMO lifecycle commands alone took 169 s and 164 s of 458 s and 340 s. Dictionary hits are class/file granularity and cannot replace ordering reads. Token split by category is not attributable from aggregate telemetry.
+
+Classification — Essential: dictionary/index/search, stable IDs, one consolidated completion write, decisions. Optional: relationships, docs. Redundant: per-step ledger for read-only work, `--owns`/status checks, `record-report`+`replace`+`finalize` sequencing. Excessively expensive: mandatory K5 for read-only tasks, one CLI call per step, begin-time rebuild, first-report full refresh. Requiring redesign: single discovery entry point (≤2 KB, ≤5 anchors), on-demand relationship expansion, symbol-targeted source reads, one non-rebuilding knowledge write, advisory lifecycle for read-only tasks.
+
+Evidence: `docs/k62/k62-ablation-results.md`; raw runs in `C:\k62`. Implementation is a proposal pending Product Owner decision; no engine change was made.

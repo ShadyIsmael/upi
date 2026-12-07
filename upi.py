@@ -4453,7 +4453,7 @@ def _workflow_lookup(root, record_id):
 
 def main(argv=None):
     p=argparse.ArgumentParser(prog="upi",description="Universal Project Intelligence — persistent architecture index and token-aware task router")
-    p.add_argument("command",choices=["init","refresh","route","validate","status","watch","explain","knowledge","workflow"])
+    p.add_argument("command",choices=["index","init","refresh","route","validate","status","watch","explain","knowledge","workflow"])
     p.add_argument("--root",default=".",help="Repository root")
     p.add_argument("--task",help="Natural-language task for ROUTE")
     p.add_argument("--module",help="Module for EXPLAIN or DIAGRAM")
@@ -4517,7 +4517,12 @@ def main(argv=None):
     try:
         root=repo_root(args.root)
         cfg=load_config(root)
-        if args.command in ("init","refresh"):
+        if args.command=="index":
+            manifest, stats, updated = scan(root, cfg, force=True)
+            payload, code = knowledge_module().run(root, "build")
+            print(json.dumps({"updated":updated,"scan":stats,"knowledge":payload},ensure_ascii=True))
+            return code
+        elif args.command in ("init","refresh"):
             manifest,stats,updated=scan(root,cfg,force=(args.command=="init")) if args.command=="init" else fresh(root,cfg)
             print(json.dumps({"updated":updated,"manifest":manifest,"scan":stats},indent=2))
         elif args.command=="route":

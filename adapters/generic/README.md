@@ -2,7 +2,7 @@
 
 These adapters install Universal Project Intelligence (UPI) into an agent runtime without duplicating
 the canonical skill text. Every adapter here is thin: it carries runtime frontmatter plus either a
-pointer or the always-on UPI-first summary, and it defers the workflow to `<repo>/SKILL.md` (canonical
+pointer or the short navigation summary, and it defers the workflow to `<repo>/SKILL.md` (canonical
 body), `<repo>/AGENTS.md` (canonical rules) and `<repo>/integrations/AGENT-WORKFLOW.md` (platform-independent
 integration contract with the machine-readable `workflow-contract.json`). This is a deliberate anti-drift choice: project
 vocabulary, command details and policy live in one place, so fixing the canonical file fixes every
@@ -47,7 +47,7 @@ pointer:
    as needed. Copying a single directory is sufficient; no build, package or code generation step exists.
 3. Ensure the UPI engine and configuration are present in that repository (`upi.py`, `upi.ps1`,
    `knowledge.py`, `workflow.py`, `upi_config.json`). If the index does not exist yet, the agent will run
-   `init` on first use; governed tasks then start with `workflow --action begin`.
+   `index` on first use; strict audit is optional unless project policy requires it.
 4. Start a new agent session. Runtime skill and rule discovery can lag installation until a session
    restarts.
 5. Verify the runtime lists `universal-project-intelligence`, then confirm the agent can resolve the

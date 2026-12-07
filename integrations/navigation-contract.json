@@ -1,0 +1,31 @@
+{
+  "schema": "upi-navigation-contract/1",
+  "defaultMode": "navigation",
+  "commands": {
+    "index": {
+      "available": true,
+      "write": true
+    },
+    "lookup": {
+      "available": false,
+      "write": false,
+      "compatibility": "knowledge search"
+    },
+    "relations": {
+      "available": false,
+      "write": false,
+      "compatibility": "knowledge relationships"
+    },
+    "refresh": {
+      "available": true,
+      "write": true,
+      "compatibility": "knowledge refresh"
+    }
+  },
+  "strictAudit": {
+    "optional": true,
+    "contract": "workflow-contract.json"
+  },
+  "authorizesEdits": false,
+  "allowConventionalDiscovery": true
+}

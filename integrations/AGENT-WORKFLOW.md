@@ -1,96 +1,18 @@
-# UPI agent integration contract (K5)
+# UPI agent integration
 
-Platform-independent. Nothing here depends on an AI provider, SDK or hosted service. Any agent runtime that
-can run a shell command can participate.
+The default is navigation, not a mandatory task ledger. This replaces the previous K5 default under the Product Owner's Universal Project Index plan. The existing strict workflow and machine contract remain available for explicit audit use.
 
-Canonical sources: `<repo>/AGENTS.md` (rules), `<repo>/SKILL.md` (skill body), `workflow.py` (lifecycle
-engine), `workflow --action contract` (machine-readable contract, mirrored by `workflow-contract.json` in
-this directory). If this guide and those sources disagree, the canonical sources win.
-
-## 1. Required sequence
-
-Every task that changes or explains repository source runs this order. Register the task first; do not
-search the tree before it.
-
-| # | Step | Command evidence |
+| Operation | Portable command | Availability |
 |---|---|---|
-| 1 | Validate knowledge freshness | `workflow --action begin --task "<task>" --agent <id> [--mode ...] [--owns <glob> ...]` |
-| 2 | Search engineering memory and approved decisions | `knowledge --action search`; `workflow --action step --step memory --query "<q>"` |
-| 3 | Search dictionary records | `workflow --action step --step dictionary --query "<q>"` |
-| 4 | Follow typed relationships | `knowledge --action relationships|traverse|impact`; `--step relationships --id <record>` |
-| 5 | Retrieve only required source ranges | `--step source --file <path[:ranges]> --justification "<why>"` |
-| 6 | Implement the authorized task | `--step implement --changed-file <path>` (or `--no-change "<why>"`) |
-| 7 | Verify implementation | `--step verify --command "<cmd>" --exit-code <n>` |
-| 8 | Update canonical engineering knowledge | `--step knowledge_update --knowledge-op <op> --id <record>` |
-| 9 | Refresh affected records and relationships | performed by `close` through `knowledge finalize` |
-| 10 | Validate and finalize | `workflow --action close --task-id <id> [--topic <slug> --summary "<outcome>"]` |
+| Initial index | `python upi.py index --root .` | Source snapshot and canonical knowledge |
+| Lookup | `python upi.py knowledge --root . --action search --query "term"` | Existing compatibility search; compact reports-first wrapper planned |
+| Relationships | `python upi.py knowledge --root . --action relationships --id ID` | Existing compatibility query; bounded navigation wrapper planned |
+| Refresh | `python upi.py knowledge --root . --action refresh` | Existing consolidated snapshot/dictionary refresh; report integration planned |
+| Integrity | `python upi.py knowledge --root . --action validate` | Canonical validation |
+| Strict audit | `python upi.py workflow --root . --action contract` | Explicit optional K5 protocol |
 
-`begin` refreshes the index and dictionary once when stale. Do not refresh again during the task unless
-sources change. `close` is the single consolidated finalize.
+On Windows use `.\upi.ps1` instead of `python upi.py` where the Python executable is a Microsoft Store alias. Runtime: Python 3.10+; optional Node with the analyzed project's TypeScript, and .NET with NuGet for compiler-backed C# evidence. Providers can degrade to static evidence; report this honestly. No application database or hosted AI service is accessed.
 
-## 2. Modes
+Canonical identities are typed stable IDs. Records have a project-relative address, optional source span, parent and provenance. Edges link distinct IDs with direction, type and evidence. Preserve canonically identified entities across refresh and label ambiguous renames rather than guessing. Current source is implementation evidence; approved records indicate intent. Historical, missing, stale and unverified evidence must not be represented as current proof.
 
-| Mode | Use | Differences |
-|---|---|---|
-| `implementation` (default) | code, migration, configuration changes | every step mandatory; changed files must be inside scope |
-| `report-only` | the deliverable is documentation | `implement` names the report file; knowledge update mandatory |
-| `no-change` | a question answered without edits | `implement`, `verify` and `knowledge_update` accept a justified `--no-change`; finalize is deferred |
-
-## 3. What the engine enforces (mechanical)
-
-- Freshness: snapshot recorded; stale index/dictionary refreshed once at `begin`; missing dictionary fails.
-- Mandatory steps: `close` exits 4 listing every missing step and leaves the task open.
-- Scope: changed files outside the authorized scope are refused until `expand --reason ... --file ...`.
-- Paths: absolute, `..`, missing or out-of-root paths are refused; workflow writes only under
-  `docs/architecture/workflow/`.
-- Knowledge: `create` of an existing record is a refused duplicate; strict ops require an existing record;
-  at closure the referenced record must have advanced past the task's dictionary baseline revision.
-- Maintenance: `close` exits 5 when finalize did not run, reported validation errors, or a required record
-  did not advance.
-- Publication: ledger writes are atomic, locked per task, journaled, and recoverable with
-  `workflow --action recover`.
-- Fallback use: a route manifest requires `--fallback-reason`; manifests without a reason are refused.
-
-## 4. What remains instructional (not provable)
-
-- That the recorded searches were relevant and complete.
-- That source reads were minimal.
-- That verification commands were actually run as reported; the engine records exit codes and does not
-  re-execute commands.
-- That knowledge updates are faithful and that other agents' knowledge was genuinely reused.
-- That agents who never call the workflow obey it. The workflow governs participants, not the repository.
-
-Documentation alone does not guarantee compliance. Report these items as unverified.
-
-## 5. Multi-agent coordination
-
-1. One agent runs `begin` with an explicit `--owns` scope; others run `join --task-id <id> --agent <id> --owns <glob>`.
-2. Overlapping exclusive claims are refused. Ownership changes are explicit, never implicit.
-3. `status` returns `reuse_knowledge`: the record IDs already discovered. Search the gap instead of repeating work.
-4. Steps are attributed to the agent that recorded them; the ledger merges under a per-task lock.
-5. Interrupted work: run `workflow --action recover`; unreadable ledgers are restored from backup or reported,
-   never fabricated.
-
-## 6. Fallback structural routing
-
-The adaptive router is retained only for structural discovery when the dictionary has no usable anchor:
-
-```
-upi.py route --root . --task "<task>" --budget 16000
-upi.py workflow --root . --action begin --task "<task>" --agent <id> --manifest <manifest> --fallback-reason "<why>"
-```
-
-Do not redesign or tune the ranking algorithms, and never treat the router as an access-control boundary.
-
-## 7. Installation contract for a consuming repository
-
-1. Copy the engine files (`upi.py`, `upi.ps1`, `execution_flow.py`, `execution_graph.py`, `knowledge.py`,
-   `workflow.py`, `upi_config.json`), `SKILL.md`, `AGENTS.md` and `integrations/` to the repository root.
-2. Install one runtime adapter from `adapters/` or point the runtime at `SKILL.md` directly.
-3. Run `init`, then `validate`, then `workflow --action begin` for the first task.
-4. Keep project-specific configuration, indexes, `critical_flows`, workflow ledgers and knowledge in the
-   consuming repository. The engine is configuration-neutral.
-5. Upgrading the engine replaces engine files only; generated state under `docs/architecture/` is rebuilt by
-   refresh/finalize.
-
-No deployment, installation into another repository or network access is performed by this guide.
+Default read operations do not refresh or require audit bookkeeping. In explicit strict audit, use the existing begin/step/verify/close protocol and `workflow-contract.json`; permissions remain independent. Structural routing and other historical commands remain available as compatibility facilities.
