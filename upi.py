@@ -1073,7 +1073,8 @@ def is_safe_file(rel, cfg):
     name = pp.name.lower()
     if rel.lower() == "tools/upi/upi_config.json":
         return False
-    if name in SECRET_NAMES or name.startswith(".env"):
+    import project_inventory as inventory
+    if name in SECRET_NAMES or name.startswith(".env") or inventory.sensitive(rel):
         return False
     # Project settings and dependency locks can contain credentials or huge,
     # generated inventories; neither improves a source architecture index.
@@ -1092,7 +1093,16 @@ def list_source(root, cfg):
     excluded = set(x.lower() for x in cfg["excluded_directories"])
     found = {}
     for base, dirs, filenames in os.walk(root):
-        dirs[:] = sorted(x for x in dirs if x.lower() not in excluded and not (Path(base) / x).is_symlink())
+        def traversable(name):
+            if name.lower() in excluded:
+                return False
+            try:
+                meta = (Path(base) / name).lstat()
+                return (not stat.S_ISLNK(meta.st_mode)
+                        and not getattr(meta, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            except OSError:
+                return False
+        dirs[:] = sorted(x for x in dirs if traversable(x))
         for name in sorted(filenames):
             full = Path(base) / name
             rel = full.relative_to(root).as_posix()

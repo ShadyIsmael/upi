@@ -33,6 +33,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+import project_inventory as inventory
 from urllib.parse import quote
 
 KNOWLEDGE_SCHEMA = "upi-knowledge/3"
@@ -2058,7 +2059,8 @@ class _Builder:
                 item.get("sha256") or "",
                 [_evidence("snapshot-file-index",
                            f"{kind} file from UPI snapshot", "statically-extracted")],
-                "statically-extracted", kind_raw=kind, namespace=namespace))
+                "statically-extracted", kind_raw=kind, namespace=namespace,
+                file_metadata=item.get("file_metadata")))
 
     def _declared_type(self, path, name, line):
         text = _text(self.root, path, self.cfg, self.texts)
@@ -2544,7 +2546,15 @@ class _Builder:
                      relation_raw="IMPLEMENTS_INTERFACE" if relation == "implements" else "INHERITS")
 
     def _documents(self):
-        for rel in _iter_documents(self.root, self.cfg):
+        if "inventory" in self.snapshot:
+            paths = (row["path"] for row in self.snapshot["files"]
+                     if row["path"].lower().endswith(".md") and
+                     not row.get("file_metadata", {}).get("metadata_only"))
+        else:
+            paths = _iter_documents(self.root, self.cfg)
+        for rel in paths:
+            if inventory.sensitive(rel) or inventory.safe_regular(self.root, rel) is None:
+                continue
             path = self.root / rel
             try:
                 text = path.read_text(encoding="utf-8", errors="replace")
@@ -2554,7 +2564,7 @@ class _Builder:
             self.doc_fingerprints[rel] = fingerprint
             self.add(_record(
                 "document", rid("document", rel), Path(rel).stem, rel,
-                _doc_description(text), self.repo_id,
+                _doc_description(inventory.sanitized(text)), self.file_records.get(rel, self.repo_id),
                 _source(rel, 1, max(1, len(text.splitlines()))), None,
                 fingerprint, fingerprint,
                 [_evidence("document-discovery", "markdown file", "statically-extracted")],
@@ -3166,6 +3176,8 @@ def _assemble(root, snapshot, revision, previous=None, plan=None):
         if ("files" in prior and prior.get("digest") == semantic_inputs.get("digest")):
             semantic_inputs = dict(prior)
     dictionary["diagnostics"]["semantic_inputs"] = semantic_inputs
+    if "inventory" in snapshot:
+        dictionary["diagnostics"]["inventory"] = snapshot["inventory"]
     if plan:
         dictionary["diagnostics"]["incremental"] = {
             "mode": plan.get("mode"),
@@ -3305,6 +3317,14 @@ def build(root, snapshot=None, previous=None, write=True):
     explicit_snapshot = snapshot is not None
     snapshot = snapshot or _load_snapshot(root)
     previous = previous if previous is not None else load(root)
+    if not explicit_snapshot:
+        snapshot["files"], snapshot["inventory"] = inventory.collect(
+            root, snapshot["files"], previous, _project_config(root).get("excluded_directories", ()))
+        known_paths = {row["path"] for row in snapshot["files"] if not row.get("file_metadata", {}).get("metadata_only")}
+        snapshot["symbols"] = [row for row in snapshot["symbols"] if row.get("file") in known_paths]
+        snapshot["edges"] = [row for row in snapshot["edges"] if not (
+            (row.get("from_file") and row["from_file"] not in known_paths) or
+            (row.get("to_file") and row["to_file"] not in known_paths))]
     revision = int((previous or {}).get("revision") or 0) + 1
     if explicit_snapshot:
         # A caller-supplied snapshot is external input: its per-file heuristic
@@ -4208,6 +4228,8 @@ CONTEXT_LEVEL_KEYS = {
 
 
 def _read_source_ranges(root, path, ranges, max_bytes=None):
+    if inventory.sensitive(path) or inventory.safe_regular(root, path) is None:
+        return {"error": "source unavailable or metadata only"}
     candidate = (Path(root) / path).resolve()
     root_path = Path(root).resolve()
     if root_path not in candidate.parents and candidate != root_path:
@@ -4225,7 +4247,7 @@ def _read_source_ranges(root, path, ranges, max_bytes=None):
             continue
         start = max(1, int(start))
         end = min(len(lines), max(start, int(end)))
-        text = "\n".join(lines[start - 1:end])
+        text = inventory.sanitized("\n".join(lines[start - 1:end]))
         if len(text.encode("utf-8")) > budget:
             text = text.encode("utf-8")[:budget].decode("utf-8", "ignore")
             payload["truncated"] = True
@@ -5377,6 +5399,11 @@ def validate(root, dictionary=None, check_source=True):
             if not path.exists():
                 if record["type"] in ("file", "document"):
                     warnings.append(f"Stale (deleted): {rel_path}")
+                continue
+            if (record.get("file_metadata") or {}).get("metadata_only") or inventory.sensitive(rel_path):
+                continue
+            if inventory.safe_regular(root, rel_path) is None:
+                warnings.append(f"Unavailable source: {record['id']}")
                 continue
             if rel_path not in hashes:
                 hashes[rel_path] = _sha256_file(path)
