@@ -5,8 +5,8 @@ The default is navigation, not a mandatory task ledger. This replaces the previo
 | Operation | Portable command | Availability |
 |---|---|---|
 | Initial index | `python upi.py index --root .` | Source snapshot and canonical knowledge |
-| Lookup | `python upi.py knowledge --root . --action search --query "term"` | Existing compatibility search; compact reports-first wrapper planned |
-| Relationships | `python upi.py knowledge --root . --action relationships --id ID` | Existing compatibility query; bounded navigation wrapper planned |
+| Lookup | `python upi.py lookup --root . --query "term"` | Compact reports-first indexed response |
+| Relationships | `python upi.py relations --root . --id ID` | Bounded edges, expansion and diagrams |
 | Refresh | `python upi.py knowledge --root . --action refresh` | Existing consolidated snapshot/dictionary refresh; report integration planned |
 | Integrity | `python upi.py knowledge --root . --action validate` | Canonical validation |
 | Strict audit | `python upi.py workflow --root . --action contract` | Explicit optional K5 protocol |

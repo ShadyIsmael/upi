@@ -10,7 +10,7 @@ The Product Owner's December 7 Universal Project Index plan supersedes mandatory
 | Optional compatibility | K5 workflow ledger and its JSON contract, adaptive route, complex diagrams |
 | Retired as defaults | Enforced per-step commands, read justifications, artificial no-change reports and treating suggestions as scope permissions |
 
-`index` builds the source snapshot and canonical dictionary. Existing `knowledge` reads and strict audit remain available. The lightweight lookup and relations wrappers are planned in Sprint 3; one-step knowledge maintenance is planned in Sprint 4. Storage remains schema-compatible; no change to historical evidence, ranking engine, external applications or authorization. Canonical identity, freshness and evidence interpretation are described in the integration guide.
+`index` builds the source snapshot and canonical dictionary. Existing `knowledge` reads and strict audit remain available. The lightweight lookup and relations wrappers read the existing indexes and expose missing or stale state without rebuilding. The default response has a 2 KiB UTF-8 JSON budget and up to five source anchors. Navigate directly from an ID, add repeated --related-id values, or request bounded traversal or a diagram. These tool responses are evidence, not runtime traces. One-step knowledge maintenance is planned in Sprint 4. Storage remains schema-compatible; no change to historical evidence, ranking engine, external applications or authorization. Canonical identity, freshness and evidence interpretation are described in the integration guide.
 
 ---
 

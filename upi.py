@@ -4463,7 +4463,7 @@ def _workflow_lookup(root, record_id):
 
 def main(argv=None):
     p=argparse.ArgumentParser(prog="upi",description="Universal Project Intelligence — persistent architecture index and token-aware task router")
-    p.add_argument("command",choices=["index","init","refresh","route","validate","status","watch","explain","knowledge","workflow"])
+    p.add_argument("command",choices=["index","lookup","relations","init","refresh","route","validate","status","watch","explain","knowledge","workflow"])
     p.add_argument("--root",default=".",help="Repository root")
     p.add_argument("--task",help="Natural-language task for ROUTE")
     p.add_argument("--module",help="Module for EXPLAIN or DIAGRAM")
@@ -4474,7 +4474,8 @@ def main(argv=None):
     p.add_argument("--no-write",action="store_true",help="Router: do not save task report")
     p.add_argument("--action",help="Knowledge action (build, refresh, finalize, validate, quality, search, get, children, parents, relationships, docs, location, diagram, traverse, impact, path, http, context, record-report, record-decision, record, create, update, replace, merge, supersede, verify, stats)")
     p.add_argument("--query",help="Knowledge search text")
-    p.add_argument("--id",dest="record_id",help="Knowledge record ID")
+    p.add_argument("--id",dest="record_id",help="Canonical record ID")
+    p.add_argument("--related-id",action="append",default=[],help="Additional record ID for relations (repeatable)")
     p.add_argument("--type",dest="record_type",help="Knowledge record type filter")
     p.add_argument("--relation",help="Knowledge relationship type filter")
     p.add_argument("--direction",choices=["in","out","both"],help="Relationship direction (default: both; traversal and diagram default: out)")
@@ -4535,6 +4536,27 @@ def main(argv=None):
         elif args.command in ("init","refresh"):
             manifest,stats,updated=scan(root,cfg,force=(args.command=="init")) if args.command=="init" else fresh(root,cfg)
             print(json.dumps({"updated":updated,"manifest":manifest,"scan":stats},indent=2))
+        elif args.command in ("lookup", "relations"):
+            import navigation
+            k = knowledge_module()
+            limit = min(100, max(1, args.limit or (5 if args.command == "lookup" else 10)))
+            cap = min(65536, max(128, args.max_bytes or 2048))
+            if args.command == "lookup":
+                payload, code = navigation.lookup(k, root, query=args.query or args.task,
+                                                  record_id=args.record_id, module=args.module,
+                                                  kind=args.record_type, count=limit, offset=max(0, args.offset),
+                                                  max_bytes=cap)
+            else:
+                ids = ([args.record_id] if args.record_id else []) + args.related_id
+                if not ids:
+                    p.error("--id or --related-id is required for relations")
+                payload, code = navigation.relations(k, root, list(dict.fromkeys(ids))[:20],
+                                                     direction=args.direction or "both", relation=args.relation,
+                                                     depth=min(4, max(1, args.depth or 1)), count=limit,
+                                                     offset=max(0, args.offset), max_bytes=cap,
+                                                     kind=args.kind, module=args.module)
+            print(json.dumps(payload,ensure_ascii=True,separators=(",",":")))
+            return code
         elif args.command=="route":
             if not args.task:
                 p.error("--task is required for route")

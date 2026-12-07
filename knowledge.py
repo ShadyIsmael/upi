@@ -1957,6 +1957,7 @@ class _Builder:
         self._verifications()
         self._contains()
         self._graph_relationships()
+        self._asset_relationships()
         self._module_dependencies()
         return self.snapshot["files"]
 
@@ -2061,6 +2062,49 @@ class _Builder:
                            f"{kind} file from UPI snapshot", "statically-extracted")],
                 "statically-extracted", kind_raw=kind, namespace=namespace,
                 file_metadata=item.get("file_metadata")))
+
+    def _asset_relationships(self):
+        if "inventory" not in self.snapshot:
+            return
+        asset_suffixes = set().union(*(extensions for kind, extensions in inventory.KINDS.items()
+                                       if kind in {"image", "font", "audio", "video", "archive", "binary"}))
+        assets = {path for path in self.files
+                  if Path(path).suffix.lower() in asset_suffixes
+                  and not self.files[path].get("file_metadata", {}).get("metadata_only")}
+        if not assets:
+            return
+        asset_change = bool(self.incremental and any(
+            Path(path).suffix.lower() in asset_suffixes for path in self.affected | self.removed))
+        pattern = re.compile(r"""['"]((?:(?:\.\.?/)+|/)?(?:[@\w.-]+/)*[\w .-]+\.[A-Za-z0-9]+)(?:[?#][^'"]*)?['"]""")
+        text_kinds = {"source", "script", "configuration", "deployment", "schema", "documentation"}
+        for path, item in self.files.items():
+            if self.incremental and not asset_change and path not in self.affected:
+                continue
+            if (item.get("file_metadata", {}).get("metadata_only") or
+                    inventory.KINDS_BY_SUFFIX.get(Path(path).suffix.lower()) not in text_kinds):
+                continue
+            source = _text(self.root, path, self.cfg, self.texts)
+            for match in pattern.finditer(source):
+                value = match.group(1)
+                if Path(value).suffix.lower() not in asset_suffixes:
+                    continue
+                import posixpath
+                if value.startswith("/"):
+                    candidates = {value.lstrip("/")}
+                elif value.startswith("."):
+                    candidates = {posixpath.normpath(posixpath.join(posixpath.dirname(path), value))}
+                else:
+                    # Bare path is only usable when uniquely traceable in this inventory.
+                    candidates = {value, posixpath.normpath(posixpath.join(posixpath.dirname(path), value))}
+                found = assets.intersection(candidates)
+                if len(found) != 1:
+                    continue
+                target = next(iter(found))
+                line = source.count("\n", 0, match.start()) + 1
+                self.add_rel(self.file_records.get(path), "references", self.file_records.get(target),
+                             "References a project asset through a static literal.",
+                             _evidence("asset-path-literal", f"{path}:{line}", "statically-extracted"),
+                             "statically-extracted", relation_raw="ASSET_USAGE")
 
     def _declared_type(self, path, name, line):
         text = _text(self.root, path, self.cfg, self.texts)

@@ -7,12 +7,12 @@
       "write": true
     },
     "lookup": {
-      "available": false,
+      "available": true,
       "write": false,
       "compatibility": "knowledge search"
     },
     "relations": {
-      "available": false,
+      "available": true,
       "write": false,
       "compatibility": "knowledge relationships"
     },
