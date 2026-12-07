@@ -97,8 +97,8 @@ def lookup(k, root, query=None, record_id=None, module=None, kind=None, count=5,
         elif len(data["anchors"]) < count and not row.get("historical"):
             data["anchors"].append(_compact(row))
     data["truncated"] = page["total"] > len(data["reports"]) + len(data["anchors"])
-    if offset + candidate_limit < page["total"]:
-        data["next_offset"] = offset + candidate_limit
+    if data["truncated"] and offset + count < page["total"]:
+        data["next_offset"] = offset + count
     return _window(data, max_bytes), 0
 
 
@@ -140,3 +140,45 @@ def relations(k, root, ids, direction="both", relation=None, depth=1,
         except ValueError:
             data["relations"].append({"id": record_id, "status": "not-found"})
     return _window(data, max_bytes), 0
+
+
+def refresh(k, root, fresh_source, topic=None, title=None, summary=None, links=None,
+            status=None, verification=None, report_only=False):
+    """Publish source and optional canonical knowledge together under a writer lock."""
+    from project_inventory import writer
+    with writer(root):
+        previous = k.load(root)
+        if report_only:
+            if _state(k, root) != "published":
+                raise ValueError("report-only refresh requires a usable published index")
+            dictionary = previous
+            scan = {"mode": "report-only", "parsed": 0}
+            updated = False
+        else:
+            _manifest, scan, updated = fresh_source()
+            dictionary = k.build(root, previous=previous, write=False)
+        view = k._previous_view(root, previous)
+        changed_records = None
+        topic_record = None
+        if topic or title or summary or links:
+            if not topic or not summary:
+                raise ValueError("knowledge update requires --topic and --summary")
+            topic_record = k.record_knowledge(
+                root, "outcome", topic, title or topic, summary, links=links,
+                status=status, verification=verification, write=False, _dictionary=dictionary)
+            if report_only:
+                changed_records = {topic_record["id"]}
+        if report_only and topic_record is None:
+            return {"updated": False, "scan": scan, "revision": dictionary["revision"]}, 0
+        dictionary["navigation_snapshot"] = dictionary.get("snapshot")
+        records = {item["id"] for item in dictionary["records"]}
+        if any(edge["from"] not in records or edge["to"] not in records
+               for edge in dictionary["relationships"]):
+            raise ValueError("Refusing to publish navigation state with dangling relationships")
+        k._save(root, dictionary, previous=view if report_only else None, dirty_records=changed_records)
+        journal = k._read_json(k.journal_path(root)) or {}
+        if journal.get("status") != "committed":
+            return {"updated": False, "state": "recovery-required"}, 3
+        return {"updated": updated or topic_record is not None, "scan": scan,
+                "revision": dictionary["revision"], "record": topic_record and topic_record["id"],
+                "inventory": (dictionary.get("diagnostics") or {}).get("inventory", {}).get("indexed_files")}, 0

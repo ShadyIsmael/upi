@@ -4476,6 +4476,7 @@ def main(argv=None):
     p.add_argument("--query",help="Knowledge search text")
     p.add_argument("--id",dest="record_id",help="Canonical record ID")
     p.add_argument("--related-id",action="append",default=[],help="Additional record ID for relations (repeatable)")
+    p.add_argument("--report-only",action="store_true",help="Refresh knowledge only when repository source is unchanged")
     p.add_argument("--type",dest="record_type",help="Knowledge record type filter")
     p.add_argument("--relation",help="Knowledge relationship type filter")
     p.add_argument("--direction",choices=["in","out","both"],help="Relationship direction (default: both; traversal and diagram default: out)")
@@ -4529,12 +4530,21 @@ def main(argv=None):
         root=repo_root(args.root)
         cfg=load_config(root)
         if args.command=="index":
-            manifest, stats, updated = scan(root, cfg, force=True)
-            payload, code = knowledge_module().run(root, "build")
+            from project_inventory import writer
+            with writer(root):
+                manifest, stats, updated = scan(root, cfg, force=True)
+                payload, code = knowledge_module().run(root, "build")
             print(json.dumps({"updated":updated,"scan":stats,"knowledge":payload},ensure_ascii=True))
             return code
-        elif args.command in ("init","refresh"):
-            manifest,stats,updated=scan(root,cfg,force=(args.command=="init")) if args.command=="init" else fresh(root,cfg)
+        elif args.command=="refresh":
+            import navigation
+            payload, code = navigation.refresh(knowledge_module(), root, lambda: fresh(root,cfg),
+                 topic=args.topic, title=args.title, summary=args.summary, links=args.links,
+                 status=args.status, verification=args.verification, report_only=args.report_only)
+            print(json.dumps(payload,ensure_ascii=True,separators=(",",":")))
+            return code
+        elif args.command=="init":
+            manifest,stats,updated=scan(root,cfg,force=True)
             print(json.dumps({"updated":updated,"manifest":manifest,"scan":stats},indent=2))
         elif args.command in ("lookup", "relations"):
             import navigation

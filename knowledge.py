@@ -4770,11 +4770,13 @@ DEFAULT_STATUS = {
 
 def record_knowledge(root, record_type, slug, title, summary, links=None,
                      status=None, write=True, root_cause=None, supersedes=None,
-                     create_only=False, update_only=False, verification=None):
+                     create_only=False, update_only=False, verification=None, _dictionary=None):
     if record_type not in KNOWLEDGE_EXPLICIT_TYPES:
         raise ValueError("type must be one of " + ", ".join(KNOWLEDGE_EXPLICIT_TYPES))
     root = _repo_root(root)
-    dictionary = load(root)
+    title, summary = inventory.sanitized(title), inventory.sanitized(summary)
+    root_cause = inventory.sanitized(root_cause) if root_cause else None
+    dictionary = _dictionary if _dictionary is not None else load(root)
     if dictionary is None:
         raise ValueError("Knowledge dictionary missing; run 'knowledge --action build'")
     previous_view = _previous_view(root, dictionary)

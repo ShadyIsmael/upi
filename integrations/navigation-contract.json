@@ -19,7 +19,8 @@
     "refresh": {
       "available": true,
       "write": true,
-      "compatibility": "knowledge refresh"
+      "compatibility": "knowledge refresh",
+      "reportOnly": true
     }
   },
   "strictAudit": {

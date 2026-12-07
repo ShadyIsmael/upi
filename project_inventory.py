@@ -147,3 +147,53 @@ def collect(root, source_files, previous=None, excluded=()):
                    "indexed_files": len(files), "excluded_entries": len(omissions),
                    "counts": dict(Counter(item["reason"] for item in omissions)),
                    "exclusions": omissions}
+
+
+class writer:
+    """A same-host advisory process lock released by the OS after a crash."""
+    def __init__(self, root, timeout=20):
+        self.path = Path(root) / "docs" / "architecture" / "knowledge" / ".writer.lock"
+        self.timeout = timeout
+        self.handle = None
+
+    def __enter__(self):
+        import time
+        parents = (self.path, self.path.parent, *self.path.parents)
+        for target in parents:
+            try:
+                info = target.lstat()
+            except FileNotFoundError:
+                continue
+            if (stat.S_ISLNK(info.st_mode) or
+                    getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 1024)):
+                raise ValueError("UPI writer path must not be a symbolic link or junction")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.handle = self.path.open("a+b")
+        end = time.monotonic() + self.timeout
+        while True:
+            try:
+                self.handle.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                if time.monotonic() >= end:
+                    self.handle.close()
+                    raise ValueError("UPI writer busy; retry rather than overwriting current knowledge") from None
+                time.sleep(0.03)
+
+    def __exit__(self, *_):
+        try:
+            self.handle.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.handle.fileno(), fcntl.LOCK_UN)
+        finally:
+            self.handle.close()

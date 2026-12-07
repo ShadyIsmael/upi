@@ -7,7 +7,7 @@ The default is navigation, not a mandatory task ledger. This replaces the previo
 | Initial index | `python upi.py index --root .` | Source snapshot and canonical knowledge |
 | Lookup | `python upi.py lookup --root . --query "term"` | Compact reports-first indexed response |
 | Relationships | `python upi.py relations --root . --id ID` | Bounded edges, expansion and diagrams |
-| Refresh | `python upi.py knowledge --root . --action refresh` | Existing consolidated snapshot/dictionary refresh; report integration planned |
+| Refresh | `python upi.py refresh --root .` | One source/dictionary publication; optional --topic/--summary and --report-only |
 | Integrity | `python upi.py knowledge --root . --action validate` | Canonical validation |
 | Strict audit | `python upi.py workflow --root . --action contract` | Explicit optional K5 protocol |
 
