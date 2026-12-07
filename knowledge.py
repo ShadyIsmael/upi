@@ -2628,7 +2628,7 @@ class _Builder:
                 continue
             rel_manifest = manifest_path.relative_to(self.root).as_posix()
             report_path = manifest.get("report_path")
-            source_rel = report_path if isinstance(report_path, str) and (self.root / report_path).exists() else rel_manifest
+            source_rel = report_path if isinstance(report_path, str) and inventory.safe_regular(self.root, report_path) and not inventory.sensitive(report_path) else rel_manifest
             stem = manifest_path.stem
             record_id = rid("task", f"scope/{stem}")
             self.add(_record(
@@ -2893,19 +2893,35 @@ def _reconcile(previous, current, revision, plan=None):
     cur_files = sorted((rec for rec in cur_records.values() if rec["type"] == "file"),
                        key=lambda rec: rec["id"])
     added_files = [rec for rec in cur_files if rec["id"] not in prev_records]
+    preserve_file_ids = "inventory" in (current.get("diagnostics") or {})
     for old in prev_files:
-        if old["id"] in cur_records or not old.get("source_fingerprint"):
+        if old["id"] in cur_records:
             continue
-        candidates = [rec for rec in added_files if rec["id"] not in used
-                      and rec.get("source_fingerprint") == old["source_fingerprint"]]
+        old_path = (old.get("source") or {}).get("path")
+        same_path = [rec for rec in added_files if rec["id"] not in used
+                     and (rec.get("source") or {}).get("path") == old_path] if preserve_file_ids else []
+        candidates = same_path or [rec for rec in added_files if rec["id"] not in used
+                                   and old.get("source_fingerprint")
+                                   and rec.get("source_fingerprint") == old["source_fingerprint"]]
         if len(candidates) != 1:
+            if len(candidates) > 1 and preserve_file_ids:
+                pending_ambiguous.update(candidate["id"] for candidate in candidates)
             continue
         new = candidates[0]
-        used.add(new["id"])
-        remap[old["id"]] = new["id"]
+        new_id = new["id"]
+        used.add(new_id)
         _carry_identity(new, old)
-        new["renamed_from"] = (old.get("source") or {}).get("path")
-        new["aliases"] = sorted(set((old.get("aliases") or []) + [old["id"]]))
+        if preserve_file_ids:
+            del cur_records[new_id]
+            new["id"] = old["id"]
+            current_remap[new_id] = old["id"]
+            cur_records[old["id"]] = new
+            new["aliases"] = sorted(set((old.get("aliases") or []) + [new_id]))
+        else:
+            remap[old["id"]] = new_id
+            new["aliases"] = sorted(set((old.get("aliases") or []) + [old["id"]]))
+        if not same_path:
+            new["renamed_from"] = old_path
         old_symbols = _unique_name_map(prev_records.values(),
                                        (old.get("source") or {}).get("path"))
         new_symbols = _unique_name_map(cur_records.values(), new["source"]["path"])
@@ -3357,12 +3373,15 @@ def _previous_view(root, previous):
                               if search_index is not None else None)}
 
 
-def build(root, snapshot=None, previous=None, write=True):
+def build(root, snapshot=None, previous=None, write=True, universal=None):
     root = _repo_root(root)
     explicit_snapshot = snapshot is not None
     snapshot = snapshot or _load_snapshot(root)
     previous = previous if previous is not None else load(root)
-    if not explicit_snapshot:
+    if universal is None:
+        universal = "inventory" in ((previous or {}).get("diagnostics") or {})
+    if universal:
+        snapshot = dict(snapshot)
         snapshot["files"], snapshot["inventory"] = inventory.collect(
             root, snapshot["files"], previous, _project_config(root).get("excluded_directories", ()))
         known_paths = {row["path"] for row in snapshot["files"] if not row.get("file_metadata", {}).get("metadata_only")}

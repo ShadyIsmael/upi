@@ -4533,7 +4533,8 @@ def main(argv=None):
             from project_inventory import writer
             with writer(root):
                 manifest, stats, updated = scan(root, cfg, force=True)
-                payload, code = knowledge_module().run(root, "build")
+                k = knowledge_module()
+                payload, code = k._summary(k.build(root, universal=True)), 0
             print(json.dumps({"updated":updated,"scan":stats,"knowledge":payload},ensure_ascii=True))
             return code
         elif args.command=="refresh":

@@ -156,7 +156,7 @@ def refresh(k, root, fresh_source, topic=None, title=None, summary=None, links=N
             updated = False
         else:
             _manifest, scan, updated = fresh_source()
-            dictionary = k.build(root, previous=previous, write=False)
+            dictionary = k.build(root, previous=previous, write=False, universal=True)
         view = k._previous_view(root, previous)
         changed_records = None
         topic_record = None

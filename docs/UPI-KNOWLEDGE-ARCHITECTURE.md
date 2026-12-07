@@ -15,7 +15,7 @@ The Product Owner's December 7 Universal Project Index plan supersedes mandatory
 ---
 
 ### Scope and file coverage
-The canonical dictionary combines source/provider evidence with an explicit filesystem inventory, including hidden and untracked regular files and unknown formats. Generated UPI state, dependencies, caches, VCS internals and link targets are not traversed; exclusions enumerate the opaque subtree or entry, not its unknown descendants. File records distinguish sensitive metadata, size, format and available image dimensions. Bounded source access never follows junctions or reads metadata-only files. This is inventory coverage, not a claim of complete semantic coverage.
+The navigation index combines source/provider evidence with an explicit filesystem inventory, including hidden and untracked regular files and unknown formats. Generated UPI state, dependencies, caches, VCS internals and link targets are not traversed; exclusions enumerate the opaque subtree or entry, not its unknown descendants. File records distinguish sensitive metadata, size, format and available image dimensions. Bounded source access never follows junctions or reads metadata-only files. This is inventory coverage, not a claim of complete semantic coverage. A verified relocation preserves the canonical file ID in navigation mode; a legacy dictionary remains compatible until explicitly migrated by the navigation index or refresh.
 
 ## Preserved K1–K5 architecture and historical claims
 
