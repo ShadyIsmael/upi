@@ -430,6 +430,7 @@ def _run_analyzer(root, c, cache_dir, rel_paths, fingerprint=""):
     try:
         import re
         from project_inventory import sanitized, sanitized_value
+        cache_dir.mkdir(parents=True, exist_ok=True)
         staged = tempfile.TemporaryDirectory(prefix="upi-cs-unpublished-", dir=cache_dir.parent)
         cmd = [
             dotnet, str(dll),
