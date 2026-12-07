@@ -24,6 +24,7 @@ class NavigationAcceptance(unittest.TestCase):
         self.write(".config/hidden.custom", "unsupported")
         self.write("vendor-file.custom", "another file")
         self.write("node_modules/ignored.js", "this must not be read")
+        self.write("synthetic.py", "def get_label(): return " + repr("ghp_" + "q" * 36))
         asset = self.root / "assets/logo.gif"
         asset.parent.mkdir()
         asset.write_bytes(b"GIF89a\x04\x00\x03\x00")
@@ -77,8 +78,12 @@ class NavigationAcceptance(unittest.TestCase):
         self.assertEqual((asset["file_metadata"]["width"], asset["file_metadata"]["height"]), (4, 3))
         self.assertTrue(self.get("file:.env")["file_metadata"]["metadata_only"])
         self.assertNotIn(MARKER, json.dumps(self.get("file:.env")))
-        for path in (self.root / STATE / "knowledge").glob("*.json*"):
-            self.assertNotIn(MARKER.encode(), path.read_bytes())
+        for path in (self.root / STATE).rglob("*.json*"):
+            if not path.is_file():
+                continue
+            data = path.read_bytes()
+            self.assertNotIn(MARKER.encode(), data)
+            self.assertNotIn(("ghp_" + "q" * 36).encode(), data)
 
     def test_NAV_08_NAV_10_NAV_12_direction_budget_diagram(self):
         incoming = self.call("relations", "--id", "file:assets/logo.gif", "--direction", "in")

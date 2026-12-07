@@ -426,11 +426,15 @@ def _run_analyzer(root, c, cache_dir, rel_paths, fingerprint=""):
     ) as tf:
         tf.write("\n".join(rel_paths))
         list_file = tf.name
+    staged = None
     try:
+        import re
+        from project_inventory import sanitized, sanitized_value
+        staged = tempfile.TemporaryDirectory(prefix="upi-cs-unpublished-", dir=cache_dir.parent)
         cmd = [
             dotnet, str(dll),
             "--root", str(root),
-            "--cache", str(cache_dir),
+            "--cache", staged.name,
             "--files-file", list_file,
             "--provider-version", PROVIDER_VERSION,
         ]
@@ -456,14 +460,22 @@ def _run_analyzer(root, c, cache_dir, rel_paths, fingerprint=""):
         if proc.returncode != 0 and summary is None:
             return {
                 "available": False,
-                "reason": f"analyzer exited {proc.returncode}: {(proc.stderr or '')[-400:]}",
+                "reason": f"analyzer exited {proc.returncode}: {sanitized((proc.stderr or chr(32))[-400:])}",
             }
-        return {"available": True, "summary": summary or {}}
+        for artifact in Path(staged.name).glob("*.json"):
+            if not re.fullmatch(r"[a-fA-F0-9]{64}\.json", artifact.name):
+                continue
+            value = sanitized_value(json.loads(artifact.read_text(encoding="utf-8")))
+            artifact.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+            os.replace(artifact, cache_dir / artifact.name)
+        return {"available": True, "summary": sanitized_value(summary or {})}
     except subprocess.TimeoutExpired:
         return {"available": False, "reason": f"analyzer timed out after {c['timeout_seconds']}s"}
     except Exception as exc:  # noqa: BLE001
         return {"available": False, "reason": f"analyzer invocation failed: {exc}"}
     finally:
+        if staged is not None:
+            staged.cleanup()
         try:
             os.unlink(list_file)
         except OSError:

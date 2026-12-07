@@ -731,7 +731,8 @@ def refresh(root, cfg, changed_files) -> dict:
                 record["provider_fingerprint"] = provider_fingerprint
                 try:
                     out = _record_path(cache_dir, sha)
-                    out.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+                    from project_inventory import sanitized_value
+                    out.write_text(json.dumps(sanitized_value(record), ensure_ascii=False), encoding="utf-8")
                     stats["records_written"] += 1
                 except OSError as exc:
                     stats["errors"].append(f"cache write failed for {rel}: {exc}")

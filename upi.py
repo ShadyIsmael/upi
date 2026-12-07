@@ -93,11 +93,15 @@ def atomic_write(p, value):
 
 
 def json_write(p, obj):
+    from project_inventory import sanitized_value
+    obj = sanitized_value(obj)
     atomic_write(p, json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 
 
 def jsonl_write(p, records):
-    atomic_write(p, "".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in records))
+    from project_inventory import sanitized_value
+    atomic_write(p, "".join(json.dumps(sanitized_value(x), ensure_ascii=False, sort_keys=True) + "\n"
+                            for x in records))
 
 
 def jsonl_read(p):
@@ -1074,7 +1078,7 @@ def is_safe_file(rel, cfg):
     if rel.lower() == "tools/upi/upi_config.json":
         return False
     import project_inventory as inventory
-    if name in SECRET_NAMES or name.startswith(".env") or inventory.sensitive(rel):
+    if (name in SECRET_NAMES or name.startswith(".env") or inventory.sensitive(rel) or inventory.TOKEN.search(rel)):
         return False
     # Project settings and dependency locks can contain credentials or huge,
     # generated inventories; neither improves a source architecture index.

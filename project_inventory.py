@@ -197,3 +197,14 @@ class writer:
                 fcntl.flock(self.handle.fileno(), fcntl.LOCK_UN)
         finally:
             self.handle.close()
+
+
+def sanitized_value(value):
+    """Redact recognized credential forms in JSON-shaped generated evidence."""
+    if isinstance(value, str):
+        return sanitized(value)
+    if isinstance(value, dict):
+        return {key: sanitized_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [sanitized_value(item) for item in value]
+    return value

@@ -321,7 +321,6 @@
     "csharp": {
       "enabled": true,
       "dotnet": "dotnet",
-      "project": "semantic/csharp",
       "configuration": "Release",
       "cache_dir": "docs/architecture/semantic-cache/csharp",
       "batch_size": 200,
