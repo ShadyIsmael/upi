@@ -7,6 +7,19 @@ Phase-2.1 hashes replace the Phase-2 values for the files touched by the closure
 
 SHA-256 values are of the committed (LF-normalised) content; `.gitattributes` pins `eol=lf` so checkouts hash identically.
 
+
+## Release candidate correctness closure
+
+Baseline: `f18cb918b772eba3516f6e14b057550e29ae42d3`. The inventory and hashes below retain their original Phase 2.1 provenance; they are not current release-candidate hashes.
+
+| Requirements | Implementation | Focused evidence |
+|---|---|---|
+| ARC-01/02, NAV-02/05/06: advisory discovery, including from any indexed element | Generator in `upi.py`; fallback in `workflow.py`; opt-in contract in `integrations/workflow-contract.json`; otherwise no changes to existing advisory skill/adapters | Generated `INDEX.md` names lookup and relations, allows independent searching in any permitted module, and labels audit opt-in. CLI test resolves ordinary query, asset and folder IDs and branches without writing state. |
+| INT-01/02/03, PERF-04: preserve incremental publication | `knowledge.build` returns its existing publish plan to `navigation.refresh`; the writer reuses clean spans and supplies dirty records and edges when appropriate. Full/fallback plans still publish without reuse. | Non-code edit publishes updated fingerprint with previous indexed spans and only the changed record dirty. Existing rename/deletion and recovery scenarios run in the focused navigation suite, not the full regression suite. |
+| MEM-03/05/07, INT-03: combine source and knowledge changes coherently | `navigation.refresh` unions source deltas with the updated outcome and its outgoing link keys before committing one publication. | Combined refresh test reads back updated report, new fingerprint, and refreshed evidence on the existing link key. Existing report-only tests cover no source parse and stable canonical ID. |
+| PERF-01/02/04: recover saved baseline evidence | `perf-final-pmo.json` and `single-final-{neutral,sg,pmo}.json` (unchanged Windows evidence, measured on baseline) | PMO: 2,584 indexed + 889 excluded = 3,473 accounted; structural validation passed with 62 warnings; warm lookup P95 172.845 ms (20), above 100 ms. Isolated non-code refresh median, 3 samples each: neutral 0.269 s, game 4.297 s, PMO 59.562 s, above 5 s. These are baseline results, not a post-fix performance claim. |
+| AB-01 through AB-04: independent GitHub-based acceptance | Local candidate only; no GitHub push or deployment. | Still open: pin candidate on authorization; run 24 sealed pairs and six fresh repeats with comparable actual token telemetry, time to verified evidence, total time and independent correctness scoring. |
+
 ## 1. Engine and helpers
 
 | Feature | File | Provenance | SHA-256 | Notes |

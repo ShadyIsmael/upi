@@ -3373,7 +3373,7 @@ def _previous_view(root, previous):
                               if search_index is not None else None)}
 
 
-def build(root, snapshot=None, previous=None, write=True, universal=None):
+def build(root, snapshot=None, previous=None, write=True, universal=None, publication_plan=None):
     root = _repo_root(root)
     explicit_snapshot = snapshot is not None
     snapshot = snapshot or _load_snapshot(root)
@@ -3398,6 +3398,8 @@ def build(root, snapshot=None, previous=None, write=True, universal=None):
     else:
         plan = _plan_refresh(root, snapshot, previous)
     dictionary = _assemble(root, snapshot, revision, previous, plan)
+    if publication_plan is not None:
+        publication_plan.update(plan)
     if write:
         if plan.get("mode") == "incremental":
             view = _previous_view(root, previous)

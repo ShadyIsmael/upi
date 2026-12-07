@@ -148,7 +148,7 @@ def contract():
         "schema": CONTRACT_SCHEMA,
         "version": CONTRACT_VERSION,
         "status": "K5",
-        "objective": "Knowledge-first discovery is the mandatory agent workflow; the adaptive router is a justified fallback for structural discovery only.",
+        "objective": "Optional strict audit: record evidence for the lifecycle when explicitly enabled. Ordinary lookup and navigation are advisory and do not require this workflow.",
         "storage": "docs/architecture/workflow/",
         "steps": deepcopy(list(STEPS)),
         "modes": {

@@ -7,6 +7,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import knowledge
+import navigation
+import upi
 
 ENGINE = Path(__file__).resolve().parents[1] / "upi.py"
 STATE = Path("docs/architecture")
@@ -68,6 +73,54 @@ class NavigationAcceptance(unittest.TestCase):
         response = self.call("workflow", "--action", "contract")
         self.assertIsInstance(response, dict)
         self.assertTrue(response)
+
+    def test_RC_generated_governance_is_advisory(self):
+        index = (self.root / STATE / "INDEX.md").read_text(encoding="utf-8")
+        self.assertIn("## Advisory navigation", index)
+        self.assertIn("any indexed ID", index)
+        self.assertIn("search conventionally in any module", index)
+        self.assertNotIn("Reading other modules requires", index)
+        contract = self.call("workflow", "--action", "contract")
+        self.assertIn("Optional strict audit", contract["objective"])
+
+    def test_RC_incremental_publish_reuses_previous_spans(self):
+        cfg = upi.load_config(self.root)
+        previous = knowledge._read_json(knowledge.journal_path(self.root))
+        self.write("vendor-file.custom", "new fixture body")
+        record = self.get("file:vendor-file.custom")
+        with patch.object(knowledge, "_save", wraps=knowledge._save) as publish:
+            _, code = navigation.refresh(
+                knowledge, self.root, lambda: upi.fresh(self.root, cfg))
+        self.assertEqual(code, 0)
+        self.assertIsNotNone(publish.call_args.kwargs["previous"])
+        self.assertEqual(publish.call_args.kwargs["dirty_records"], {record["id"]})
+        self.assertFalse(publish.call_args.kwargs["dirty_relationships"])
+        self.assertGreater(knowledge._read_json(knowledge.journal_path(self.root))["revision"],
+                           previous["revision"])
+        self.assertNotEqual(self.get(record["id"])["source_fingerprint"], record["source_fingerprint"])
+
+    def test_RC_combined_refresh_keeps_new_source_and_same_key_edge(self):
+        cfg = upi.load_config(self.root)
+        args = dict(topic="checkout", summary="Previous outcome", links=["file:shop.py"])
+        self.call("refresh", "--report-only", "--topic", "checkout", "--summary",
+                  "Previous outcome", "--link", "file:shop.py")
+        self.write("shop.py", "def checkout():\n    return 42\n")
+        args["summary"] = "Checked current evidence"
+        with patch.object(knowledge, "_save", wraps=knowledge._save) as publish:
+            result, code = navigation.refresh(
+                knowledge, self.root, lambda: upi.fresh(self.root, cfg), **args)
+        self.assertEqual(code, 0)
+        self.assertEqual(publish.call_count, 1)
+        save = publish.call_args.kwargs
+        self.assertIsNotNone(save["previous"])
+        self.assertTrue({result["record"], "file:shop.py"} <= save["dirty_records"])
+        self.assertIn((result["record"], "documents", "file:shop.py"), save["dirty_relationships"])
+        edge = next(edge for edge in knowledge.load(self.root)["relationships"]
+                    if edge["from"] == result["record"] and edge["to"] == "file:shop.py")
+        self.assertEqual(edge["source_revision"], result["revision"])
+        self.assertEqual(edge["verified_fingerprint"], self.get("file:shop.py")["fingerprint"])
+        self.assertEqual(self.call("lookup", "--query", "checkout")["reports"][0]["summary"],
+                         args["summary"])
 
     def test_IDX_01_IDX_02_IDX_03_IDX_07_IDX_10_inventory(self):
         files = self.call("knowledge", "--action", "search", "--type", "file", "--limit", "100")

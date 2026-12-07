@@ -1,6 +1,6 @@
 # UPI Knowledge Architecture — Universal Project Index
 
-Status: **navigation redesign, Sprint 1 preflight** (not product acceptance).
+Status: **release-candidate correctness closure** (not product acceptance).
 
 The Product Owner's December 7 Universal Project Index plan supersedes mandatory K5 as the default. The last confirmed engine for historical comparison is `d54699c`; committed evidence ends at `6396fc2`. K6.2's local `docs/k62/k62-ablation-results.md` was observed outside that commit and is historical evidence, not a new comparison or proof of savings.
 
@@ -16,6 +16,12 @@ The Product Owner's December 7 Universal Project Index plan supersedes mandatory
 
 ### Scope and file coverage
 The navigation index combines source/provider evidence with an explicit filesystem inventory, including hidden and untracked regular files and unknown formats. Generated UPI state, dependencies, caches, VCS internals and link targets are not traversed; exclusions enumerate the opaque subtree or entry, not its unknown descendants. File records distinguish sensitive metadata, size, format and available image dimensions. Bounded source access never follows junctions or reads metadata-only files. This is inventory coverage, not a claim of complete semantic coverage. Known credential patterns are redacted before publishing semantic evidence; metadata-only sensitive files are not opened by the excerpt path. Offline runtime secrets outside recognizable forms remain a limitation, not an assertion of universal detection. A verified relocation preserves the canonical file ID in navigation mode; a legacy dictionary remains compatible until explicitly migrated by the navigation index or refresh.
+
+### Release-candidate publication and guidance
+
+Generated `INDEX.md` recommends advisory lookup and relations, including direct traversal from indexed IDs. Any audit-specific requirements apply only to the opt-in strict workflow. Advisory results do not restrict ordinary discovery or supersede project permissions.
+
+The public refresh command now carries the existing incremental plan to publication, including changed records and relationship bodies. A simultaneous outcome update includes its own changed record and linked relationship keys in the same publication. Full rebuild and interrupted-update recovery do not reuse incompatible prior state. Saved performance measurements are from the earlier baseline; the corrected candidate has not been rebenchmarked at application scale.
 
 ## Preserved K1–K5 architecture and historical claims
 

@@ -148,6 +148,7 @@ def refresh(k, root, fresh_source, topic=None, title=None, summary=None, links=N
     from project_inventory import writer
     with writer(root):
         previous = k.load(root)
+        plan = {}
         if report_only:
             if _state(k, root) != "published":
                 raise ValueError("report-only refresh requires a usable published index")
@@ -156,9 +157,12 @@ def refresh(k, root, fresh_source, topic=None, title=None, summary=None, links=N
             updated = False
         else:
             _manifest, scan, updated = fresh_source()
-            dictionary = k.build(root, previous=previous, write=False, universal=True)
-        view = k._previous_view(root, previous)
-        changed_records = None
+            dictionary = k.build(root, previous=previous, write=False, universal=True,
+                                 publication_plan=plan)
+        reuse = report_only or plan.get("mode") == "incremental"
+        view = k._previous_view(root, previous) if reuse else None
+        changed_records = set(plan.get("dirty_records", ())) if reuse else None
+        changed_relationships = set(plan.get("dirty_relationships", ())) if reuse else None
         topic_record = None
         if topic or title or summary or links:
             if not topic or not summary:
@@ -166,8 +170,13 @@ def refresh(k, root, fresh_source, topic=None, title=None, summary=None, links=N
             topic_record = k.record_knowledge(
                 root, "outcome", topic, title or topic, summary, links=links,
                 status=status, verification=verification, write=False, _dictionary=dictionary)
-            if report_only:
-                changed_records = {topic_record["id"]}
+            if reuse:
+                record_id = topic_record["id"]
+                changed_records.add(record_id)
+                # Upserting a topic can update evidence on existing same-key links.
+                changed_relationships.update(
+                    (edge["from"], edge["type"], edge["to"])
+                    for edge in dictionary["relationships"] if edge["from"] == record_id)
         if report_only and topic_record is None:
             return {"updated": False, "scan": scan, "revision": dictionary["revision"]}, 0
         dictionary["navigation_snapshot"] = dictionary.get("snapshot")
@@ -175,7 +184,8 @@ def refresh(k, root, fresh_source, topic=None, title=None, summary=None, links=N
         if any(edge["from"] not in records or edge["to"] not in records
                for edge in dictionary["relationships"]):
             raise ValueError("Refusing to publish navigation state with dangling relationships")
-        k._save(root, dictionary, previous=view if report_only else None, dirty_records=changed_records)
+        k._save(root, dictionary, previous=view, dirty_records=changed_records,
+                dirty_relationships=changed_relationships)
         journal = k._read_json(k.journal_path(root)) or {}
         if journal.get("status") != "committed":
             return {"updated": False, "state": "recovery-required"}, 3
