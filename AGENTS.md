@@ -237,6 +237,32 @@ of editing them.
 - `watch` is a foreground convenience while running; no background daemon is installed. Pre-task refresh
   is the safety net.
 
+## Direction and next plan (recorded 2026-12-07)
+
+The product position is deterministic, offline, auditable routing. Read the Direction section of README.md before proposing work; it states what is out of scope and why.
+
+The next work, in order. Do not skip Phase 0, and do not start Phase 2 before Phase 1 has numbers.
+
+Phase 0, fix the engine before measuring it:
+
+1. `semantic_ts.py`: compare paths relative to the root, not absolute paths, against `_SKIP_DIRS`.
+2. Exclude `benchmarks`, `fixtures`, `samples` and `testdata` from the index by default, with a regression test.
+3. Make the suite green on Linux, and keep one authoritative test count in the docs.
+4. Resolve real imports for Python and JavaScript, or remove `REFERENCES_TYPE` from scoring.
+
+Phase 1, the measurement that decides the project:
+
+5. Build a public benchmark from large .NET repositories (OrchardCore, ABP) plus one TypeScript repository. Task text comes from the linked issue of a merged pull request; ground truth is the set of files that pull request changed.
+6. Measure two things: selection recall within a token budget, and total task cost, comparing an agent given the route manifest against a control agent on the same tasks.
+
+Phase 2, only if Phase 1 passes:
+
+7. Put the governance layer behind a flag.
+8. Ship one command with a compact manifest, and package it for pip.
+9. Publish the benchmark with the results.
+
+Acceptance, fixed before the results are seen: equal or better recall, and at least 30% fewer total task tokens, on a repository larger than 10,000 files. If the numbers do not clear that, the project stops and the result is recorded here.
+
 ## Status (Phase 1 consolidation, Phase 2 semantic integrity, Phase 2.1 closure)
 
 Phase 1 consolidated the engine from the two reference application repositories and deliberately
